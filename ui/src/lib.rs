@@ -326,6 +326,8 @@ impl State {
             ServiceEventBody::Recording(state) => self.session.recording = state,
             ServiceEventBody::Workout(state) => self.session.workout = state,
             ServiceEventBody::Device(state) => self.session.device = state,
+            // No device chooser on screen yet; the list is for the one that will be.
+            ServiceEventBody::Devices(_) => {}
             ServiceEventBody::Control(state) => self.session.control = state,
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
         }

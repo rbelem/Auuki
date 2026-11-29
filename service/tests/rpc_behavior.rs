@@ -10,8 +10,8 @@ use std::thread;
 use std::time::Duration;
 
 use auuki_protocol::{
-    Command, ControlState, DeviceState, DeviceStatus, RecordingState, Seq, ServiceEvent,
-    ServiceEventBody, SessionCommand, Target, UiEvent,
+    Command, ControlState, DeviceStatus, RecordingState, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, Target, UiEvent,
 };
 use auuki_service::service::{run_core, CoreMsg};
 
@@ -24,7 +24,7 @@ struct Harness {
 impl Harness {
     fn attach() -> Self {
         let (inbox, core) = mpsc::sync_channel(16);
-        thread::spawn(move || run_core(core, None));
+        thread::spawn(move || run_core(core, None, None));
 
         let (tx, events) = mpsc::channel();
         let attached = Arc::new(AtomicBool::new(false));
@@ -116,7 +116,7 @@ fn a_tick_counts_seconds_and_stop_republishes_the_reset_snapshot() {
 }
 
 #[test]
-fn target_and_device_commands_reach_their_own_state_field() {
+fn a_target_command_reaches_the_control_state() {
     let mut harness = Harness::attach();
 
     harness.send(SessionCommand::SetTarget(Target::Erg { watts: 210 }));
@@ -126,21 +126,23 @@ fn target_and_device_commands_reach_their_own_state_field() {
             target: Some(Target::Erg { watts: 210 }),
         })
     );
+}
+
+// This harness runs the core without a trainer thread, which is what a build
+// without the radio feature is. The client still gets an answer.
+#[test]
+fn device_commands_without_a_radio_answer_instead_of_hanging() {
+    let mut harness = Harness::attach();
 
     harness.send(SessionCommand::ConnectDevice);
-    assert_eq!(
-        harness.next().body,
-        ServiceEventBody::Device(DeviceState {
-            status: DeviceStatus::Connecting,
-            name: None,
-        })
-    );
-
-    harness.send(SessionCommand::DisconnectDevice);
     match harness.next().body {
         ServiceEventBody::Device(device) => {
             assert_eq!(device.status, DeviceStatus::Disconnected);
+            assert_eq!(device.name, None);
         }
         other => panic!("expected a device event, got {other:?}"),
     }
+
+    harness.send(SessionCommand::ScanDevices);
+    assert_eq!(harness.next().body, ServiceEventBody::Devices(Vec::new()));
 }

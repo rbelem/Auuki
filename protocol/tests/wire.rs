@@ -4,8 +4,9 @@
 use std::fmt::Debug;
 
 use auuki_protocol::{
-    Command, ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, RpcError, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent, WorkoutState,
+    Command, ControlMode, ControlState, DeviceInfo, DeviceState, DeviceStatus, RecordingState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent,
+    WorkoutState,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -33,7 +34,9 @@ fn every_command_round_trips() {
         SessionCommand::StartWorkout,
         SessionCommand::FinishWorkout,
         SessionCommand::ConnectDevice,
+        SessionCommand::ConnectDeviceById("AA:BB:CC:DD:EE:FF".to_owned()),
         SessionCommand::DisconnectDevice,
+        SessionCommand::ScanDevices,
         SessionCommand::SetTarget(Target::Sim { grade_pct: 4.5 }),
     ] {
         round_trip(Command::SendCommand(command));
@@ -65,6 +68,10 @@ fn every_event_body_round_trips() {
             target: Some(Target::VirtualGear { gear: 7 }),
         }),
         ServiceEventBody::Tick { elapsed_s: 1.5 },
+        ServiceEventBody::Devices(vec![DeviceInfo {
+            id: "AA:BB:CC:DD:EE:FF".to_owned(),
+            name: "KICKR CORE 8A2F".to_owned(),
+        }]),
     ];
     for (index, body) in bodies.into_iter().enumerate() {
         round_trip(UiEvent::ServiceEvent(ServiceEvent { seq: Seq(index as u64 + 1), body }));
@@ -88,6 +95,16 @@ fn command_names_and_target_encoding_are_pinned() {
             Target::Resistance { level: 3 }
         ))),
         serde_json::json!({ "send_command": { "set_target": { "resistance": { "level": 3 } } } })
+    );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::ScanDevices)),
+        serde_json::json!({ "send_command": "scan_devices" })
+    );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::ConnectDeviceById(
+            "AA:BB".to_owned()
+        ))),
+        serde_json::json!({ "send_command": { "connect_device_by_id": "AA:BB" } })
     );
 }
 

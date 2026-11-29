@@ -11,6 +11,15 @@ use std::time::{Duration, Instant};
 
 use crate::target::TrainerTarget;
 
+/// One trainer an adapter listed. `id` is the platform handle used to connect
+/// again (a BlueZ address, an Android MAC, a CoreBluetooth UUID); callers treat it
+/// as opaque and only hand it back to the adapter.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
+}
+
 /// Exactly what the service needs from a device: power, and the two optional
 /// companion metrics that share a frame.
 #[derive(Clone, Copy, Debug, PartialEq)]

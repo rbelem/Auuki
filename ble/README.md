@@ -6,39 +6,49 @@ FTMS/FEC/CPS codecs, and a blocking power source the service can pump.
 ## Library and test layout
 
     cargo test -p auuki-ble            # pure codec and machine tests, no hardware
-    cargo test -p auuki-service        # includes tests/live_power.rs
+    cargo test -p auuki-service        # includes tests/live_power.rs and tests/radio.rs
 
 `service/tests/live_power.rs` is the seam test: real FTMS Indoor Bike Data bytes,
 decoded, fed through `Event::PowerSample` into the real session reducer. Four
 zero-power seconds must end in `Paused` with `has_been_auto_paused` set.
 
+`service/tests/radio.rs` drives the service's trainer thread through a scripted
+adapter: connect, power samples, a dropout that reconnects, and an intentional
+disconnect that does not.
+
 ## Wiring a radio into the session
 
-    let (mut trainer, connection) = BtleplugTrainer::connect(&options)?;
+    // Ask the adapter what it sees, then connect to one id.
+    let devices = TrainerRadio::scan(Duration::from_secs(10))?;
+    let (mut trainer, connection) = TrainerRadio::connect(&devices[0].id, Duration::from_secs(5))?;
     pump_samples(&mut trainer, |sample| {
         let _ = inbox.send(CoreMsg::PowerSample(sample.watts.into()));
     })?;
 
 `pump_samples` returns at most one sample per second, whether the trainer
-notifies at 1 Hz or 4 Hz. On disconnect, run the machine's effects in order:
-`reset()`, then the service stop effects, then `close()`.
+notifies at 1 Hz or 4 Hz. `next_sample_within(wait)` is the bounded read the
+service's trainer thread uses so it can service a disconnect request while the
+trainer is quiet. On disconnect, run the machine's effects in order: `reset()`,
+then the service stop effects, then `close()`.
 
 ## The `radio` feature
 
 `cargo check -p auuki-ble --features radio` compiles the btleplug transport on
 Linux, Android (JNI), macOS and iOS (CoreBluetooth). On Linux it needs
-`pkg-config` and `libdbus-1` headers at build time. This repository's
-`devbox.json` does not carry them, so the feature is off by default and the
-workspace check stays green. The exact environment used to verify the build on
-this NixOS machine:
+`pkg-config` and `libdbus-1` development files at build time; `devbox.json` pins
+`dbus@1.16.4` (out and dev outputs) and `pkg-config@0.29.2`, so inside the dev
+shell the feature builds with no extra environment:
 
-    export PATH=/nix/store/djr4fj9rrsdk39qbfqlhajmpa50fvg7v-pkg-config-0.29.2/bin:$PATH
-    export PKG_CONFIG_PATH=/nix/store/cv0s6xg40h52gcwapidpc5q9dy44w2c2-dbus-1.16.2-dev/lib/pkgconfig
-    cargo check -p auuki-ble --features radio --all-targets   # passes
+    devbox run -- cargo check -p auuki-ble --features radio --all-targets      # passes
+    devbox run -- cargo check -p auuki-service --features radio --all-targets  # passes
+
+`auuki-service` exposes the same feature and uses it to spawn the real trainer
+thread. It stays off by default so a plain workspace build needs no Bluetooth
+headers.
 
 Nothing in this crate is verified against a physical trainer. There is no fake
 radio in the default build: `SimulatedPowerSource` is a labelled script, and
-`BtleplugTrainer` is real code that has only been type-checked.
+`TrainerRadio` is real code that has only been type-checked.
 
 ## Divergences from the JavaScript reference, on purpose
 
@@ -49,7 +59,12 @@ radio in the default build: `SimulatedPowerSource` is a labelled script, and
 - **Disconnect order.** `src/ble/connectable.js` resets the trainer first and
   then stops notifications (commits 6ee9082 and 23f02c8). The machine emits
   `ResetTrainer`, then `StopService` per service, then `DisconnectGatt`;
-  `device.rs` asserts that order.
+  `device.rs` asserts that order, and the service's `Disconnect` reason keeps a
+  dropout from ever being written to.
+- **Selection by id, not by name.** The JS reference requests a device from a
+  chooser and can watch advertisements for it. A native service needs a stable
+  handle it can reconnect to, so `TrainerRadio::scan` lists `DeviceInfo { id, name }`
+  and `connect` takes the id.
 - **CPS cadence.** Not derived. The JS needs `RevsOverTime` plus
   `RateAdjuster`; FTMS trainers send cadence directly, so the trainer path does
   not depend on it. Raw crank fields are exposed.

@@ -62,8 +62,8 @@ mod reader;
 pub use device::{transition, DeviceEvent, DeviceState, Effect, LinkError};
 pub use profile::{plan_services, ControlService, ServiceKind, ServiceProfile, SetupPlan};
 pub use source::{
-    pump_samples, PowerSample, PowerSampler, PowerSource, SimulatedPowerSource, SourceError,
-    TrainerControl,
+    pump_samples, DeviceInfo, PowerSample, PowerSampler, PowerSource, SimulatedPowerSource,
+    SourceError, TrainerControl,
 };
 pub use target::{encode_target, request_control, SimulationParameters, TrainerTarget};
 

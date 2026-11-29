@@ -115,6 +115,103 @@
         }
       }
     },
+    "dbus@1.16.4": {
+      "last_modified": "2026-11-28T20:25:06Z",
+      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#dbus",
+      "source": "devbox-search",
+      "version": "1.16.4",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/dc7r0c7l28nyirb7av3mm1dk10whqz5b-dbus-1.16.4",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/2r010spqxxz3fkd36adzf92f6i75gnbl-dbus-1.16.4-man",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/my62ipsj2i5j7j7182b7ff8xqyiyj6nx-dbus-1.16.4-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/wvj74g9yzsy3hg99yq69vq79x28kgbga-dbus-1.16.4-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/aa66n9ds73h4azvbi6kl2zlb1arb9zwd-dbus-1.16.4-lib"
+            }
+          ],
+          "store_path": "/nix/store/dc7r0c7l28nyirb7av3mm1dk10whqz5b-dbus-1.16.4"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/c06gldixprdhhv8cb7xi3zsfbc2fqhq2-dbus-1.16.4",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/3d96jqlsr396ivsrcmshy8b4smd58n54-dbus-1.16.4-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/mdlx00p11vky44vk0jhkvnljqg93zkn0-dbus-1.16.4-debug"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/ksc54ljd364syxxa08dajicn84zzsz4r-dbus-1.16.4-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/zvl0w1fcxfp763w0rsrj295fbd55f2m7-dbus-1.16.4-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/f14kb0nk1p1r0fjih2cy1q7vrbr25bha-dbus-1.16.4-lib"
+            }
+          ],
+          "store_path": "/nix/store/c06gldixprdhhv8cb7xi3zsfbc2fqhq2-dbus-1.16.4"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/673jpmxvly15pxm0wnp6iwx5lny9lvrr-dbus-1.16.4",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/xfrcwvfs925kbsgh43cg15h2gig8q540-dbus-1.16.4-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/v29v6jgzjkrygar2kh53i64f9brdib1p-dbus-1.16.4-debug"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/dsmg252pm3jqdrh797rp8j5n386dvclq-dbus-1.16.4-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/xnxgzmnkq38lllwl1hx9dkhsf9ciax8s-dbus-1.16.4-doc"
+            },
+            {
+              "name": "lib",
+              "path": "/nix/store/2val2kwc3rd08h4cjmgkiyij22vl288m-dbus-1.16.4-lib"
+            }
+          ],
+          "store_path": "/nix/store/673jpmxvly15pxm0wnp6iwx5lny9lvrr-dbus-1.16.4"
+        }
+      }
+    },
     "git@2": {
       "last_modified": "2026-11-28T20:25:06Z",
       "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#git",
@@ -415,6 +512,90 @@
             }
           ],
           "store_path": "/nix/store/zypldsi0cha9mv7bb66msp5rd1abag9c-nodejs-22.23.5"
+        }
+      }
+    },
+    "pkg-config@0.29.2": {
+      "last_modified": "2026-11-28T20:25:06Z",
+      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#pkg-config",
+      "source": "devbox-search",
+      "version": "0.29.2",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/wdwj516inj4kwfsn63s370bhazga77q1-pkg-config-wrapper-0.29.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/8r7ngr4y927z2pnxgnw4bjqkzl5pbcvv-pkg-config-wrapper-0.29.2-man",
+              "default": true
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/dgwnm5ipxqsad4sizqbb70imyzs6xf8r-pkg-config-wrapper-0.29.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/wdwj516inj4kwfsn63s370bhazga77q1-pkg-config-wrapper-0.29.2"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/mxhdqj87yk1yg6l8kmhp53f4s5zjryjx-pkg-config-wrapper-0.29.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/0v3f3rjl143145jpjbk2agz711g4d7xv-pkg-config-wrapper-0.29.2-man",
+              "default": true
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/sgcz1p7m54kwnwwpm54hhgchq0lay0nq-pkg-config-wrapper-0.29.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/mxhdqj87yk1yg6l8kmhp53f4s5zjryjx-pkg-config-wrapper-0.29.2"
+        },
+        "x86_64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/vknadizq0q5kffvx6y4379p9gdry9zq3-pkg-config-wrapper-0.29.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/1nyspra675q22gfhf7hn2nmfpi6rgim5-pkg-config-wrapper-0.29.2-man",
+              "default": true
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/7lq1axxwrafwljs06n88bzyz9w523rkc-pkg-config-wrapper-0.29.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/vknadizq0q5kffvx6y4379p9gdry9zq3-pkg-config-wrapper-0.29.2"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/pwb58krz8i9lh9dhgi3nzp046abawapl-pkg-config-wrapper-0.29.2",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/37rj21l9inim8csip34rlmc9288fz5ic-pkg-config-wrapper-0.29.2-man",
+              "default": true
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/ijb5z5vhxwvam8gyjzcpmvzsjr3pz5bd-pkg-config-wrapper-0.29.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/pwb58krz8i9lh9dhgi3nzp046abawapl-pkg-config-wrapper-0.29.2"
         }
       }
     },
