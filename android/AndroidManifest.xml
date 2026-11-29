@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- A running ride is a foreground service. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- API 33+: the ongoing-ride notification needs the runtime permission to be visible. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -39,11 +40,8 @@
         <service
             android:name="dev.rune.AuukiService"
             android:exported="false"
-            android:foregroundServiceType="specialUse"
+            android:foregroundServiceType="dataSync"
             android:stopWithTask="false">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="ongoing_indoor_cycling_ride_session" />
         </service>
         <provider
             android:name="dev.rune.RuneClipboardProvider"

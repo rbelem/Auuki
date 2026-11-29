@@ -54,8 +54,8 @@ fn the_manifest_declares_the_session_foreground_service() {
         "the service that owns the session must be declared"
     );
     assert!(
-        MANIFEST.contains(r#"android:foregroundServiceType="specialUse""#),
-        "a ride session uses the special-use FGS type, which needs no dangerous runtime permission"
+        MANIFEST.contains(r#"android:foregroundServiceType="dataSync""#),
+        "a ride session uses the data-sync FGS type, which needs no dangerous runtime permission"
     );
     assert!(
         MANIFEST.contains(r#"android:name="dev.rune.AuukiApplication""#),
