@@ -1,0 +1,231 @@
+//! The Auuki wire protocol, defined once for the service and the UI.
+//!
+//! The service owns every piece of authoritative state; a client only mirrors it and sends
+//! commands. Both sides derive their types from this crate, so a payload changes in one
+//! place. Change the protocol here, never edit a copy in a caller.
+//!
+//! Framing is not defined here. A 4-byte big-endian length prefix plus JSON (see
+//! `auuki_service::rpc`), a platform runtime's message channel, or XPC all carry these
+//! payloads as JSON. Serde's default externally tagged representation is used; the envelope
+//! belongs to the transport.
+//!
+//! Wire names are snake_case. [`Seq`] is a monotonic per-service event number: events arrive
+//! in order, and a gap means the client missed one and must resync rather than guess.
+
+#![forbid(unsafe_code)]
+
+use std::error::Error;
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+/// Monotonic per-service event number. Events arrive in order; a gap means the client missed
+/// something and must send [`Command::Resync`] instead of guessing.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[serde(transparent)]
+pub struct Seq(pub u64);
+
+/// Client to service.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Command {
+    /// Subscribe. The service answers with a [`ServiceEventBody::Snapshot`].
+    Attach,
+    /// Unsubscribe. The service forgets this client and keeps its state.
+    Detach,
+    /// Run a domain command. The service validates it against its own state and answers with
+    /// the resulting events, or ignores it when the transition is illegal.
+    SendCommand(SessionCommand),
+    /// Catch up after a gap. The service answers with a fresh snapshot at the head of the
+    /// stream, so the client converges without an event log.
+    Resync { after: Seq },
+}
+
+/// The UI's name for [`Command`], kept for the existing callers and tests.
+pub use Command as UiCommand;
+
+/// Service to client. Every frame is one of these.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UiEvent {
+    /// One sequenced change.
+    ServiceEvent(ServiceEvent),
+    /// The service ended this subscription (another client attached, or it is shutting down).
+    Detached,
+}
+
+/// One sequenced change. The only thing a subscribed client receives besides
+/// [`UiEvent::Detached`].
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ServiceEvent {
+    pub seq: Seq,
+    pub body: ServiceEventBody,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceEventBody {
+    /// Authoritative state at [`ServiceEvent::seq`]: the answer to Attach, and the first event
+    /// after a Resync.
+    Snapshot(SessionSnapshot),
+    Recording(RecordingState),
+    Workout(WorkoutState),
+    Device(DeviceState),
+    Control(ControlState),
+    /// The service's clock, sampled at 1 Hz while a recording runs. The client never counts
+    /// time.
+    Tick { elapsed_s: f64 },
+}
+
+/// Everything the view draws. Only the service writes it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SessionSnapshot {
+    pub device: DeviceState,
+    pub recording: RecordingState,
+    pub workout: WorkoutState,
+    pub control: ControlState,
+    /// Seconds elapsed in the current recording, counted by the service.
+    pub elapsed_s: f64,
+}
+
+/// `MIGRATION_ANALYSIS.md` §2, "Recording".
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RecordingState {
+    #[default]
+    Stopped,
+    Started,
+    Paused,
+}
+
+/// §2, "Workout": `Done` while recording is legal; a new workout starts only from `Done`
+/// once the interval index is past zero.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkoutState {
+    #[default]
+    Stopped,
+    Started,
+    Done,
+}
+
+/// §2, "BLE device".
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DeviceState {
+    pub status: DeviceStatus,
+    /// The advertised name of the connected (or connecting) trainer.
+    pub name: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceStatus {
+    #[default]
+    Disconnected,
+    Connecting,
+    Connected,
+    Disconnecting,
+}
+
+/// §2, "Control mode". The mode follows the target the rider set, so it is derived rather
+/// than stored beside it: a slope target and a power target cannot both be held.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ControlState {
+    pub target: Option<Target>,
+}
+
+impl ControlState {
+    /// The active mode, or `None` while no target is set.
+    pub fn mode(&self) -> Option<ControlMode> {
+        self.target.as_ref().map(Target::mode)
+    }
+}
+
+/// What the rider asked the trainer for. The variant is the mode (§2: slope outranks power),
+/// so one target carries exactly one mode and illegal combinations are unrepresentable.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Target {
+    Erg { watts: u16 },
+    Sim { grade_pct: f32 },
+    Resistance { level: u8 },
+    VirtualGear { gear: u8 },
+}
+
+impl Target {
+    pub fn mode(&self) -> ControlMode {
+        match self {
+            Target::Erg { .. } => ControlMode::Erg,
+            Target::Sim { .. } => ControlMode::Sim,
+            Target::Resistance { .. } => ControlMode::Resistance,
+            Target::VirtualGear { .. } => ControlMode::VirtualGear,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ControlMode {
+    Erg,
+    Sim,
+    Resistance,
+    VirtualGear,
+}
+
+/// Domain commands a client may send. The service checks each against its current state and
+/// ignores illegal transitions (§2 "forbidden combinations").
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionCommand {
+    StartRecording,
+    PauseRecording,
+    ResumeRecording,
+    StopRecording,
+    StartWorkout,
+    FinishWorkout,
+    ConnectDevice,
+    DisconnectDevice,
+    SetTarget(Target),
+}
+
+/// Failure modes of the RPC layer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum RpcError {
+    /// The peer closed the connection, possibly mid-frame.
+    Disconnected,
+    /// A socket read or write failed.
+    Io { message: String },
+    /// The length prefix exceeded the transport's frame limit.
+    FrameTooLarge { len: u32, max: u32 },
+    /// The payload was empty or not valid JSON for the expected type.
+    MalformedJson { message: String },
+    /// A command arrived on a connection that never attached.
+    NotAttached,
+}
+
+impl fmt::Display for RpcError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RpcError::Disconnected => write!(f, "peer disconnected"),
+            RpcError::Io { message } => write!(f, "io error: {message}"),
+            RpcError::FrameTooLarge { len, max } => {
+                write!(f, "frame of {len} bytes exceeds the {max} byte limit")
+            }
+            RpcError::MalformedJson { message } => write!(f, "malformed frame: {message}"),
+            RpcError::NotAttached => write!(f, "command received before attach"),
+        }
+    }
+}
+
+impl Error for RpcError {}
+
+impl From<std::io::Error> for RpcError {
+    fn from(error: std::io::Error) -> Self {
+        RpcError::Io {
+            message: error.to_string(),
+        }
+    }
+}

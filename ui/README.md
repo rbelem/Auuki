@@ -20,11 +20,10 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 | `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
 | `src/icons.rs` | Icon catalogue copied from `src/index.html`'s SVG sprite |
 | `src/widgets.rs` | Fixed bottom bar, page tabs, connection switches, radios and toggles |
-| `src/protocol.rs` | `UiCommand` / `UiEvent` / `ServiceEvent` and the session shapes they carry |
+| `src/protocol.rs` | Re-exports the `auuki-protocol` wire types and the UI's `UiCommand` alias |
 
-`protocol.rs` is a stand-in until the service crate exists. **TODO(integration):** move it to
-a shared `auuki-protocol` crate when `auuki-service` joins the workspace, and change the
-protocol there rather than editing a copy here.
+The wire types live in the `protocol/` crate, shared with `auuki-service`. This module only
+re-exports them; change the protocol there, never in a copy here.
 
 There is no transport yet. Buttons push typed commands into `State::outbox`; nothing drains it.
 Networking is deliberately absent from this scaffold.
@@ -135,7 +134,7 @@ bundled Inter because the web app's Roboto is not bundled here.
 
 - The Rune API in `view` (token theme, `AppSpec`, `El` builders) is written against the pinned
   rev's `examples/hello/src/main.rs`. A bump may move it.
-- `protocol.rs` shapes were derived from `MIGRATION_ANALYSIS.md`, not from a service
-  implementation. Expect one reconciliation pass when `auuki-service` lands.
+- The service translates `SessionCommand` into `session::Event`. Device and control state
+  live in the service core, not in the persisted session snapshot, so a restart forgets them.
 - Rune's `AppSpec::families` names the bundled font; installed families only serve glyph
   fallback. Matching Roboto exactly would need the Roboto bytes added to `AppSpec::fonts`.

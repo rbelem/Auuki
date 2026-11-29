@@ -17,6 +17,7 @@ path = "src/main.rs"
 [dependencies]
 rune.workspace = true
 serde.workspace = true
+auuki-protocol = { path = "../protocol" }
 
 [dev-dependencies]
 serde_json = "1"

@@ -419,9 +419,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "auuki-protocol"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "auuki-service"
 version = "0.1.0"
 dependencies = [
+ "auuki-protocol",
  "serde",
  "serde_json",
 ]
@@ -430,6 +439,7 @@ dependencies = [
 name = "auuki-ui"
 version = "0.0.0"
 dependencies = [
+ "auuki-protocol",
  "rune",
  "serde",
  "serde_json",
