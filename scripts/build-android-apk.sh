@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Build a signed debug APK for the Auuki Rune UI without Gradle.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ABI="${1:-arm64-v8a}"
+BUILD_ONLY="${BUILD_ONLY:-0}"
+case "$ABI" in
+  arm64-v8a) TARGET=aarch64-linux-android ;;
+  x86_64) TARGET=x86_64-linux-android ;;
+  *) echo "unsupported ABI: $ABI" >&2; exit 2 ;;
+esac
+SDK="${ANDROID_HOME:-}"
+[ -d "$SDK" ] || { echo "ANDROID_HOME must point to an Android SDK" >&2; exit 1; }
+NDK="${ANDROID_NDK_LATEST_HOME:-}"
+[ -d "$NDK" ] || { echo "ANDROID_NDK_LATEST_HOME must point to an NDK" >&2; exit 1; }
+PLATFORM_DIR="$(ls -1d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -n 1)"
+BUILD_TOOLS="$(ls -1d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -n 1)"
+ANDROID_JAR="$PLATFORM_DIR/android.jar"
+[ -f "$ANDROID_JAR" ] && [ -x "$BUILD_TOOLS/aapt2" ] && [ -x "$BUILD_TOOLS/d8" ] || { echo "SDK platform/build-tools missing" >&2; exit 1; }
+NDK_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+CC_PATH="$(ls -1 "$NDK_BIN/$TARGET"*-clang 2>/dev/null | sort -V | tail -n 1)"
+[ -x "$CC_PATH" ] || { echo "NDK clang for $TARGET not found" >&2; exit 1; }
+TENV="${TARGET//-/_}"
+export "CC_$TENV=$CC_PATH" "AR_$TENV=$NDK_BIN/llvm-ar"
+export "CARGO_TARGET_$(printf "%s" "$TARGET" | tr "[:lower:]-" "[:upper:]_")_LINKER=$CC_PATH"
+echo "Building auuki_android for $TARGET..."
+cargo build --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p auuki-android
+SO="$ROOT/target/$TARGET/debug/libauuki_android.so"
+[ -f "$SO" ] || { echo "missing $SO" >&2; exit 1; }
+python3 "$ROOT/scripts/check_android_so.py" --so "$SO" --clang "$CC_PATH" --nm "$NDK_BIN/llvm-nm" --readelf "$NDK_BIN/llvm-readelf" --require-symbol JNI_OnLoad
+RUNE_KT_DIR="$(dirname "$(find "$HOME/.cargo/git/checkouts" -path '*/a781228/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt' 2>/dev/null | head -n 1)" 2>/dev/null || true)"
+[ -n "$RUNE_KT_DIR" ] && [ -f "$RUNE_KT_DIR/RuneActivity.kt" ] || { echo "Rune Kotlin host sources not found" >&2; exit 1; }
+OUT="$ROOT/target/android/auuki/$ABI"
+rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
+kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$RUNE_KT_DIR"/*.kt
+KOTLINC_BIN="$(command -v kotlinc)"
+KOTLIN_HOME="$(cd "$(dirname "$KOTLINC_BIN")/.." && pwd)"
+STD=""
+for c in "$KOTLIN_HOME/lib/kotlin-stdlib.jar" "$KOTLIN_HOME/libexec/lib/kotlin-stdlib.jar"; do [ -f "$c" ] && STD="$c" && break; done
+D8_INPUTS=("$OUT/classes.jar"); [ -n "$STD" ] && D8_INPUTS+=("$STD")
+"$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" "${D8_INPUTS[@]}"
+"$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest "$ROOT/android/AndroidManifest.xml" -o "$OUT/unaligned.apk"
+cp "$OUT/dex/classes.dex" "$OUT/apk/classes.dex"
+cp "$SO" "$OUT/apk/lib/$ABI/libauuki_android.so"
+if command -v zip >/dev/null 2>&1; then
+  (cd "$OUT/apk" && zip -q -r "$OUT/unaligned.apk" classes.dex "lib/$ABI/libauuki_android.so")
+else
+  python3 - "$OUT" "$ABI" <<'PY'
+import os, sys, zipfile
+out, abi = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(os.path.join(out, "unaligned.apk"), "a", zipfile.ZIP_DEFLATED) as z:
+    z.write(os.path.join(out, "apk", "classes.dex"), "classes.dex")
+    z.write(os.path.join(out, "apk", "lib", abi, "libauuki_android.so"), f"lib/{abi}/libauuki_android.so")
+PY
+fi
+"$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
+KEY="$OUT/debug.keystore"
+keytool -genkeypair -noprompt -keystore "$KEY" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Auuki Debug,O=Auuki,C=US" >/dev/null 2>&1 || true
+APK="$OUT/auuki-$ABI.apk"
+"$BUILD_TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --out "$APK" "$OUT/aligned.apk"
+echo "Built APK: $APK"
+[ "$BUILD_ONLY" = "1" ] && exit 0
+adb install -r "$APK"
+adb shell am start -n dev.rune.hello/dev.rune.RuneActivity

@@ -1,0 +1,16 @@
+[package]
+name = "auuki-android"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+license.workspace = true
+description = "Android cdylib host for the Auuki Rune UI"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+name = "auuki_android"
+path = "src/lib.rs"
+
+[dependencies]
+rune.workspace = true
+auuki-ui = { path = "../ui" }
