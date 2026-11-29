@@ -10,7 +10,7 @@ use std::thread;
 use std::time::Duration;
 
 use auuki_protocol::{
-    Command, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState, Seq, ServiceEvent,
+    Command, ControlState, Metrics, RecordingState, Seq, ServiceEvent,
     ServiceEventBody, SessionCommand, Target, UiEvent,
 };
 use auuki_service::service::{run_core, CoreMsg};

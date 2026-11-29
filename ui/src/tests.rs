@@ -185,6 +185,20 @@ fn read_frame<T: serde::de::DeserializeOwned>(stream: &mut TcpStream) -> T {
     serde_json::from_slice(&payload).expect("json")
 }
 
+/// The token every fake service in this module accepts.
+const TOKEN: &str = "test-token";
+
+/// The handshake every connection sends first.
+fn authenticate(stream: &mut TcpStream) {
+    assert_eq!(
+        read_frame::<Command>(stream),
+        Command::Auth {
+            token: TOKEN.to_owned()
+        },
+        "the first frame must authenticate"
+    );
+}
+
 // The service writes UiEvent frames, not bare events.
 fn service_event(seq: u64, body: ServiceEventBody) -> UiEvent {
     UiEvent::ServiceEvent(ServiceEvent {
@@ -210,6 +224,7 @@ fn attaching_delivers_the_snapshot_then_ticks() {
     let addr = listener.local_addr().expect("addr");
     let fake_service = thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accept");
+        authenticate(&mut stream);
         assert_eq!(read_frame::<Command>(&mut stream), Command::Attach);
         write_frame(&mut stream, &snapshot(1, RecordingState::Started, 42.0));
         write_frame(
@@ -222,6 +237,7 @@ fn attaching_delivers_the_snapshot_then_ticks() {
     });
 
     let mut s = State::default();
+    s.token_override = Some(TOKEN.to_owned());
     s.attach_to(addr);
     wait_for(&mut s, |s| s.session.elapsed_s == 43.0);
 
@@ -237,6 +253,7 @@ fn queued_commands_reach_the_service_after_attach() {
     let addr = listener.local_addr().expect("addr");
     let fake_service = thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accept");
+        authenticate(&mut stream);
         assert_eq!(read_frame::<Command>(&mut stream), Command::Attach);
         let command = read_frame::<Command>(&mut stream);
         write_frame(&mut stream, &snapshot(1, RecordingState::Started, 0.0));
@@ -244,6 +261,7 @@ fn queued_commands_reach_the_service_after_attach() {
     });
 
     let mut s = State::default();
+    s.token_override = Some(TOKEN.to_owned());
     s.send(SessionCommand::StartRecording);
     s.attach_to(addr);
     wait_for(&mut s, |s| s.outbox.is_empty() && s.attached());
@@ -261,6 +279,7 @@ fn a_refused_connection_detaches_and_asks_for_a_resync() {
     drop(dead);
 
     let mut s = State::default();
+    s.token_override = Some(TOKEN.to_owned());
     s.attach_to(addr);
 
     assert!(!s.attached());
@@ -275,6 +294,7 @@ fn a_detached_subscription_asks_for_a_resync_on_the_same_socket() {
     let addr = listener.local_addr().expect("addr");
     let fake_service = thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("accept");
+        authenticate(&mut stream);
         assert_eq!(read_frame::<Command>(&mut stream), Command::Attach);
         write_frame(&mut stream, &snapshot(1, RecordingState::Started, 10.0));
         write_frame(&mut stream, &UiEvent::Detached);
@@ -285,6 +305,7 @@ fn a_detached_subscription_asks_for_a_resync_on_the_same_socket() {
     });
 
     let mut s = State::default();
+    s.token_override = Some(TOKEN.to_owned());
     s.attach_to(addr);
     wait_for(&mut s, |s| s.session.elapsed_s == 11.0);
 
@@ -321,6 +342,7 @@ fn a_real_service_answers_attach_and_applies_a_start_command() {
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{mpsc, Arc};
 
+    use auuki_service::auth::AuthToken;
     use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
     use auuki_service::timer::spawn_timer;
 
@@ -329,10 +351,12 @@ fn a_real_service_answers_attach_and_applies_a_start_command() {
     let (inbox, core) = mpsc::sync_channel(100);
     let _timer = spawn_timer(inbox.clone());
     let stop = Arc::new(AtomicBool::new(false));
-    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
+    let token = AuthToken::generate();
+    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone(), token.clone());
     let core_thread = thread::spawn(move || run_core(core, None));
 
     let mut s = State::default();
+    s.token_override = Some(token.as_str().to_owned());
     s.attach_to(addr);
     assert!(
         wait_until(&mut s, |s| s.attached()),

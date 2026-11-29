@@ -72,6 +72,34 @@ fn the_manifest_declares_the_session_foreground_service() {
 }
 
 #[test]
+fn the_manifest_declares_the_transparent_notification_permission_activity() {
+    let activity = element(&MANIFEST, "dev.rune.AuukiPermissionActivity")
+        .expect("the notification permission activity must be declared");
+    assert!(
+        activity.contains(r#"android:exported="false""#),
+        "the permission activity must not be reachable from other apps"
+    );
+    assert!(
+        activity.contains("@android:style/Theme.Translucent.NoTitleBar"),
+        "the permission activity must be invisible; it only hosts the system dialog"
+    );
+    assert!(
+        activity.contains(r#"android:excludeFromRecents="true""#),
+        "the permission activity must not appear as a recent task"
+    );
+}
+
+/// The element that declares `name`, from its opening `<` to the next `/>`. Self-closing
+/// elements are enough for the assertions here.
+fn element<'a>(manifest: &'a str, name: &str) -> Option<&'a str> {
+    let needle = format!(r#"android:name="{name}""#);
+    let at = manifest.find(&needle)?;
+    let start = manifest[..at].rfind('<')?;
+    let end = manifest[start..].find("/>")? + start;
+    Some(&manifest[start..end])
+}
+
+#[test]
 fn the_manifest_declares_the_permissions_the_service_needs() {
     for permission in [
         "android.permission.INTERNET",
