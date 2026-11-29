@@ -101,6 +101,30 @@ The tree JSON is the assertion surface: keys (`tab-home`, `tab-settings`, `tab-w
 `mode-erg`, `target-value`, `watch-start`, `workout-options`, ...), roles, labels and
 laid-out rects. A regressed view changes that file.
 
+## Golden element trees
+
+Three trees are committed, one per screen:
+
+```
+ui/snapshots/home.json
+ui/snapshots/settings.json
+ui/snapshots/workouts.json
+```
+
+`scripts/check_ui_golden.py` renders every scene at 420×900 and diffs the new tree against
+its golden. It ignores geometry (`rect`, `bounds`) and run clocks (`t`, `anim_t`,
+`animating`, `loopPhase`, `time_scale`). Labels, keys, roles and styling must match.
+
+```sh
+devbox run check:ui                       # render and compare all three
+python3 scripts/check_ui_golden.py --screen home
+python3 scripts/check_ui_golden.py --no-render   # compare existing target/snap trees
+```
+
+After a deliberate visual change, review the diff and bless it with
+`python3 scripts/check_ui_golden.py --update`, then commit the changed goldens.
+`scripts/check_all.sh` runs the same check.
+
 Protocol logic is tested without a GPU:
 
 ```sh
@@ -122,9 +146,10 @@ emits none, and `select_tab` applies the result to `State`.
   export VK_ICD_FILENAMES=/path/to/lvp_icd.x86_64.json   # lavapipe's ICD manifest
   ```
   and the loader itself (`libvulkan.so.1`) needs to be on `LD_LIBRARY_PATH`.
-- The `devbox` package set in the repo root does not yet ship `libxkbcommon`, `wayland` or a
-  Vulkan loader, so `devbox run rune:snapshot` fails at the link step there. Add them to
-  `devbox.json` when the UI environment is next touched.
+- `devbox.json` ships `libxkbcommon`, `wayland`, `vulkan-loader` and `mesa` (lavapipe), and
+  its init hook exports `LD_LIBRARY_PATH` and `VK_ICD_FILENAMES` from the devbox profile.
+  `devbox run rune:snapshot`, `devbox run check:ui` and `devbox run test:rust` therefore link
+  and render headlessly with no manual Nix flags.
 - Android: Rune documents a Kotlin host (`RuneActivity`/`RuneView`, JNI over `ANativeWindow`)
   in the Rune repo's `dev/ANDROID.md`, and ships `examples/android-hello`. `android/src/lib.rs`
   launches the same `State` + `view` at 420×900 and `rune::android_main!` wires the entry point.

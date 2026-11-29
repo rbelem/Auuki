@@ -243,6 +243,142 @@
         }
       }
     },
+    "libxkbcommon@1.13.2": {
+      "last_modified": "2026-11-28T20:25:06Z",
+      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#libxkbcommon",
+      "source": "devbox-search",
+      "version": "1.13.2",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/s8dac1qwm0gvqspx0c49l1kjyzgr9f09-libxkbcommon-1.13.2",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/40llii3dly4a7izzkwib8abmxfcx0h86-libxkbcommon-1.13.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/azi62j40gq6i9q9pvaj3ylxazyq4w3rp-libxkbcommon-1.13.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/s8dac1qwm0gvqspx0c49l1kjyzgr9f09-libxkbcommon-1.13.2"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/zn512h7bgwxfw029cziwpjabbyn1z01m-libxkbcommon-1.13.2",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/p32fywgrh4bc53c3j1i29d65r5xijkgg-libxkbcommon-1.13.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/7f0c8x6vmsl2qrcvcf2sb5sxkc8cymkg-libxkbcommon-1.13.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/zn512h7bgwxfw029cziwpjabbyn1z01m-libxkbcommon-1.13.2"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/2crlnsk5l7xhmig18drssz3n1hfvk3x5-libxkbcommon-1.13.2",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/k2jdhifv92kxk5gsl5b8pjfhx4ihrsk7-libxkbcommon-1.13.2-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/vj4kzwvdxipjqp878863swl8fl1bx9v3-libxkbcommon-1.13.2-doc"
+            }
+          ],
+          "store_path": "/nix/store/2crlnsk5l7xhmig18drssz3n1hfvk3x5-libxkbcommon-1.13.2"
+        }
+      }
+    },
+    "mesa@26.2.6": {
+      "last_modified": "2026-11-10T04:36:05Z",
+      "resolved": "github:NixOS/nixpkgs/9ac0edc06bfb33e6c0000be79d98ef8d89e26503#mesa",
+      "source": "devbox-search",
+      "version": "26.2.6",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/p8ry4h43bq9px4cg1izrsydal9nld9jl-mesa-26.2.6",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/06xgbfx0w4p2q1n76h36wazlmmc1zp9s-mesa-26.2.6-dev"
+            }
+          ],
+          "store_path": "/nix/store/p8ry4h43bq9px4cg1izrsydal9nld9jl-mesa-26.2.6"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/brw09iq7092nkyab2dscqa3ngb0al036-mesa-26.2.6",
+              "default": true
+            },
+            {
+              "name": "cross_tools",
+              "path": "/nix/store/ilm249qmn4fq1f7gx75qs60hvh94za2q-mesa-26.2.6-cross_tools"
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/5qiv0flyvfl0fq557dmhv4wr0an0z3sr-mesa-26.2.6-debug"
+            },
+            {
+              "name": "opencl",
+              "path": "/nix/store/li7wk4k2vyfm1s740b2gz86biy2afvsp-mesa-26.2.6-opencl"
+            },
+            {
+              "name": "spirv2dxil",
+              "path": "/nix/store/r4885y3pnp0f2k70p2inwm8m9wy6zacr-mesa-26.2.6-spirv2dxil"
+            }
+          ],
+          "store_path": "/nix/store/brw09iq7092nkyab2dscqa3ngb0al036-mesa-26.2.6"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/4viqn5pi9c3j6kklc8z4y8bfw075s3fa-mesa-26.2.6",
+              "default": true
+            },
+            {
+              "name": "cross_tools",
+              "path": "/nix/store/mv168b93im4l10nsbgv42lqlxv8vm144-mesa-26.2.6-cross_tools"
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/fx6xapg18rdysx6ispbpfllrw6fsfaf6-mesa-26.2.6-debug"
+            },
+            {
+              "name": "opencl",
+              "path": "/nix/store/sw6hsrhvjrk7arczgz6mvqkbl7difbka-mesa-26.2.6-opencl"
+            },
+            {
+              "name": "spirv2dxil",
+              "path": "/nix/store/dm8jgc2k0z2mphggqj6gnx4sf5lmd9fh-mesa-26.2.6-spirv2dxil"
+            }
+          ],
+          "store_path": "/nix/store/4viqn5pi9c3j6kklc8z4y8bfw075s3fa-mesa-26.2.6"
+        }
+      }
+    },
     "nodejs@22": {
       "last_modified": "2026-11-28T20:25:06Z",
       "plugin_version": "0.0.6",
@@ -356,6 +492,118 @@
             }
           ],
           "store_path": "/nix/store/nsnd1r5zs3x5hlpp1ilzdjmq0c57cay8-rustup-1.29.1"
+        }
+      }
+    },
+    "vulkan-loader@1.4.363.0": {
+      "last_modified": "2026-11-28T20:25:06Z",
+      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#vulkan-loader",
+      "source": "devbox-search",
+      "version": "1.4.363.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/a8igl3ziwyq2z7qbbxgks7lv72m2f675-vulkan-loader-1.4.363.0",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/66g3bkkgiwdi2i8kf52rdl2sda4kzgy9-vulkan-loader-1.4.363.0-dev"
+            }
+          ],
+          "store_path": "/nix/store/a8igl3ziwyq2z7qbbxgks7lv72m2f675-vulkan-loader-1.4.363.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/2wad0vsvhfhhhljm4g4xi9xiah0fm500-vulkan-loader-1.4.363.0",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/726bidfijg3sf20919i0byy9zbhnfrfx-vulkan-loader-1.4.363.0-dev"
+            }
+          ],
+          "store_path": "/nix/store/2wad0vsvhfhhhljm4g4xi9xiah0fm500-vulkan-loader-1.4.363.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/2d3l709s1prpmqdl8dfr2nmrzrcjfw0w-vulkan-loader-1.4.363.0",
+              "default": true
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/adj7pdmy1b0h48n0l6h6hs2mjb85rl50-vulkan-loader-1.4.363.0-dev"
+            }
+          ],
+          "store_path": "/nix/store/2d3l709s1prpmqdl8dfr2nmrzrcjfw0w-vulkan-loader-1.4.363.0"
+        }
+      }
+    },
+    "wayland@1.26.0": {
+      "last_modified": "2026-11-28T20:25:06Z",
+      "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#wayland",
+      "source": "devbox-search",
+      "version": "1.26.0",
+      "systems": {
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/w6wl6kijvl9c4hwfb8y8mlm554c7nc4m-wayland-1.26.0",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/l8zh4zdslcjg7900qca6rqsvm7hnh7mk-wayland-1.26.0-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/z0wjgkfr7pj1sryxxiqm2zdri2y3igqj-wayland-1.26.0-debug"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/5fkh80w8s62vkrqyfdk9j9p6qb3rdw99-wayland-1.26.0-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/08ai627jggrdz9c5ll878iif1ds3lifv-wayland-1.26.0-doc"
+            }
+          ],
+          "store_path": "/nix/store/w6wl6kijvl9c4hwfb8y8mlm554c7nc4m-wayland-1.26.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/skpm4x2gspvmzphjpkga9cj5fmcya83f-wayland-1.26.0",
+              "default": true
+            },
+            {
+              "name": "man",
+              "path": "/nix/store/wpqd6ccdc52hv9mhadrp3v8zmczdjvpd-wayland-1.26.0-man",
+              "default": true
+            },
+            {
+              "name": "debug",
+              "path": "/nix/store/dykyd8rxqa47bdm5jv8wvh3l4cxrz02r-wayland-1.26.0-debug"
+            },
+            {
+              "name": "dev",
+              "path": "/nix/store/qgk8mvrqsn9f0fkv9c45v3ah0m2l9np7-wayland-1.26.0-dev"
+            },
+            {
+              "name": "doc",
+              "path": "/nix/store/2w26skjx3kawv8qwk2s4mzii0qgnnsf8-wayland-1.26.0-doc"
+            }
+          ],
+          "store_path": "/nix/store/skpm4x2gspvmzphjpkga9cj5fmcya83f-wayland-1.26.0"
         }
       }
     }
