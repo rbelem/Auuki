@@ -8,14 +8,31 @@
     ],
     "children": [
       {
-        "bounds": [
-          100.5,
-          18.1,
-          99.4,
-          13.8
+        "actions": [
+          "click",
+          "focus"
         ],
-        "name": "CONTROLLABLE",
-        "role": "label"
+        "bounds": [
+          61.5,
+          8.5,
+          153.4,
+          33.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              100.5,
+              18.1,
+              99.4,
+              13.8
+            ],
+            "name": "CONTROLLABLE",
+            "role": "label"
+          }
+        ],
+        "key": "connect-controllable",
+        "name": "Trainer connection",
+        "role": "button"
       },
       {
         "bounds": [
@@ -89,7 +106,7 @@
       },
       {
         "bounds": [
-          37.1,
+          43.7,
           191.9,
           52.7,
           15.0
@@ -99,7 +116,7 @@
       },
       {
         "bounds": [
-          34.9,
+          41.5,
           210.9,
           57.1,
           38.4
@@ -119,17 +136,17 @@
       },
       {
         "bounds": [
-          126.8,
+          153.2,
           210.9,
-          166.5,
+          113.6,
           38.4
         ],
-        "name": "00:44:12",
+        "name": "00:00",
         "role": "label"
       },
       {
         "bounds": [
-          324.3,
+          317.7,
           191.9,
           64.7,
           15.0
@@ -139,7 +156,7 @@
       },
       {
         "bounds": [
-          332.4,
+          325.8,
           210.9,
           48.5,
           38.4
@@ -248,6 +265,9 @@
         "role": "label"
       },
       {
+        "actions": [
+          "click"
+        ],
         "bounds": [
           60.0,
           710.0,
@@ -259,6 +279,9 @@
         "role": "tab"
       },
       {
+        "actions": [
+          "click"
+        ],
         "bounds": [
           160.0,
           710.0,
@@ -270,6 +293,9 @@
         "role": "tab"
       },
       {
+        "actions": [
+          "click"
+        ],
         "bounds": [
           260.0,
           710.0,
@@ -282,6 +308,7 @@
       },
       {
         "actions": [
+          "click",
           "focus"
         ],
         "bounds": [
@@ -316,12 +343,12 @@
         "children": [
           {
             "bounds": [
-              200.0,
+              198.4,
               754.3,
-              20.1,
+              23.2,
               17.5
             ],
-            "name": "181",
+            "name": "180",
             "role": "label"
           }
         ],
@@ -330,6 +357,7 @@
       },
       {
         "actions": [
+          "click",
           "focus"
         ],
         "bounds": [
@@ -515,13 +543,15 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
+      "key": "connect-controllable",
+      "label": "Trainer connection",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#0",
+      "path": "#0/#0/#0/connect-controllable",
       "radius": 0.0,
       "rect": [
         61.47,
@@ -529,7 +559,7 @@
         153.39,
         33.0
       ],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
@@ -543,7 +573,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#0/#0",
+      "path": "#0/#0/#0/connect-controllable/#0",
       "radius": 7.0,
       "rect": [
         76.47,
@@ -566,7 +596,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#0/#1",
+      "path": "#0/#0/#0/connect-controllable/#1",
       "radius": 0.0,
       "rect": [
         100.47,
@@ -1002,7 +1032,7 @@
       "rect": [
         0.0,
         163.7,
-        126.77,
+        140.0,
         113.7
       ],
       "role": "group",
@@ -1023,7 +1053,7 @@
       "path": "#0/#0/#1/#1/#0/#0",
       "radius": 0.0,
       "rect": [
-        37.06,
+        43.69,
         191.86,
         52.64,
         15.0
@@ -1055,7 +1085,7 @@
       "path": "#0/#0/#1/#1/#0/#1",
       "radius": 0.0,
       "rect": [
-        34.86,
+        41.47,
         210.86,
         57.06,
         38.41
@@ -1086,9 +1116,9 @@
       "path": "#0/#0/#1/#1/#1",
       "radius": 0.0,
       "rect": [
-        126.77,
+        140.0,
         163.7,
-        166.47,
+        140.0,
         113.7
       ],
       "role": "group",
@@ -1141,14 +1171,14 @@
       "path": "#0/#0/#1/#1/#1/#1",
       "radius": 0.0,
       "rect": [
-        126.77,
+        153.22,
         210.86,
-        166.47,
+        113.58,
         38.41
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "00:44:12",
+      "text": "00:00",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -1172,9 +1202,9 @@
       "path": "#0/#0/#1/#1/#2",
       "radius": 0.0,
       "rect": [
-        293.23,
+        280.0,
         163.7,
-        126.77,
+        140.0,
         113.7
       ],
       "role": "group",
@@ -1195,7 +1225,7 @@
       "path": "#0/#0/#1/#1/#2/#0",
       "radius": 0.0,
       "rect": [
-        324.27,
+        317.66,
         191.86,
         64.7,
         15.0
@@ -1227,7 +1257,7 @@
       "path": "#0/#0/#1/#1/#2/#1",
       "radius": 0.0,
       "rect": [
-        332.36,
+        325.75,
         210.86,
         48.52,
         38.41
@@ -4185,14 +4215,14 @@
       "path": "#0/#0/#4/#1/target-value/#0",
       "radius": 0.0,
       "rect": [
-        199.97,
+        198.41,
         754.25,
-        20.06,
+        23.19,
         17.5
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "181",
+      "text": "180",
       "textStyle": {
         "family": "Inter",
         "italic": false,

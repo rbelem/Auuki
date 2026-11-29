@@ -37,7 +37,6 @@ pub enum CoreMsg {
     Tick { tick: u64 },
     /// Stop the core loop and drop every subscriber. The process keeps running.
     Shutdown,
-||||||| 8a71e87
     /// A decoded trainer power sample in watts, from a BLE transport thread.
     /// Applied as `Event::PowerSample`, so auto-pause, auto-resume and auto-start
     /// run on live data without the transport knowing the session exists.
@@ -85,40 +84,8 @@ impl Core {
             }
             CoreMsg::Shutdown => {}
             CoreMsg::Tick { tick } => self.on_tick(tick),
-||||||| 8a71e87
-            CoreMsg::Tick { tick } => {
-                self.tick = tick;
-                eprintln!(
-                    "tick={} version={} watch={:?} workout={:?} interval={} subscribers={}",
-                    tick,
-                    self.version,
-                    self.session.watch_status,
-                    self.session.workout_status,
-                    self.session.interval_index,
-                    self.attached_count()
-                );
-                self.broadcast(ServiceEvent::Heartbeat {
-                    version: self.version,
-                    tick,
-                });
-            }
-            CoreMsg::PowerSample(power) => self.apply(Event::PowerSample(power)),
-            CoreMsg::Tick { tick } => {
-                self.tick = tick;
-                eprintln!(
-                    "tick={} version={} watch={:?} workout={:?} interval={} subscribers={}",
-                    tick,
-                    self.version,
-                    self.session.watch_status,
-                    self.session.workout_status,
-                    self.session.interval_index,
-                    self.attached_count()
-                );
-                self.broadcast(ServiceEvent::Heartbeat {
-                    version: self.version,
-                    tick,
-                });
-            }
+            CoreMsg::PowerSample(power) => self.step(Event::PowerSample(power)),
+
         }
     }
 
