@@ -9,6 +9,12 @@ set -uo pipefail
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
+# The linters are pinned in devbox.json. Re-enter devbox when the bare shell
+# lacks them, so a commit never silently skips a check.
+if ! command -v shellcheck >/dev/null 2>&1 && command -v devbox >/dev/null 2>&1 && [ -f "$root/devbox.json" ]; then
+    exec devbox run --quiet -- "$0"
+fi
+
 failed=0
 pass() { printf 'ok   %s\n' "$*"; }
 fail() { printf 'FAIL %s\n' "$*" >&2; failed=1; }
