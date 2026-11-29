@@ -73,3 +73,15 @@ build. The API 33+ notification permission is requested by
 `AuukiPermissionActivity`, and loopback now requires a per-process token
 (`service/src/auth.rs`); neither has been exercised on a physical API 33+
 device yet. The physical phone rendered the earlier APK correctly; the newest APK was validated on an emulated device whose GPU cannot render Rune's debug build.
+
+## Second integration pass (2026-11-29 evening)
+
+Closed the remaining ride blockers:
+
+- `auuki-protocol`: `Metrics` sample and `Devices`/device commands; single wire definition.
+- `auuki-service`: live metrics in snapshots, radio scan/connect/reconnect with bounded backoff, FIT file written at ride stop, paused snapshot restore, authenticated loopback.
+- `auuki-ui`: Home tiles render live metrics when attached, `--` when unknown.
+- `auuki-android`: runtime `POST_NOTIFICATIONS` permission activity; service starts after grant.
+- Refactored `service.rs` into `net.rs` and `state.rs` to stay under the 600-line guardrail.
+
+Verification: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0. On emulator-5554 after granting POST_NOTIFICATIONS: `AuukiService` isForeground=true and Rune ticks every second with subscribers=0.
