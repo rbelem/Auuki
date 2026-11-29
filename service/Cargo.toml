@@ -8,9 +8,12 @@ description = "Headless, persistent session service for Auuki"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 auuki-protocol = { path = "../protocol" }
-
-# Tests feed real FTMS frames through the reducer. The runtime crate has no BLE
-# dependency: power arrives as `CoreMsg::PowerSample`, so the service keeps
-# building on machines without a Bluetooth stack.
-[dev-dependencies]
+# The trainer seam (Radio, PowerSample, SourceError). auuki-ble's default build needs
+# no Bluetooth stack: only its radio feature does, and that is behind this crate's
+# radio feature.
 auuki-ble = { path = "../ble" }
+
+[features]
+# The real trainer transport. Needs pkg-config and libdbus-1 to build on Linux; see
+# ble/README.md. Off by default so a workspace check needs no Bluetooth headers.
+radio = ["auuki-ble/radio"]

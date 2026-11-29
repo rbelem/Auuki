@@ -79,6 +79,8 @@ pub enum ServiceEventBody {
     Tick { elapsed_s: f64 },
     /// The latest live ride metrics, as one coherent sample.
     Metrics(Metrics),
+    /// What the adapter saw on the last scan. An empty list is a real answer.
+    Devices(Vec<DeviceInfo>),
 }
 
 /// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may
@@ -138,6 +140,15 @@ pub struct DeviceState {
     pub status: DeviceStatus,
     /// The advertised name of the connected (or connecting) trainer.
     pub name: Option<String>,
+}
+
+/// One trainer the service's adapter listed. `id` is the platform handle used to connect
+/// again (a BlueZ address, an Android MAC, a CoreBluetooth UUID) and is opaque to every
+/// client: only the service passes it back to the adapter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceInfo {
+    pub id: String,
+    pub name: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,8 +217,14 @@ pub enum SessionCommand {
     StopRecording,
     StartWorkout,
     FinishWorkout,
+    /// Connect to the first trainer the adapter lists. Kept for the one-trainer setup; a
+    /// chooser sends `ScanDevices` then `ConnectDeviceById`.
     ConnectDevice,
+    /// Connect to one trainer from the last `Devices` event.
+    ConnectDeviceById(String),
     DisconnectDevice,
+    /// Ask the adapter what it sees. The answer is `ServiceEventBody::Devices`.
+    ScanDevices,
     SetTarget(Target),
 }
 

@@ -14,10 +14,11 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use crate::radio::RadioRequest;
 use crate::rpc::{
-    read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, Metrics,
-    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
-    UiEvent, WorkoutState,
+    read_frame, write_frame, Command, ControlState, DeviceInfo, DeviceState, DeviceStatus,
+    Metrics, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand,
+    SessionSnapshot, UiEvent, WorkoutState,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus, WorkoutStatus};
 
@@ -37,13 +38,22 @@ pub enum CoreMsg {
     Tick { tick: u64 },
     /// Stop the core loop and drop every subscriber. The process keeps running.
     Shutdown,
-    /// A decoded trainer power sample in watts, from a BLE transport thread.
+    /// A decoded trainer power sample in watts, from the trainer thread.
     /// Applied as `Event::PowerSample`, so auto-pause, auto-resume and auto-start
     /// run on live data without the transport knowing the session exists.
     PowerSample(i32),
     /// One coherent live sample from the sensor transport. Stored for the next
     /// snapshot and broadcast to every attached client.
     Metrics(Metrics),
+    /// The adapter's scan result, in the order it was seen. An empty list is a real
+    /// answer, not an error.
+    Devices(Vec<DeviceInfo>),
+    /// A trainer link came up and its services are set up. `name` is what the device
+    /// advertised.
+    DeviceConnected { name: String },
+    /// The trainer link is down: the rider disconnected, the connection failed, or
+    /// the bounded reconnects were exhausted.
+    DeviceDisconnected,
 }
 
 struct Subscriber {
@@ -62,10 +72,15 @@ struct Core {
     seq: Seq,
     subscribers: HashMap<u64, Subscriber>,
     state_path: Option<PathBuf>,
+    /// The trainer thread, or `None` in a build without a radio.
+    radio: Option<Sender<RadioRequest>>,
+    /// The last scan the adapter answered. Re-published to a client that asks while
+    /// a link is up, because the adapter cannot scan and pump at the same time.
+    devices: Vec<DeviceInfo>,
 }
 
 impl Core {
-    fn new(state_path: Option<PathBuf>) -> Self {
+    fn new(state_path: Option<PathBuf>, radio: Option<Sender<RadioRequest>>) -> Self {
         Self {
             session: Session::new(),
             device: DeviceState::default(),
@@ -75,6 +90,8 @@ impl Core {
             seq: Seq(0),
             subscribers: HashMap::new(),
             state_path,
+            radio,
+            devices: Vec::new(),
         }
     }
 
@@ -94,6 +111,12 @@ impl Core {
                 self.step(Event::PowerSample(power));
             }
             CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
+            CoreMsg::Devices(devices) => {
+                self.devices = devices.clone();
+                self.publish(ServiceEventBody::Devices(devices));
+            }
+            CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
+            CoreMsg::DeviceDisconnected => self.set_device(DeviceState::default()),
         }
     }
 
@@ -181,14 +204,12 @@ impl Core {
             }
             SessionCommand::StartWorkout => self.step(Event::UiWorkoutStart),
             SessionCommand::FinishWorkout => self.step(Event::WorkoutDone),
-            SessionCommand::ConnectDevice => {
-                self.device.status = DeviceStatus::Connecting;
-                self.publish(ServiceEventBody::Device(self.device.clone()));
-            }
-            SessionCommand::DisconnectDevice => {
-                self.device = DeviceState::default();
-                self.publish(ServiceEventBody::Device(self.device.clone()));
-            }
+            // Device commands are hardware, not session state: the core records the
+            // intent and the trainer thread does the work.
+            SessionCommand::ConnectDevice => self.connect(RadioRequest::ConnectFirst),
+            SessionCommand::ConnectDeviceById(id) => self.connect(RadioRequest::Connect(id)),
+            SessionCommand::DisconnectDevice => self.disconnect(),
+            SessionCommand::ScanDevices => self.scan(),
             // The rider's target is the control state; the matching mode is derived
             // from the target, so a power and a slope target cannot both be held.
             SessionCommand::SetTarget(target) => {
@@ -198,6 +219,89 @@ impl Core {
                 self.publish(ServiceEventBody::Control(self.control));
             }
         }
+    }
+
+    /// Ask the adapter to connect. A build without a radio says so instead of
+    /// leaving the client on a spinner.
+    fn connect(&mut self, request: RadioRequest) {
+        if self.radio.is_none() {
+            eprintln!("connect refused: this build has no trainer radio");
+            self.publish(ServiceEventBody::Device(DeviceState::default()));
+            return;
+        }
+        self.set_device(DeviceState {
+            status: DeviceStatus::Connecting,
+            name: None,
+        });
+        if !self.request_radio(request) {
+            self.set_device(DeviceState::default());
+        }
+    }
+
+    fn disconnect(&mut self) {
+        if self.device.status == DeviceStatus::Disconnected {
+            return;
+        }
+        let name = self.device.name.clone();
+        self.set_device(DeviceState {
+            status: DeviceStatus::Disconnecting,
+            name,
+        });
+        if !self.request_radio(RadioRequest::Disconnect) {
+            self.set_device(DeviceState::default());
+        }
+    }
+
+    fn scan(&mut self) {
+        if self.device.status != DeviceStatus::Disconnected {
+            let devices = self.devices.clone();
+            self.publish(ServiceEventBody::Devices(devices));
+            return;
+        }
+        if !self.request_radio(RadioRequest::Scan) {
+            // No radio in this build: an empty list is the honest answer.
+            self.publish(ServiceEventBody::Devices(Vec::new()));
+        }
+    }
+
+    /// A link that came up after the rider cancelled it is closed, not adopted: the
+    /// core owns the intent, so the radio converges on it instead of resurrecting a
+    /// connection the rider ended.
+    fn on_device_connected(&mut self, name: String) {
+        match self.device.status {
+            // A reconnect of a link the core already believes in changes nothing
+            // visible: the name is the same and the status stays Connected.
+            DeviceStatus::Connecting | DeviceStatus::Connected => {
+                self.set_device(DeviceState {
+                    status: DeviceStatus::Connected,
+                    name: Some(name),
+                });
+            }
+            DeviceStatus::Disconnecting | DeviceStatus::Disconnected => {
+                eprintln!("trainer connected after the rider left; closing it");
+                let _ = self.request_radio(RadioRequest::Disconnect);
+            }
+        }
+    }
+
+    /// Replace the device state, publishing only when it changed.
+    fn set_device(&mut self, device: DeviceState) {
+        if device == self.device {
+            return;
+        }
+        self.device = device;
+        self.publish(ServiceEventBody::Device(self.device.clone()));
+    }
+
+    fn request_radio(&self, request: RadioRequest) -> bool {
+        let Some(radio) = &self.radio else {
+            return false;
+        };
+        if let Err(error) = radio.send(request) {
+            eprintln!("trainer thread is gone: {error}");
+            return false;
+        }
+        true
     }
 
     /// The only place the authoritative session changes.
@@ -325,8 +429,14 @@ fn workout(status: WorkoutStatus) -> WorkoutState {
 
 /// Run the core loop on the calling thread. Returns only if every sender is
 /// gone, which means every thread feeding it has stopped.
-pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
-    let mut core = Core::new(state_path);
+///
+/// `radio` is the trainer thread's handle, or `None` when the build has no radio.
+pub fn run_core(
+    inbox: Receiver<CoreMsg>,
+    state_path: Option<PathBuf>,
+    radio: Option<Sender<RadioRequest>>,
+) {
+    let mut core = Core::new(state_path, radio);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {
             break;

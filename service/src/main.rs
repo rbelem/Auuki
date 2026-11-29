@@ -2,6 +2,9 @@
 //!
 //! Usage: auuki-service [port]
 //! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
+//!
+//! Build with `--features radio` to drive a real trainer; without it the service
+//! answers scan and connect commands with an empty list and a disconnected device.
 
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -38,7 +41,9 @@ fn main() {
     let _timer = spawn_timer(inbox.clone());
     // The standalone binary lives until it is killed, so its acceptor never stops.
     let _acceptor = spawn_acceptor(listener, inbox.clone(), Arc::new(AtomicBool::new(false)));
+    // None when this build was made without the `radio` feature.
+    let radio = auuki_service::radio::spawn_available_radio(inbox.clone());
     drop(inbox);
 
-    run_core(core, state_path);
+    run_core(core, state_path, radio);
 }

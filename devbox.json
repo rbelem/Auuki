@@ -1,20 +1,25 @@
 {
   "$schema": "https://json.schemastore.org/devbox.json",
-  "packages": [
-    "rustup@1.29.1",
-    "cargo@1.99.0",
-    "nodejs@22",
-    "quint@0.33.0",
-    "jdk@25",
-    "kotlin@2.2.20",
-    "android-cli@1.1.16717390",
-    "android-tools@37.0.0p1",
-    "git@2",
-    "libxkbcommon@1.13.2",
-    "wayland@1.26.0",
-    "vulkan-loader@1.4.363.0",
-    "mesa@26.2.6"
-  ],
+  "packages": {
+    "rustup":        "1.29.1",
+    "cargo":         "1.99.0",
+    "nodejs":        "22",
+    "quint":         "0.33.0",
+    "jdk":           "25",
+    "kotlin":        "2.2.20",
+    "android-cli":   "1.1.16717390",
+    "android-tools": "37.0.0p1",
+    "git":           "2",
+    "libxkbcommon":  "1.13.2",
+    "wayland":       "1.26.0",
+    "vulkan-loader": "1.4.363.0",
+    "mesa":          "26.2.6",
+    "dbus": {
+      "version": "1.16.4",
+      "outputs": ["out", "dev"]
+    },
+    "pkg-config": "0.29.2"
+  },
   "shell": {
     "init_hook": [
       "rustup toolchain install stable --profile minimal",
@@ -30,7 +35,7 @@
       "check:service": "cargo check -p auuki-service",
       "test:rust": "cargo test",
       "run:rune": "cargo run -p auuki-ui",
-      "run:service": "cargo run -p auuki-service",
+      "run:service": "cargo run -p auuki-service --features radio",
       "rune:snapshot": "mkdir -p target/snap && cargo run -p auuki-ui -- --snap target/snap/ui.png --tree target/snap/ui.json",
       "check:ui": "python3 scripts/check_ui_golden.py",
       "android:build": "bash scripts/android-run.sh --build-only --abi arm64-v8a",

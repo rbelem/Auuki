@@ -24,7 +24,7 @@ struct Harness {
 impl Harness {
     fn attach() -> Self {
         let (inbox, core) = mpsc::sync_channel(16);
-        thread::spawn(move || run_core(core, None));
+        thread::spawn(move || run_core(core, None, None));
 
         let (tx, events) = mpsc::channel();
         let attached = Arc::new(AtomicBool::new(false));
