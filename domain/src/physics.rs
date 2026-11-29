@@ -1,10 +1,10 @@
 //! Cycling resistance model, ported from `src/physics.js`.
 //!
-//! The port covers the two functions the Jest suite exercises:
-//! [`Model::power_to_max_speed`] and [`Model::virtual_speed`]. The browser file
-//! also has `virtualSpeedCF` and `trainerSpeed`; they feed the ride simulation
-//! in `src/models/models.js` and are left for the service slice that owns the
-//! simulation clock.
+//! The port covers all four functions of the browser model:
+//! [`Model::power_to_max_speed`], [`Model::virtual_speed`],
+//! [`Model::virtual_speed_cf`] and [`Model::trainer_speed`]. Together they
+//! drive both ride paths in `src/models/models.js`: a simulated ride that
+//! solves for speed, and a trainer ride that integrates a measured speed.
 //!
 //! All inputs are SI: watts, metres per second, kilograms, metres, seconds.
 
@@ -120,6 +120,7 @@ impl Model {
         let speed_previous = query.speed.unwrap_or(0.0);
         let mut distance = query.distance.unwrap_or(0.0);
         let mut altitude = query.altitude.unwrap_or(0.0);
+        let ascent = query.ascent.unwrap_or(0.0);
 
         let cos_beta = cos_beta(slope);
         let sin_beta = sin_beta(slope, cos_beta);
@@ -163,6 +164,103 @@ impl Model {
             speed,
             distance,
             altitude,
+            ascent,
+        }
+    }
+
+    /// One virtual-speed step solved as a cubic, the browser's `virtualSpeedCF`.
+    ///
+    /// The end-of-step speed is a root of the same power balance as
+    /// [`Model::virtual_speed`], with the kinetic term folded into the cubic.
+    /// That keeps large steps stable, at the cost of an exact steady state
+    /// rather than a first-order update. Also accumulates `ascent`.
+    pub fn virtual_speed_cf(&self, query: SpeedQuery) -> SpeedState {
+        let mass = query.mass.unwrap_or(self.config.mass);
+        let slope = query.slope.unwrap_or(0.0);
+        let wind_speed = query.wind_speed.unwrap_or(0.0);
+        let drivetrain_loss = query.drivetrain_loss.unwrap_or(0.0);
+        let drafting_factor = query.drafting_factor.unwrap_or(self.config.drafting_factor);
+        let dt = query.dt.unwrap_or(1.0);
+        let speed_previous = query.speed.unwrap_or(0.0);
+        let mut distance = query.distance.unwrap_or(0.0);
+        let mut altitude = query.altitude.unwrap_or(0.0);
+        let mut ascent = query.ascent.unwrap_or(0.0);
+
+        let cos_beta = cos_beta(slope);
+        let sin_beta = sin_beta(slope, cos_beta);
+        let inertia = mass + self.wheel_inertia;
+
+        let c0_ke = -0.5 * inertia * speed_previous.powi(2) / dt;
+        let c2_ke = 0.5 * inertia / dt;
+        let frontal = self.config.cda + self.spoke_drag;
+
+        let c0 = -query.power * (1.0 - drivetrain_loss) + c0_ke;
+        let c1 = GRAVITY * mass * sin_beta
+            + GRAVITY * mass * self.config.crr * cos_beta
+            + 0.5 * frontal * self.config.rho * wind_speed.powi(2) * drafting_factor
+            + self.c1_bearing_loss;
+        let c2 = frontal * self.config.rho * wind_speed * drafting_factor
+            + self.c2_bearing_loss
+            + self.crv * cos_beta
+            + c2_ke;
+        let c3 = 0.5 * frontal * self.config.rho * drafting_factor;
+
+        let mut speed = select_root(&cubic_roots(c3, c2, c1, c0)).unwrap_or(0.0);
+        // Below 0.1 m/s the cubic root is noise, not motion.
+        if speed < 0.1 || speed.is_nan() {
+            speed = 0.0;
+        }
+
+        let acceleration = (speed - speed_previous) / dt;
+        let delta_distance = speed * dt;
+        let delta_altitude = delta_distance * sin_beta;
+        distance += delta_distance;
+        altitude += delta_altitude;
+        ascent += delta_altitude.max(0.0);
+        if altitude < 0.0 {
+            altitude = 0.0;
+        }
+
+        SpeedState {
+            acceleration,
+            speed,
+            distance,
+            altitude,
+            ascent,
+        }
+    }
+
+    /// Advance the odometer from a measured speed, the browser's `trainerSpeed`.
+    ///
+    /// A smart trainer reports speed, so this never solves for it. The grade
+    /// only routes distance into altitude or ascent.
+    pub fn trainer_speed(&self, query: TrainerQuery) -> TrainerState {
+        let slope = query.slope.unwrap_or(0.0);
+        let dt = query.dt.unwrap_or(1.0);
+        let speed = query.speed.unwrap_or(0.0);
+        let speed_previous = query.speed_previous.unwrap_or(0.0);
+        let mut distance = query.distance.unwrap_or(0.0);
+        let mut altitude = query.altitude.unwrap_or(0.0);
+        let mut ascent = query.ascent.unwrap_or(0.0);
+
+        let cos_beta = cos_beta(slope);
+        let sin_beta = sin_beta(slope, cos_beta);
+
+        let acceleration = (speed - speed_previous) / dt;
+        let delta_distance = speed * dt;
+        let delta_altitude = delta_distance * sin_beta;
+        distance += delta_distance;
+        altitude += delta_altitude;
+        ascent += delta_altitude.max(0.0);
+        if altitude < 0.0 {
+            altitude = 0.0;
+        }
+
+        TrainerState {
+            acceleration,
+            distance,
+            altitude,
+            ascent,
         }
     }
 }
@@ -189,6 +287,28 @@ pub struct SpeedQuery {
     pub speed: Option<f64>,
     pub distance: Option<f64>,
     pub altitude: Option<f64>,
+    pub ascent: Option<f64>,
+}
+
+/// A trainer tick. The measured `speed` is the input; `speed_previous` is the
+/// prior sample and is used only for acceleration.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TrainerQuery {
+    pub slope: Option<f64>,
+    pub dt: Option<f64>,
+    pub speed: Option<f64>,
+    pub speed_previous: Option<f64>,
+    pub distance: Option<f64>,
+    pub altitude: Option<f64>,
+    pub ascent: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TrainerState {
+    pub acceleration: f64,
+    pub distance: f64,
+    pub altitude: f64,
+    pub ascent: f64,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -197,6 +317,9 @@ pub struct SpeedState {
     pub speed: f64,
     pub distance: f64,
     pub altitude: f64,
+    /// Metres climbed, never decreasing. A function that does not model climb
+    /// carries the input value through unchanged.
+    pub ascent: f64,
 }
 
 fn cos_beta(slope: f64) -> f64 {
