@@ -4,8 +4,9 @@
 use std::fmt::Debug;
 
 use auuki_protocol::{
-    Command, ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, RpcError, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent, WorkoutState,
+    Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent,
+    WorkoutState,
 };
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -54,6 +55,7 @@ fn every_event_body_round_trips() {
                 target: Some(Target::Sim { grade_pct: 4.5 }),
             },
             elapsed_s: 754.0,
+            metrics: None,
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),
@@ -65,6 +67,15 @@ fn every_event_body_round_trips() {
             target: Some(Target::VirtualGear { gear: 7 }),
         }),
         ServiceEventBody::Tick { elapsed_s: 1.5 },
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(248),
+            cadence_rpm: Some(91),
+            speed_kph: Some(31.4),
+            heart_rate_bpm: Some(142),
+            distance_km: Some(7.51),
+            slope_pct: Some(3.5),
+            elapsed_s: 120.0,
+        }),
     ];
     for (index, body) in bodies.into_iter().enumerate() {
         round_trip(UiEvent::ServiceEvent(ServiceEvent { seq: Seq(index as u64 + 1), body }));
@@ -103,6 +114,34 @@ fn event_envelope_and_names_are_pinned() {
 }
 
 #[test]
+fn metrics_round_trip_and_keep_their_wire_names() {
+    let metrics = Metrics {
+        power_watts: Some(248),
+        cadence_rpm: Some(91),
+        speed_kph: Some(31.4),
+        heart_rate_bpm: Some(142),
+        distance_km: Some(7.51),
+        slope_pct: Some(3.5),
+        elapsed_s: 120.0,
+    };
+    round_trip(metrics);
+    assert_eq!(
+        render(ServiceEventBody::Metrics(metrics)),
+        serde_json::json!({
+            "metrics": {
+                "power_watts": 248,
+                "cadence_rpm": 91,
+                "speed_kph": 31.4,
+                "heart_rate_bpm": 142,
+                "distance_km": 7.51,
+                "slope_pct": 3.5,
+                "elapsed_s": 120.0
+            }
+        })
+    );
+}
+
+#[test]
 fn a_default_snapshot_is_the_detached_idle_view() {
     let snapshot = SessionSnapshot::default();
     assert_eq!(snapshot.recording, RecordingState::Stopped);
@@ -110,6 +149,7 @@ fn a_default_snapshot_is_the_detached_idle_view() {
     assert_eq!(snapshot.device.status, DeviceStatus::Disconnected);
     assert_eq!(snapshot.device.name, None);
     assert_eq!(snapshot.elapsed_s, 0.0);
+    assert_eq!(snapshot.metrics, None);
     assert_eq!(snapshot.control.target, None);
     assert_eq!(snapshot.control.mode(), None);
 }

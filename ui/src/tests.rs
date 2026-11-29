@@ -4,7 +4,7 @@
 //! crate's private surface on purpose: the outbox is not a public API.
 
 use super::*;
-use protocol::{ServiceEvent, ServiceEventBody, UiEvent};
+use protocol::{Metrics, ServiceEvent, ServiceEventBody, UiEvent};
 
 fn event(seq: u64, body: ServiceEventBody) -> ServiceEvent {
     ServiceEvent {
@@ -87,6 +87,48 @@ fn the_clock_pads_minutes_and_seconds() {
     assert_eq!(clock(0.0), "00:00");
     assert_eq!(clock(754.9), "12:34");
     assert_eq!(clock(-3.0), "00:00");
+}
+
+#[test]
+fn a_metrics_event_fills_the_home_tiles() {
+    let mut s = State::default();
+    assert_eq!(
+        crate::home::power_text(&s),
+        "179",
+        "detached keeps the design's sample value"
+    );
+
+    s.apply(event(
+        1,
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(248),
+            cadence_rpm: Some(91),
+            speed_kph: Some(31.4),
+            heart_rate_bpm: Some(142),
+            distance_km: Some(7.51),
+            slope_pct: Some(3.5),
+            elapsed_s: 120.0,
+        }),
+    ));
+
+    assert_eq!(crate::home::power_text(&s), "248");
+    assert_eq!(crate::home::heart_rate_text(&s), "142");
+    assert_eq!(crate::home::cadence_text(&s), "91");
+    assert_eq!(crate::home::speed_text(&s), "31.4");
+    assert_eq!(crate::home::distance_text(&s), "7.51");
+    assert_eq!(crate::home::slope_text(&s), "3.5");
+    assert_eq!(s.session.elapsed_s, 120.0, "the sample carries the service's clock");
+}
+
+#[test]
+fn an_attached_service_without_metrics_shows_placeholders() {
+    let mut s = State::default();
+    s.apply(event(1, ServiceEventBody::Snapshot(SessionSnapshot::default())));
+
+    assert!(s.attached());
+    assert_eq!(crate::home::power_text(&s), "--");
+    assert_eq!(crate::home::heart_rate_text(&s), "--");
+    assert_eq!(crate::home::speed_text(&s), "--");
 }
 
 #[test]

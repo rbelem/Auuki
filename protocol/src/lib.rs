@@ -77,6 +77,25 @@ pub enum ServiceEventBody {
     /// The service's clock, sampled at 1 Hz while a recording runs. The client never counts
     /// time.
     Tick { elapsed_s: f64 },
+    /// The latest live ride metrics, as one coherent sample.
+    Metrics(Metrics),
+}
+
+/// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may
+/// be absent, and a sensor that never reported has no value to show. `elapsed_s` is the
+/// service's clock at the sample, never a client count.
+///
+/// Units are in the field names. The service converts from sensor units (m/s, m) once, so a
+/// view only formats for display.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Metrics {
+    pub power_watts: Option<i32>,
+    pub cadence_rpm: Option<u32>,
+    pub speed_kph: Option<f64>,
+    pub heart_rate_bpm: Option<u32>,
+    pub distance_km: Option<f64>,
+    pub slope_pct: Option<f64>,
+    pub elapsed_s: f64,
 }
 
 /// Everything the view draws. Only the service writes it.
@@ -88,6 +107,8 @@ pub struct SessionSnapshot {
     pub control: ControlState,
     /// Seconds elapsed in the current recording, counted by the service.
     pub elapsed_s: f64,
+    /// The last metrics sample, or `None` before the service has one.
+    pub metrics: Option<Metrics>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".

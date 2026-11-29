@@ -15,9 +15,9 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::rpc::{
-    read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
-    WorkoutState,
+    read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, Metrics,
+    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
+    UiEvent, WorkoutState,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus, WorkoutStatus};
 
@@ -41,6 +41,9 @@ pub enum CoreMsg {
     /// Applied as `Event::PowerSample`, so auto-pause, auto-resume and auto-start
     /// run on live data without the transport knowing the session exists.
     PowerSample(i32),
+    /// One coherent live sample from the sensor transport. Stored for the next
+    /// snapshot and broadcast to every attached client.
+    Metrics(Metrics),
 }
 
 struct Subscriber {
@@ -55,6 +58,7 @@ struct Core {
     device: DeviceState,
     control: ControlState,
     elapsed_s: f64,
+    metrics: Option<Metrics>,
     seq: Seq,
     subscribers: HashMap<u64, Subscriber>,
     state_path: Option<PathBuf>,
@@ -67,6 +71,7 @@ impl Core {
             device: DeviceState::default(),
             control: ControlState::default(),
             elapsed_s: 0.0,
+            metrics: None,
             seq: Seq(0),
             subscribers: HashMap::new(),
             state_path,
@@ -84,9 +89,32 @@ impl Core {
             }
             CoreMsg::Shutdown => {}
             CoreMsg::Tick { tick } => self.on_tick(tick),
-            CoreMsg::PowerSample(power) => self.step(Event::PowerSample(power)),
-
+            CoreMsg::PowerSample(power) => {
+                self.record_power(power);
+                self.step(Event::PowerSample(power));
+            }
+            CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
         }
+    }
+
+    /// Store and broadcast a live sample. The service owns the clock, so the
+    /// sample carries the core's elapsed time regardless of what the sender
+    /// counted.
+    fn set_metrics(&mut self, mut metrics: Metrics) {
+        metrics.elapsed_s = self.elapsed_s;
+        self.metrics = Some(metrics);
+        self.publish(ServiceEventBody::Metrics(metrics));
+    }
+
+    /// A power sample is also the power the view shows. The session reducer still
+    /// owns auto-pause and auto-start; this only mirrors the same number into the
+    /// metrics stream so the Home tile tracks a live ride.
+    fn record_power(&mut self, power: i32) {
+        let mut metrics = self.metrics.unwrap_or_default();
+        metrics.power_watts = Some(power);
+        metrics.elapsed_s = self.elapsed_s;
+        self.metrics = Some(metrics);
+        self.publish(ServiceEventBody::Metrics(metrics));
     }
 
     fn on_tick(&mut self, tick: u64) {
@@ -105,6 +133,9 @@ impl Core {
             return;
         }
         self.elapsed_s += 1.0;
+        if let Some(metrics) = self.metrics.as_mut() {
+            metrics.elapsed_s = self.elapsed_s;
+        }
         let elapsed_s = self.elapsed_s;
         self.publish(ServiceEventBody::Tick { elapsed_s });
     }
@@ -141,6 +172,9 @@ impl Core {
                 // client learns the new elapsed time: Tick only fires while running.
                 if self.elapsed_s != 0.0 {
                     self.elapsed_s = 0.0;
+                    if let Some(metrics) = self.metrics.as_mut() {
+                        metrics.elapsed_s = 0.0;
+                    }
                     let snapshot = self.snapshot();
                     self.publish(ServiceEventBody::Snapshot(snapshot));
                 }
@@ -224,6 +258,7 @@ impl Core {
             workout: workout(self.session.workout_status),
             control: self.control,
             elapsed_s: self.elapsed_s,
+            metrics: self.metrics,
         }
     }
 
