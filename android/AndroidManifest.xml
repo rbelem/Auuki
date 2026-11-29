@@ -9,7 +9,7 @@
         android:targetSdkVersion="35" />
 
     <application
-        android:label="Rune Hello"
+        android:label="Auuki"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity
@@ -19,7 +19,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density">
             <meta-data
                 android:name="dev.rune.lib_name"
-                android:value="android_hello" />
+                android:value="auuki_android" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
