@@ -4,7 +4,7 @@
 //! crate's private surface on purpose: the outbox is not a public API.
 
 use super::*;
-use protocol::{ServiceEvent, ServiceEventBody};
+use protocol::{ServiceEvent, ServiceEventBody, UiEvent};
 
 fn event(seq: u64, body: ServiceEventBody) -> ServiceEvent {
     ServiceEvent {
@@ -143,15 +143,23 @@ fn read_frame<T: serde::de::DeserializeOwned>(stream: &mut TcpStream) -> T {
     serde_json::from_slice(&payload).expect("json")
 }
 
-fn snapshot(seq: u64, recording: RecordingState, elapsed_s: f64) -> ServiceEvent {
-    ServiceEvent {
+// The service writes UiEvent frames, not bare events.
+fn service_event(seq: u64, body: ServiceEventBody) -> UiEvent {
+    UiEvent::ServiceEvent(ServiceEvent {
         seq: Seq(seq),
-        body: ServiceEventBody::Snapshot(SessionSnapshot {
+        body,
+    })
+}
+
+fn snapshot(seq: u64, recording: RecordingState, elapsed_s: f64) -> UiEvent {
+    service_event(
+        seq,
+        ServiceEventBody::Snapshot(SessionSnapshot {
             recording,
             elapsed_s,
             ..SessionSnapshot::default()
         }),
-    }
+    )
 }
 
 #[test]
@@ -164,10 +172,7 @@ fn attaching_delivers_the_snapshot_then_ticks() {
         write_frame(&mut stream, &snapshot(1, RecordingState::Started, 42.0));
         write_frame(
             &mut stream,
-            &ServiceEvent {
-                seq: Seq(2),
-                body: ServiceEventBody::Tick { elapsed_s: 43.0 },
-            },
+            &service_event(2, ServiceEventBody::Tick { elapsed_s: 43.0 }),
         );
         // Hold the connection open: closing it would (correctly) detach the view, and this
         // test is about the attach path.
@@ -222,6 +227,36 @@ fn a_refused_connection_detaches_and_asks_for_a_resync() {
     assert!(s.next_retry_at > 0.0, "a retry is scheduled, not tight-looped");
 }
 
+#[test]
+fn a_detached_subscription_asks_for_a_resync_on_the_same_socket() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let fake_service = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept");
+        assert_eq!(read_frame::<Command>(&mut stream), Command::Attach);
+        write_frame(&mut stream, &snapshot(1, RecordingState::Started, 10.0));
+        write_frame(&mut stream, &UiEvent::Detached);
+        let resent = read_frame::<Command>(&mut stream);
+        write_frame(&mut stream, &snapshot(2, RecordingState::Started, 11.0));
+        thread::sleep(Duration::from_millis(150));
+        resent
+    });
+
+    let mut s = State::default();
+    s.attach_to(addr);
+    wait_for(&mut s, |s| s.session.elapsed_s == 11.0);
+
+    assert_eq!(
+        fake_service.join().expect("fake service"),
+        Command::Resync {
+            after: Seq::default()
+        },
+        "a detached client must resync, not guess"
+    );
+    assert!(s.attached());
+    assert!(!s.needs_resync());
+}
+
 fn wait_for(s: &mut State, done: impl Fn(&State) -> bool) {
     for _ in 0..500 {
         s.pump(0.0);
@@ -232,3 +267,64 @@ fn wait_for(s: &mut State, done: impl Fn(&State) -> bool) {
     }
 }
 
+
+// --- live service -----------------------------------------------------------------------
+//
+// The fake service above pins the frames this client writes. This test replaces it with the
+// real core, so the wire agreement between the two crates is exercised end to end.
+
+#[test]
+fn a_real_service_answers_attach_and_applies_a_start_command() {
+    use std::net::TcpStream;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{mpsc, Arc};
+
+    use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+    use auuki_service::timer::spawn_timer;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let (inbox, core) = mpsc::sync_channel(100);
+    let _timer = spawn_timer(inbox.clone());
+    let stop = Arc::new(AtomicBool::new(false));
+    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
+    let core_thread = thread::spawn(move || run_core(core, None));
+
+    let mut s = State::default();
+    s.attach_to(addr);
+    assert!(
+        wait_until(&mut s, |s| s.attached()),
+        "the real service must answer Attach with a snapshot"
+    );
+
+    s.send(SessionCommand::StartRecording);
+    assert!(
+        wait_until(&mut s, |s| s.session().recording == RecordingState::Started),
+        "the real service must translate StartRecording"
+    );
+
+    // Only the service counts time, and only while recording.
+    assert!(
+        wait_until(&mut s, |s| s.session().elapsed_s >= 1.0),
+        "the service's clock must reach the UI through Tick"
+    );
+
+    // Teardown: close the subscription, stop the core, and release the listener.
+    drop(s);
+    stop.store(true, Ordering::SeqCst);
+    let _ = inbox.send(CoreMsg::Shutdown);
+    let _ = TcpStream::connect_timeout(&addr, Duration::from_millis(200));
+    acceptor.join().expect("accept loop exits");
+    core_thread.join().expect("core exits");
+}
+
+fn wait_until(s: &mut State, done: impl Fn(&State) -> bool) -> bool {
+    for _ in 0..2000 {
+        s.pump(0.0);
+        if done(s) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    false
+}

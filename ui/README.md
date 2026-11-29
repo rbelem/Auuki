@@ -20,14 +20,29 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 | `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
 | `src/icons.rs` | Icon catalogue copied from `src/index.html`'s SVG sprite |
 | `src/widgets.rs` | Fixed bottom bar, page tabs, connection switches, radios and toggles |
-| `src/protocol.rs` | `UiCommand` / `UiEvent` / `ServiceEvent` and the session shapes they carry |
+| `src/transport.rs` | Length-prefixed JSON over loopback: reader thread, `Waker` wakeups, `RpcError` |
+| `src/tests.rs` | Unit tests, socket round trips and one live handshake with the real service |
 
-`protocol.rs` is a stand-in until the service crate exists. **TODO(integration):** move it to
-a shared `auuki-protocol` crate when `auuki-service` joins the workspace, and change the
-protocol there rather than editing a copy here.
+The wire types live in the `protocol/` crate, shared with `auuki-service`. `lib.rs` re-exports
+the crate as `auuki_ui::protocol`; change the protocol there, never in a copy here.
 
-There is no transport yet. Buttons push typed commands into `State::outbox`; nothing drains it.
-Networking is deliberately absent from this scaffold.
+## Talking to the service
+
+`State` owns a `Transport` and nothing authoritative. Each frame, `poll` (`State::pump`) does
+three things in order:
+
+1. Drain the reader thread into `State::apply`. Errors and gaps set `needs_resync`; a stale
+   event is dropped, never replayed.
+2. If `needs_resync`, send `Command::Resync`. After a disconnect the sequence is forgotten and
+   the next connection resyncs, so a restarted service that numbers from one again is fine.
+3. Send the outbox, oldest first. Button handlers only ever push into it.
+
+A failed connection is a normal state: `attached` is false, the view keeps drawing its
+defaults, and a retry is scheduled one second later. On Android the service runs in the same
+app process, so loopback is the whole bridge; on desktop run `auuki-service` beside the UI.
+
+Headless renders (`--snap`, `--tree`, `--script`) skip the transport, so a snapshot never
+depends on a service being up.
 
 ## The Rune pin
 
@@ -116,26 +131,54 @@ emits none, and `select_tab` applies the result to `State`.
 
 ## Verified on this machine
 
-Linux, x86_64, rustc 1.97.1, no GPU:
+Linux, x86_64, rustc 1.99, no GPU:
 
 ```sh
-cargo check -p auuki-ui --all-targets     # clean
-cargo test -p auuki-ui                    # 9 passed
+cargo test -p auuki-ui                      # 14 passed, including one live service handshake
+cargo check -p auuki-ui -p auuki-android --all-targets   # clean
 cargo run -p auuki-ui -- --snap target/snap/home.png \
     --tree target/snap/home.json --scene home --size 420x900 --scale 1
-# rune: 1 frames at 60 fps, layout nodes 174, glyphs 188
+# rune: 1 frames at 60 fps, layout nodes 174, glyphs 185
 ```
 
-All three scenes write a PNG and a tree. The rendered Home, Settings and Workouts screens match
-the live auuki.com mobile captures at 420×900, with two deliberate differences: metrics show
-realistic values instead of the web app's empty `--` placeholders, and the type face is Rune's
-bundled Inter because the web app's Roboto is not bundled here.
+The UI targets need a linker path for `libxkbcommon` and `libwayland`; the devbox profile does
+not carry them, so pass `LIBRARY_PATH` (Nix store) as `scripts/verify-android-ui.sh` does.
+
+All three scenes write a PNG and a tree, and the label check passes for each. The rendered
+Home, Settings and Workouts screens match the live auuki.com mobile captures at 420×900, with
+two deliberate differences: metrics the protocol does not carry show `--` while attached to a
+service (the sample values remain for the detached view), and the type face is Rune's bundled
+Inter because the web app's Roboto is not bundled here.
+
+## Platform notes
+
+- Linux build-time packages: `libxkbcommon-dev` and `libwayland-dev` (Debian/Ubuntu names).
+  Windowed runs also need `libxkbcommon-x11`; headless `--snap` runs need neither a display
+  nor that library.
+- A machine with no GPU needs a software Vulkan driver (mesa's `lavapipe`). Without one the
+  process exits before rendering with
+  `no GPU adapter: No suitable graphics adapter found ... vulkan drivers/libraries could not be loaded`:
+  ```sh
+  export VK_ICD_FILENAMES=/path/to/lvp_icd.x86_64.json   # lavapipe's ICD manifest
+  ```
+  and the loader itself (`libvulkan.so.1`) needs to be on `LD_LIBRARY_PATH`.
+- The `devbox` package set in the repo root does not yet ship `libxkbcommon`, `wayland` or a
+  Vulkan loader, so `devbox run rune:snapshot` fails at the link step there. Add them to
+  `devbox.json` when the UI environment is next touched.
+- Android: `dev.rune.AuukiService` owns the service in a `connectedDevice` foreground service
+  and the UI attaches over loopback in the same process. `android/kotlin/` holds the two
+  Kotlin files; `scripts/build-android-apk.sh` compiles them with Rune's host sources.
 
 ## Open risks
 
 - The Rune API in `view` (token theme, `AppSpec`, `El` builders) is written against the pinned
   rev's `examples/hello/src/main.rs`. A bump may move it.
-- `protocol.rs` shapes were derived from `MIGRATION_ANALYSIS.md`, not from a service
-  implementation. Expect one reconciliation pass when `auuki-service` lands.
-- Rune's `AppSpec::families` names the bundled font; installed families only serve glyph
-  fallback. Matching Roboto exactly would need the Roboto bytes added to `AppSpec::fonts`.
+- The protocol has no field for power, cadence, speed, heart rate or distance, so those tiles
+  show `--` on a live ride. Adding them to `SessionSnapshot` is the next protocol change.
+- Loopback has no authentication: any app on an Android device can reach `127.0.0.1:41873` if
+  it has the INTERNET permission. A token handshake or a Unix socket removes that.
+- The service keeps its session in memory on Android; a process death loses an in-progress
+  ride, and the snapshot file is written but never restored (`INTEGRATION_NOTES.md` #5).
+- `AppSpec::families` names the bundled font; installed families only serve glyph fallback.
+- The Kotlin service is compiled and packaged by the APK build, but no device or emulator run
+  has confirmed the foreground notification and the JNI bridge on hardware yet.

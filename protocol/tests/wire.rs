@@ -1,0 +1,146 @@
+//! Wire-shape tests: every command and event survives a JSON round trip, and the
+//! names the UI pins stay stable.
+
+use std::fmt::Debug;
+
+use auuki_protocol::{
+    Command, ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, RpcError, Seq,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent, WorkoutState,
+};
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+
+fn round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: T) {
+    let json = serde_json::to_value(&value).expect("serialize");
+    let back: T = serde_json::from_value(json.clone()).expect("deserialize");
+    assert_eq!(back, value, "json was {json}");
+}
+
+fn render<T: Serialize>(value: T) -> serde_json::Value {
+    serde_json::to_value(value).expect("serialize")
+}
+
+#[test]
+fn every_command_round_trips() {
+    round_trip(Command::Attach);
+    round_trip(Command::Detach);
+    round_trip(Command::Resync { after: Seq(41) });
+    for command in [
+        SessionCommand::StartRecording,
+        SessionCommand::PauseRecording,
+        SessionCommand::ResumeRecording,
+        SessionCommand::StopRecording,
+        SessionCommand::StartWorkout,
+        SessionCommand::FinishWorkout,
+        SessionCommand::ConnectDevice,
+        SessionCommand::DisconnectDevice,
+        SessionCommand::SetTarget(Target::Sim { grade_pct: 4.5 }),
+    ] {
+        round_trip(Command::SendCommand(command));
+    }
+}
+
+#[test]
+fn every_event_body_round_trips() {
+    let bodies = [
+        ServiceEventBody::Snapshot(SessionSnapshot {
+            device: DeviceState {
+                status: DeviceStatus::Connected,
+                name: Some("KICKR CORE 8A2F".to_owned()),
+            },
+            recording: RecordingState::Paused,
+            workout: WorkoutState::Started,
+            control: ControlState {
+                target: Some(Target::Sim { grade_pct: 4.5 }),
+            },
+            elapsed_s: 754.0,
+        }),
+        ServiceEventBody::Recording(RecordingState::Started),
+        ServiceEventBody::Workout(WorkoutState::Done),
+        ServiceEventBody::Device(DeviceState {
+            status: DeviceStatus::Connecting,
+            name: Some("KICKR CORE 8A2F".to_owned()),
+        }),
+        ServiceEventBody::Control(ControlState {
+            target: Some(Target::VirtualGear { gear: 7 }),
+        }),
+        ServiceEventBody::Tick { elapsed_s: 1.5 },
+    ];
+    for (index, body) in bodies.into_iter().enumerate() {
+        round_trip(UiEvent::ServiceEvent(ServiceEvent { seq: Seq(index as u64 + 1), body }));
+    }
+    round_trip(UiEvent::Detached);
+}
+
+#[test]
+fn command_names_and_target_encoding_are_pinned() {
+    assert_eq!(render(Command::Detach), serde_json::json!("detach"));
+    assert_eq!(
+        render(Command::Resync { after: Seq(9) }),
+        serde_json::json!({ "resync": { "after": 9 } })
+    );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::StartRecording)),
+        serde_json::json!({ "send_command": "start_recording" })
+    );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::SetTarget(
+            Target::Resistance { level: 3 }
+        ))),
+        serde_json::json!({ "send_command": { "set_target": { "resistance": { "level": 3 } } } })
+    );
+}
+
+#[test]
+fn event_envelope_and_names_are_pinned() {
+    assert_eq!(render(UiEvent::Detached), serde_json::json!("detached"));
+    let tick = UiEvent::ServiceEvent(ServiceEvent {
+        seq: Seq(7),
+        body: ServiceEventBody::Tick { elapsed_s: 1.5 },
+    });
+    let pinned = serde_json::json!({ "service_event": { "seq": 7, "body": { "tick": { "elapsed_s": 1.5 } } } });
+    assert_eq!(render(tick), pinned);
+}
+
+#[test]
+fn a_default_snapshot_is_the_detached_idle_view() {
+    let snapshot = SessionSnapshot::default();
+    assert_eq!(snapshot.recording, RecordingState::Stopped);
+    assert_eq!(snapshot.workout, WorkoutState::Stopped);
+    assert_eq!(snapshot.device.status, DeviceStatus::Disconnected);
+    assert_eq!(snapshot.device.name, None);
+    assert_eq!(snapshot.elapsed_s, 0.0);
+    assert_eq!(snapshot.control.target, None);
+    assert_eq!(snapshot.control.mode(), None);
+}
+
+#[test]
+fn a_target_carries_exactly_one_mode() {
+    let cases = [
+        (Target::Erg { watts: 180 }, ControlMode::Erg),
+        (Target::Sim { grade_pct: 4.5 }, ControlMode::Sim),
+        (Target::Resistance { level: 3 }, ControlMode::Resistance),
+        (Target::VirtualGear { gear: 7 }, ControlMode::VirtualGear),
+    ];
+    for (target, mode) in cases {
+        assert_eq!(target.mode(), mode, "target {target:?}");
+        assert_eq!(ControlState { target: Some(target) }.mode(), Some(mode));
+    }
+}
+
+#[test]
+fn rpc_errors_keep_their_tagged_shape() {
+    for error in [
+        RpcError::Disconnected,
+        RpcError::NotAttached,
+        RpcError::Io { message: "broken pipe".to_owned() },
+        RpcError::FrameTooLarge { len: 5, max: 4 },
+        RpcError::MalformedJson { message: "expected".to_owned() },
+    ] {
+        round_trip(error);
+    }
+    assert_eq!(
+        render(RpcError::FrameTooLarge { len: 5, max: 4 }),
+        serde_json::json!({ "kind": "frame_too_large", "len": 5, "max": 4 })
+    );
+}

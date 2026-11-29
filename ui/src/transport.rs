@@ -18,7 +18,7 @@ use rune::Waker;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::protocol::{Command, RpcError, ServiceEvent};
+use crate::protocol::{Command, RpcError, ServiceEvent, UiEvent};
 
 /// Refuse frames larger than this. The service uses the same limit.
 pub const MAX_FRAME_LEN: u32 = 1 << 20;
@@ -35,6 +35,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_millis(250);
 pub enum Incoming {
     /// A decoded service event.
     Event(ServiceEvent),
+    /// The service ended this subscription. The socket may still be open.
+    Detached,
     /// The connection failed. The reader thread has stopped.
     Failed(RpcError),
 }
@@ -58,9 +60,17 @@ impl Transport {
         thread::Builder::new()
             .name("auuki-ui-rpc".to_owned())
             .spawn(move || loop {
-                match read_frame::<ServiceEvent>(&mut input) {
-                    Ok(event) => {
+                match read_frame::<UiEvent>(&mut input) {
+                    Ok(UiEvent::ServiceEvent(event)) => {
                         if tx.send(Incoming::Event(event)).is_err() {
+                            return;
+                        }
+                        wake();
+                    }
+                    Ok(UiEvent::Detached) => {
+                        // The service keeps the socket open, so keep reading: the client
+                        // resyncs in place rather than reconnecting.
+                        if tx.send(Incoming::Detached).is_err() {
                             return;
                         }
                         wake();

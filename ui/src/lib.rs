@@ -187,12 +187,17 @@ impl State {
 
         let mut link = self.link.take();
         let mut dead = false;
+        let mut detached = false;
 
         if let Some(transport) = link.as_mut() {
             while let Some(incoming) = transport.next() {
                 changed = true;
                 match incoming {
                     Incoming::Event(event) => self.apply(event),
+                    Incoming::Detached => {
+                        detached = true;
+                        break;
+                    }
                     Incoming::Failed(error) => {
                         self.fail(error, now);
                         dead = true;
@@ -203,6 +208,11 @@ impl State {
         }
         if dead {
             link = None;
+        }
+        if detached {
+            // The socket is still usable: forget the sequence and let the resync below ask
+            // for a fresh snapshot.
+            self.detach();
         }
 
         // A gap or a reconnect was observed: ask for a snapshot once. The service answers
@@ -279,12 +289,18 @@ impl State {
     /// The one place a connection failure is recorded. The service may have restarted, so the
     /// sequence is dropped too; the next snapshot re-establishes it.
     fn fail(&mut self, error: RpcError, now: f64) {
+        self.detach();
+        self.last_error = Some(error);
+        self.next_retry_at = now + RETRY_AFTER;
+    }
+
+    /// Forget the subscription but keep the socket. A detached view must resync before it can
+    /// trust another event, and a restarted service numbers its events from one again.
+    fn detach(&mut self) {
         self.attached = false;
         self.resync_in_flight = false;
         self.needs_resync = true;
         self.last_seq = None;
-        self.last_error = Some(error);
-        self.next_retry_at = now + RETRY_AFTER;
     }
 
     /// Applies one service event. Stale (replayed) events are dropped; a gap raises the

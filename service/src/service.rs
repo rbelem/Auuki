@@ -14,15 +14,19 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::rpc::{read_frame, write_frame, Command, RpcError, ServiceEvent};
-use crate::session::{transition, Effect, Event, Session};
+use crate::rpc::{
+    read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, RecordingState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
+    WorkoutState,
+};
+use crate::session::{transition, Effect, Event, Session, WatchStatus, WorkoutStatus};
 
 /// Everything that can reach the core, from any thread.
 pub enum CoreMsg {
     /// A client socket opened. It starts detached, like the model's Absent UI.
     Connected {
         id: u64,
-        tx: Sender<ServiceEvent>,
+        tx: Sender<UiEvent>,
         attached: Arc<AtomicBool>,
     },
     /// A decoded command from a client.
@@ -36,14 +40,18 @@ pub enum CoreMsg {
 }
 
 struct Subscriber {
-    tx: Sender<ServiceEvent>,
+    tx: Sender<UiEvent>,
     attached: Arc<AtomicBool>,
 }
 
+/// The domain session plus the parts of the wire state the model does not carry:
+/// the trainer link, the rider's target and the recording clock.
 struct Core {
     session: Session,
-    version: u64,
-    tick: u64,
+    device: DeviceState,
+    control: ControlState,
+    elapsed_s: f64,
+    seq: Seq,
     subscribers: HashMap<u64, Subscriber>,
     state_path: Option<PathBuf>,
 }
@@ -52,8 +60,10 @@ impl Core {
     fn new(state_path: Option<PathBuf>) -> Self {
         Self {
             session: Session::new(),
-            version: 0,
-            tick: 0,
+            device: DeviceState::default(),
+            control: ControlState::default(),
+            elapsed_s: 0.0,
+            seq: Seq(0),
             subscribers: HashMap::new(),
             state_path,
         }
@@ -69,67 +79,107 @@ impl Core {
                 self.subscribers.remove(&id);
             }
             CoreMsg::Shutdown => {}
-            CoreMsg::Tick { tick } => {
-                self.tick = tick;
-                eprintln!(
-                    "tick={} version={} watch={:?} workout={:?} interval={} subscribers={}",
-                    tick,
-                    self.version,
-                    self.session.watch_status,
-                    self.session.workout_status,
-                    self.session.interval_index,
-                    self.attached_count()
-                );
-                self.broadcast(ServiceEvent::Heartbeat {
-                    version: self.version,
-                    tick,
-                });
-            }
+            CoreMsg::Tick { tick } => self.on_tick(tick),
         }
+    }
+
+    fn on_tick(&mut self, tick: u64) {
+        eprintln!(
+            "tick={} seq={} watch={:?} workout={:?} interval={} subscribers={}",
+            tick,
+            self.seq.0,
+            self.session.watch_status,
+            self.session.workout_status,
+            self.session.interval_index,
+            self.attached_count()
+        );
+        // The service counts time. A client never does, and a stopped recording
+        // does not advance the displayed clock.
+        if self.session.watch_status != WatchStatus::Started {
+            return;
+        }
+        self.elapsed_s += 1.0;
+        let elapsed_s = self.elapsed_s;
+        self.publish(ServiceEventBody::Tick { elapsed_s });
     }
 
     fn handle_command(&mut self, id: u64, command: Command) {
         match command {
-            Command::Attach => {
+            Command::Attach | Command::Resync { .. } => {
                 self.set_attached(id, true);
-                self.send_snapshot(id);
+                let snapshot = self.snapshot();
+                self.publish(ServiceEventBody::Snapshot(snapshot));
             }
-            Command::Resync => {
-                self.set_attached(id, true);
-                self.send_snapshot(id);
-            }
-            Command::Detach => {
-                self.set_attached(id, false);
-            }
-            Command::SendCommand { event } => {
+            Command::Detach => self.set_attached(id, false),
+            Command::SendCommand(command) => {
                 if self.is_attached(id) {
-                    self.apply(event);
+                    self.apply(command);
                 } else {
-                    self.send_to(
-                        id,
-                        ServiceEvent::Error {
-                            error: RpcError::NotAttached,
-                        },
-                    );
+                    // A command before attach is a client bug. The connection stays
+                    // open so the client can attach and retry.
+                    eprintln!("client {id}: {}", RpcError::NotAttached);
                 }
             }
         }
     }
 
+    /// Translate a wire command into the domain reducer and publish what changed.
+    fn apply(&mut self, command: SessionCommand) {
+        match command {
+            SessionCommand::StartRecording => self.step(Event::UiWatchStart),
+            SessionCommand::PauseRecording => self.step(Event::UiWatchPause),
+            SessionCommand::ResumeRecording => self.step(Event::UiWatchResume),
+            SessionCommand::StopRecording => {
+                self.step(Event::UiWatchStop);
+                // The recording's clock ends with it. Publishing a snapshot is how a
+                // client learns the new elapsed time: Tick only fires while running.
+                if self.elapsed_s != 0.0 {
+                    self.elapsed_s = 0.0;
+                    let snapshot = self.snapshot();
+                    self.publish(ServiceEventBody::Snapshot(snapshot));
+                }
+            }
+            SessionCommand::StartWorkout => self.step(Event::UiWorkoutStart),
+            SessionCommand::FinishWorkout => self.step(Event::WorkoutDone),
+            SessionCommand::ConnectDevice => {
+                self.device.status = DeviceStatus::Connecting;
+                self.publish(ServiceEventBody::Device(self.device.clone()));
+            }
+            SessionCommand::DisconnectDevice => {
+                self.device = DeviceState::default();
+                self.publish(ServiceEventBody::Device(self.device.clone()));
+            }
+            // The rider's target is the control state; the matching mode is derived
+            // from the target, so a power and a slope target cannot both be held.
+            SessionCommand::SetTarget(target) => {
+                self.control = ControlState {
+                    target: Some(target),
+                };
+                self.publish(ServiceEventBody::Control(self.control));
+            }
+        }
+    }
+
     /// The only place the authoritative session changes.
-    fn apply(&mut self, event: Event) {
+    fn step(&mut self, event: Event) {
         let (next, effects) = transition(self.session.clone(), event);
         if next == self.session {
             return;
         }
 
+        let was_recording = self.session.watch_status;
+        let was_workout = self.session.workout_status;
         self.session = next;
-        self.version += 1;
         self.run_effects(effects);
-        self.broadcast(ServiceEvent::SessionChanged {
-            version: self.version,
-            session: self.session.clone(),
-        });
+
+        if was_recording != self.session.watch_status {
+            let recording = recording(self.session.watch_status);
+            self.publish(ServiceEventBody::Recording(recording));
+        }
+        if was_workout != self.session.workout_status {
+            let workout = workout(self.session.workout_status);
+            self.publish(ServiceEventBody::Workout(workout));
+        }
     }
 
     fn run_effects(&mut self, effects: Vec<Effect>) {
@@ -161,6 +211,16 @@ impl Core {
         }
     }
 
+    fn snapshot(&self) -> SessionSnapshot {
+        SessionSnapshot {
+            device: self.device.clone(),
+            recording: recording(self.session.watch_status),
+            workout: workout(self.session.workout_status),
+            control: self.control,
+            elapsed_s: self.elapsed_s,
+        }
+    }
+
     fn is_attached(&self, id: u64) -> bool {
         self.subscribers
             .get(&id)
@@ -181,34 +241,44 @@ impl Core {
             .count()
     }
 
-    fn send_snapshot(&mut self, id: u64) {
-        let event = ServiceEvent::Snapshot {
-            version: self.version,
-            session: self.session.clone(),
+    /// Number one authoritative change and send it to every attached client. A
+    /// snapshot is broadcast too, so every client's `seq` stays contiguous; a
+    /// client that receives an extra snapshot is simply resynchronised.
+    fn publish(&mut self, body: ServiceEventBody) {
+        self.seq = Seq(self.seq.0 + 1);
+        let event = ServiceEvent {
+            seq: self.seq,
+            body,
         };
-        self.send_to(id, event);
+        self.broadcast(UiEvent::ServiceEvent(event));
     }
 
-    fn send_to(&mut self, id: u64, event: ServiceEvent) {
-        let dead = match self.subscribers.get(&id) {
-            Some(sub) => sub.tx.send(event).is_err(),
-            None => false,
-        };
-        if dead {
-            self.subscribers.remove(&id);
-        }
-    }
-
-    fn broadcast(&mut self, event: ServiceEvent) {
+    fn broadcast(&mut self, frame: UiEvent) {
         let dead: Vec<u64> = self
             .subscribers
             .iter()
             .filter(|(_, sub)| sub.attached.load(Ordering::Relaxed))
-            .filter_map(|(id, sub)| sub.tx.send(event.clone()).err().map(|_| *id))
+            .filter_map(|(id, sub)| sub.tx.send(frame.clone()).err().map(|_| *id))
             .collect();
         for id in dead {
             self.subscribers.remove(&id);
         }
+    }
+}
+
+fn recording(status: WatchStatus) -> RecordingState {
+    match status {
+        WatchStatus::Stopped => RecordingState::Stopped,
+        WatchStatus::Started => RecordingState::Started,
+        WatchStatus::Paused => RecordingState::Paused,
+    }
+}
+
+fn workout(status: WorkoutStatus) -> WorkoutState {
+    match status {
+        WorkoutStatus::WStopped => WorkoutState::Stopped,
+        WorkoutStatus::WStarted => WorkoutState::Started,
+        WorkoutStatus::WDone => WorkoutState::Done,
     }
 }
 
@@ -272,8 +342,7 @@ fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>) {
     };
 
     let attached = Arc::new(AtomicBool::new(false));
-    let (tx, events) = mpsc::channel::<ServiceEvent>();
-    let error_tx = tx.clone();
+    let (tx, events) = mpsc::channel::<UiEvent>();
 
     thread::Builder::new()
         .name(format!("auuki-writer-{id}"))
@@ -297,7 +366,7 @@ fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>) {
                     }
                     Err(RpcError::Disconnected) => break,
                     Err(error) => {
-                        let _ = error_tx.send(ServiceEvent::Error { error });
+                        eprintln!("client {id}: {error}");
                         break;
                     }
                 }
@@ -308,7 +377,7 @@ fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>) {
         .expect("spawn client reader");
 }
 
-fn writer_loop(mut stream: TcpStream, events: Receiver<ServiceEvent>) {
+fn writer_loop(mut stream: TcpStream, events: Receiver<UiEvent>) {
     while let Ok(event) = events.recv() {
         if write_frame(&mut stream, &event).is_err() {
             break;

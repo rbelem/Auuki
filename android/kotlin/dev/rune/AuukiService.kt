@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
 
@@ -84,8 +85,13 @@ class AuukiService : Service() {
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .setContentIntent(open)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stop)
+            .addAction(stopAction(stop))
             .build()
+    }
+
+    private fun stopAction(intent: PendingIntent): Notification.Action {
+        val icon = Icon.createWithResource(this, android.R.drawable.ic_menu_close_clear_cancel)
+        return Notification.Action.Builder(icon, "Stop", intent).build()
     }
 
     companion object {
