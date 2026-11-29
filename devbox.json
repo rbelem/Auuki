@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json.schemastore.org/devbox.json",
+  "packages": [
+    "rustup@1.29.1",
+    "cargo@1.99.0",
+    "nodejs@22",
+    "quint@0.33.0",
+    "jdk@25",
+    "kotlin@2.2.20",
+    "android-cli@1.1.16717390",
+    "android-tools@37.0.0p1",
+    "git@2"
+  ],
+  "shell": {
+    "init_hook": [
+      "rustup toolchain install stable --profile minimal",
+      "rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios x86_64-apple-darwin",
+      "echo 'Auuki dev environment ready. Rune requires a pinned dev rev; see Cargo.toml (TODO).'"
+    ],
+    "scripts": {
+      "verify:formal": "bash formalism/verify.sh",
+      "web:test": "npm test",
+      "web:build": "npm run build",
+      "check:rust": "cargo check --all-targets",
+      "test:rust": "cargo test",
+      "run:rune": "cargo run -p auuki-ui",
+      "run:service": "cargo run -p auuki-service",
+      "rune:snapshot": "cargo run -p auuki-ui -- --snap",
+      "android:build": "bash scripts/android-run.sh --build-only --abi arm64-v8a",
+      "android:run": "bash scripts/android-run.sh --abi arm64-v8a"
+    }
+  },
+  "env": {
+    "RUST_BACKTRACE": "1"
+  }
+}
