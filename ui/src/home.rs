@@ -1,9 +1,10 @@
 //! Home screen: connection header, ten metric tiles, the empty instant graph, the workout
 //! chart, the mode selector and the target stepper.
 //!
-//! Every value the protocol carries (elapsed time, target, device status) comes from the
-//! service snapshot. The rest of the metrics have no protocol field yet, so they show `--` while
-//! attached and the design's sample values while detached. Buttons queue [`SessionCommand`]s
+//! Every value the protocol carries (elapsed time, target, device status, live metrics) comes
+//! from the service snapshot. A metric the service has not reported shows `--` while attached;
+//! detached renders keep the design's sample values so a headless scene is deterministic.
+//! Interval time and lap power have no protocol field yet. Buttons queue [`SessionCommand`]s
 //! through [`State::send`]; nothing here changes session state directly.
 
 use crate::chart;
@@ -12,7 +13,7 @@ use crate::design::{
     TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE, GRAY,
 };
 use crate::icons;
-use crate::protocol::{ControlMode, DeviceStatus, SessionCommand, Target};
+use crate::protocol::{ControlMode, DeviceStatus, Metrics, SessionCommand, Target};
 use crate::widgets;
 use crate::{clock, State};
 use rune::{Align, El, col, el, icon, row, text};
@@ -66,19 +67,19 @@ fn tiles(s: &State) -> El {
         .w_full()
         .h_full()
         .child(metric_row(&[
-            ("POWER", placeholder(attached, "179")),
+            ("POWER", power_text(s)),
             ("INTERVAL TIME", placeholder(attached, "05:48")),
-            ("HEART RATE", placeholder(attached, "115")),
+            ("HEART RATE", heart_rate_text(s)),
         ]))
         .child(metric_row(&[
             ("TARGET", target),
             ("ELAPSED TIME", clock(s.session.elapsed_s)),
-            ("CADENCE", placeholder(attached, "82")),
+            ("CADENCE", cadence_text(s)),
         ]))
         .child(small_row(&[
-            ("SPEED", placeholder(attached, "18.8")),
-            ("DISTANCE", placeholder(attached, "13.78")),
-            ("SLOPE", placeholder(attached, "2.1")),
+            ("SPEED", speed_text(s)),
+            ("DISTANCE", distance_text(s)),
+            ("SLOPE", slope_text(s)),
             ("POWER LAP", placeholder(attached, "190")),
         ]))
         .child(switch_row())
@@ -88,6 +89,43 @@ fn tiles(s: &State) -> El {
 /// `--` while attached to a service that has no value yet.
 fn placeholder(attached: bool, demo: &'static str) -> String {
     if attached { "--".to_owned() } else { demo.to_owned() }
+}
+
+/// A live metric's tile text. Detached keeps the design's sample value so a headless render is
+/// deterministic; attached shows the service's value, or `--` when the service has none.
+fn metric(s: &State, demo: &'static str, read: impl Fn(&Metrics) -> Option<String>) -> String {
+    if !s.attached() {
+        return demo.to_owned();
+    }
+    s.session
+        .metrics
+        .as_ref()
+        .and_then(read)
+        .unwrap_or_else(|| "--".to_owned())
+}
+
+pub(crate) fn power_text(s: &State) -> String {
+    metric(s, "179", |m| m.power_watts.map(|watts| watts.to_string()))
+}
+
+pub(crate) fn heart_rate_text(s: &State) -> String {
+    metric(s, "115", |m| m.heart_rate_bpm.map(|bpm| bpm.to_string()))
+}
+
+pub(crate) fn cadence_text(s: &State) -> String {
+    metric(s, "82", |m| m.cadence_rpm.map(|rpm| rpm.to_string()))
+}
+
+pub(crate) fn speed_text(s: &State) -> String {
+    metric(s, "18.8", |m| m.speed_kph.map(|kph| format!("{kph:.1}")))
+}
+
+pub(crate) fn distance_text(s: &State) -> String {
+    metric(s, "13.78", |m| m.distance_km.map(|km| format!("{km:.2}")))
+}
+
+pub(crate) fn slope_text(s: &State) -> String {
+    metric(s, "2.1", |m| m.slope_pct.map(|pct| format!("{pct:.1}")))
 }
 
 /// The ERG watts the rider asked for, when the active target is a power target.

@@ -83,6 +83,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
             target: Some(Target::Sim { grade_pct: 4.5 }),
         },
         elapsed_s: 754.0,
+        metrics: None,
     };
     let json = serde_json::to_string(&snapshot).expect("serialize snapshot");
     let back: SessionSnapshot = serde_json::from_str(&json).expect("deserialize snapshot");
@@ -97,6 +98,7 @@ fn the_default_snapshot_is_the_detached_idle_view() {
     assert_eq!(snapshot.device.status, DeviceStatus::Disconnected);
     assert_eq!(snapshot.device.name, None);
     assert_eq!(snapshot.elapsed_s, 0.0);
+    assert_eq!(snapshot.metrics, None);
     assert_eq!(snapshot.control.target, None);
     assert_eq!(snapshot.control.mode(), None);
 }

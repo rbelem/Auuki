@@ -328,6 +328,12 @@ impl State {
             ServiceEventBody::Device(state) => self.session.device = state,
             ServiceEventBody::Control(state) => self.session.control = state,
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
+            // A metrics sample carries the service's clock with it, so the tiles and the
+            // elapsed tile stay on the same authoritative time.
+            ServiceEventBody::Metrics(metrics) => {
+                self.session.elapsed_s = metrics.elapsed_s;
+                self.session.metrics = Some(metrics);
+            }
         }
     }
 }
@@ -420,7 +426,7 @@ pub fn workouts_scene(s: &mut State) {
 /// The shape of a live ride, delivered through [`State::apply`] like a real service event, so
 /// the scene exercises the subscribe path without a socket.
 pub fn attached(s: &mut State) {
-    use protocol::{ControlState, DeviceState, DeviceStatus, Target, WorkoutState};
+    use protocol::{ControlState, DeviceState, DeviceStatus, Metrics, Target, WorkoutState};
     s.apply(ServiceEvent {
         seq: Seq(1),
         body: ServiceEventBody::Snapshot(SessionSnapshot {
@@ -434,6 +440,15 @@ pub fn attached(s: &mut State) {
                 target: Some(Target::Erg { watts: 180 }),
             },
             elapsed_s: 754.0,
+            metrics: Some(Metrics {
+                power_watts: Some(179),
+                cadence_rpm: Some(82),
+                speed_kph: Some(18.8),
+                heart_rate_bpm: Some(115),
+                distance_km: Some(13.78),
+                slope_pct: Some(2.1),
+                elapsed_s: 754.0,
+            }),
         }),
     });
 }
