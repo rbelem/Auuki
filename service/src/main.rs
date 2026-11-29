@@ -2,16 +2,19 @@
 //!
 //! Usage: auuki-service [port]
 //! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
+//!      AUUKI_FIT_PATH=<file> receives the finished activity (default
+//!      auuki-activity.fit in the working directory).
 
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc};
 
-use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+use auuki_service::service::{run_core_with, spawn_acceptor, CoreMsg, Paths};
 use auuki_service::timer::spawn_timer;
 
 const DEFAULT_PORT: u16 = 41873;
+const DEFAULT_FIT_PATH: &str = "auuki-activity.fit";
 
 fn main() {
     let port = std::env::args()
@@ -23,7 +26,14 @@ fn main() {
             std::process::exit(2);
         })
         .unwrap_or(DEFAULT_PORT);
-    let state_path = std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from);
+    let paths = Paths {
+        state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
+        fit: Some(
+            std::env::var_os("AUUKI_FIT_PATH")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
+        ),
+    };
 
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| {
         eprintln!("bind failed on 127.0.0.1:{port}: {error}");
@@ -40,5 +50,5 @@ fn main() {
     let _acceptor = spawn_acceptor(listener, inbox.clone(), Arc::new(AtomicBool::new(false)));
     drop(inbox);
 
-    run_core(core, state_path);
+    run_core_with(core, paths);
 }

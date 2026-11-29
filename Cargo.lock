@@ -446,6 +446,7 @@ name = "auuki-service"
 version = "0.1.0"
 dependencies = [
  "auuki-ble",
+ "auuki-fit",
  "auuki-protocol",
  "serde",
  "serde_json",

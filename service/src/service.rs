@@ -12,7 +12,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use auuki_fit as fit;
 
 use crate::rpc::{
     read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, RecordingState,
@@ -20,6 +22,16 @@ use crate::rpc::{
     WorkoutState,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus, WorkoutStatus};
+
+/// Files the process owns. The core takes them as data, so only `main` reads
+/// the environment and a test picks its own temp paths.
+#[derive(Clone, Debug, Default)]
+pub struct Paths {
+    /// Session snapshot, rewritten on every change.
+    pub state: Option<PathBuf>,
+    /// Finished activity, written when a recording stops.
+    pub fit: Option<PathBuf>,
+}
 
 /// Everything that can reach the core, from any thread.
 pub enum CoreMsg {
@@ -57,11 +69,38 @@ struct Core {
     elapsed_s: f64,
     seq: Seq,
     subscribers: HashMap<u64, Subscriber>,
+    /// Some while a ride is recorded. The FIT writer only exists between a
+    /// start and the stop that finalises it.
+    ride: Option<Ride>,
+    /// The latest clock tick. A recorder event lands on this tick, so its
+    /// timestamp never overtakes a sample the core has already written.
+    last_tick: u64,
+    fit_path: Option<PathBuf>,
     state_path: Option<PathBuf>,
 }
 
+/// An open recording plus the clock its samples are stamped with.
+///
+/// The recorder needs absolute FIT timestamps, while the service's own clock is
+/// the 1-second tick. A ride therefore keeps the wall clock it started at and
+/// the tick number: every later stamp is start plus ticks elapsed. That keeps
+/// the file monotonic across a pause without reading the wall clock again, and
+/// lets a test drive a whole ride without sleeping.
+struct Ride {
+    recorder: fit::Recorder,
+    started_at: fit::Timestamp,
+    started_tick: u64,
+}
+
+impl Ride {
+    fn at(&self, tick: u64) -> fit::Timestamp {
+        self.started_at
+            .plus(tick.saturating_sub(self.started_tick) as u32)
+    }
+}
+
 impl Core {
-    fn new(state_path: Option<PathBuf>) -> Self {
+    fn new(paths: Paths) -> Self {
         Self {
             session: Session::new(),
             device: DeviceState::default(),
@@ -69,7 +108,10 @@ impl Core {
             elapsed_s: 0.0,
             seq: Seq(0),
             subscribers: HashMap::new(),
-            state_path,
+            ride: None,
+            last_tick: 0,
+            fit_path: paths.fit,
+            state_path: paths.state,
         }
     }
 
@@ -90,6 +132,7 @@ impl Core {
     }
 
     fn on_tick(&mut self, tick: u64) {
+        self.last_tick = tick;
         eprintln!(
             "tick={} seq={} watch={:?} workout={:?} interval={} subscribers={}",
             tick,
@@ -105,6 +148,11 @@ impl Core {
             return;
         }
         self.elapsed_s += 1.0;
+        let sample = sample(&self.session);
+        if let Some(ride) = self.ride.as_mut() {
+            let at = ride.at(tick);
+            ride.recorder.tick(at, sample);
+        }
         let elapsed_s = self.elapsed_s;
         self.publish(ServiceEventBody::Tick { elapsed_s });
     }
@@ -176,7 +224,7 @@ impl Core {
         let was_recording = self.session.watch_status;
         let was_workout = self.session.workout_status;
         self.session = next;
-        self.run_effects(effects);
+        self.run_effects(effects, was_recording);
 
         if was_recording != self.session.watch_status {
             let recording = recording(self.session.watch_status);
@@ -188,18 +236,69 @@ impl Core {
         }
     }
 
-    fn run_effects(&mut self, effects: Vec<Effect>) {
+    fn run_effects(&mut self, effects: Vec<Effect>, from: WatchStatus) {
+        let to = self.session.watch_status;
         for effect in effects {
+            if let Some(recording) = recording_effect(&effect, from, to, self.recording_time()) {
+                self.apply_recording(recording);
+            }
             match effect {
                 // Idempotent snapshot write: temp file then rename.
                 Effect::Persist => self.persist(),
-                // The clock always runs; a recorder learns when to count.
+                // The recorder above learns when to count.
                 Effect::StartTimer | Effect::StopTimer => {}
                 // Trainer link lands with the BLE slice.
                 Effect::SetControlMode(_) => {}
                 // Recording and notification subscribers observe these.
                 Effect::DispatchEvent(_) => {}
             }
+        }
+    }
+
+    /// The time a recording effect is stamped with: the ride clock if one is
+    /// open, otherwise the wall clock that opens the next ride.
+    fn recording_time(&self) -> fit::Timestamp {
+        match &self.ride {
+            Some(ride) => ride.at(self.last_tick),
+            None => fit::Timestamp::from_unix(unix_seconds()),
+        }
+    }
+
+    /// Route one recording effect to the open recorder, opening a ride on the
+    /// start and landing the file on the stop.
+    fn apply_recording(&mut self, effect: fit::Effect) {
+        if self.ride.is_none() {
+            let fit::Effect::Started(at) = effect else {
+                return;
+            };
+            self.ride = Some(Ride {
+                recorder: fit::Recorder::new(),
+                started_at: at,
+                started_tick: self.last_tick,
+            });
+        }
+
+        let finished = self
+            .ride
+            .as_mut()
+            .and_then(|ride| ride.recorder.apply(effect));
+        if let Some(activity) = finished {
+            self.ride = None;
+            self.write_fit(activity);
+        }
+    }
+
+    /// Encode the finished activity and land it atomically, like persist().
+    /// The path is optional, so a core with no destination still records.
+    fn write_fit(&self, activity: fit::Activity) {
+        let Some(path) = &self.fit_path else {
+            return;
+        };
+        let temp = path.with_extension("tmp");
+        if let Err(error) =
+            std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, path))
+        {
+            eprintln!("fit write failed for {}: {error}", path.display());
         }
     }
 
@@ -272,6 +371,49 @@ impl Core {
     }
 }
 
+/// One second of ride data. Only power reaches the service today; cadence,
+/// heart rate and speed would first have to arrive on `CoreMsg`. They stay
+/// None, which `Sample` treats as absent rather than zero.
+fn sample(session: &Session) -> fit::Sample {
+    fit::Sample {
+        power: session.power.clamp(0, i32::from(u16::MAX)) as u16,
+        ..fit::Sample::default()
+    }
+}
+
+/// The recording effect a session effect means, given the watch status on
+/// either side of the transition.
+///
+/// `StartTimer` starts the file when the watch was not paused and resumes it
+/// when it was. `StopTimer` is shared by pause, auto-pause and stop, so the
+/// status after the transition decides which one it is. The reducer stays
+/// untouched: this is the whole adapter.
+fn recording_effect(
+    effect: &Effect,
+    from: WatchStatus,
+    to: WatchStatus,
+    at: fit::Timestamp,
+) -> Option<fit::Effect> {
+    match effect {
+        Effect::StartTimer => Some(match from {
+            WatchStatus::Paused => fit::Effect::Resumed(at),
+            WatchStatus::Started | WatchStatus::Stopped => fit::Effect::Started(at),
+        }),
+        Effect::StopTimer => Some(match to {
+            WatchStatus::Stopped => fit::Effect::Stopped(at),
+            WatchStatus::Started | WatchStatus::Paused => fit::Effect::Paused(at),
+        }),
+        Effect::SetControlMode(_) | Effect::DispatchEvent(_) | Effect::Persist => None,
+    }
+}
+
+fn unix_seconds() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs() as i64)
+        .unwrap_or(0)
+}
+
 fn recording(status: WatchStatus) -> RecordingState {
     match status {
         WatchStatus::Stopped => RecordingState::Stopped,
@@ -290,8 +432,23 @@ fn workout(status: WorkoutStatus) -> WorkoutState {
 
 /// Run the core loop on the calling thread. Returns only if every sender is
 /// gone, which means every thread feeding it has stopped.
+///
+/// This form persists the session and leaves the finished activity unwritten,
+/// for callers that have no file to give it.
 pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
-    let mut core = Core::new(state_path);
+    run_core_with(
+        inbox,
+        Paths {
+            state: state_path,
+            fit: None,
+        },
+    )
+}
+
+/// Run the core loop with both destinations: the session snapshot and the
+/// finished activity.
+pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths) {
+    let mut core = Core::new(paths);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {
             break;
