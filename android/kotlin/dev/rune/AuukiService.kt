@@ -34,7 +34,7 @@ class AuukiService : Service() {
             startForeground(
                 NOTIFICATION_ID,
                 notification(),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification())

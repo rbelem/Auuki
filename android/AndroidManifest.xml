@@ -39,8 +39,12 @@
         <service
             android:name="dev.rune.AuukiService"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice"
-            android:stopWithTask="false" />
+            android:foregroundServiceType="specialUse"
+            android:stopWithTask="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="ongoing_indoor_cycling_ride_session" />
+        </service>
         <provider
             android:name="dev.rune.RuneClipboardProvider"
             android:authorities="dev.rune.hello.rune.clipboard"
