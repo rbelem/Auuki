@@ -1,0 +1,11 @@
+[package]
+name = "auuki-fit"
+version = "0.1.0"
+edition = "2021"
+description = "Typed FIT activity writer and the recording reducer that feeds it."
+license = "AGPL-3.0-or-later"
+publish = false
+
+# No dependencies on purpose: this crate is the codec plus the recording
+# reducer. The service maps its Effect stream into Recorder::apply.
+[dependencies]
