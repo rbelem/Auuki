@@ -1,0 +1,80 @@
+
+
+* /migrate-to-rust migrate this project to rust
+* use /nsh and /nsh-design-guides
+* find all of the implicit state machines in the project 
+* make this 100x faster
+* delete half the codebase without breaking anything
+* turn every bug we've ever fixed into a property test
+* find all implicit invariants, formally prove them or find counterexamples, use /create-formal-verification-skill
+*
+
+
+You are migrating this TypeScript webapp to a native mobile + desktop app.
+
+Development environment:
+- Use Devbox (https://github.com/jetify-com/devbox) to manage the entire dev environment and dependencies.
+- Create and commit a `devbox.json` that pins all required tools (Rust toolchain, Android SDK / iOS tooling if needed, NSH or Rune dependencies, etc.).
+- Prefer running commands inside the Devbox shell (`devbox shell` / `devbox run`) so the environment is reproducible. Follow the use-devbox skill patterns if available.
+
+Graphical toolkit evaluation:
+- Evaluate Rune (https://github.com/anomalyco/rune) as the primary graphical toolkit.
+  Rune is a native GPU-rendered Rust UI framework (macOS, Windows, Linux, iOS, web) with its own renderer, text, layout, springs, and first-class headless mode (render to PNG, dump element tree, scripted input).
+- Compare it against Native Shell (NSH — https://nsh.dev/docs/).
+- Prefer Rune if it fits better for pure-Rust, headless validation, explicit state machines, and performance. Otherwise use NSH (or a hybrid). Justify the choice clearly.
+- If using Rune: pin a specific `dev` rev, add the required `[patch.crates-io]` in the workspace Cargo.toml, and use its headless capabilities for validation.
+
+Architecture requirement:
+- Split into two parts:
+  1. UI layer (Rune or NSH app) — thin, can be closed/killed by the user or OS.
+  2. Persistent background service (Rust) — owns the critical state machines, data, long-running work, and continues running when the UI is closed (platform background modes / foreground services / separate process as appropriate for iOS and Android).
+- UI and service communicate via a clean, typed interface. Model failure modes.
+
+Validation philosophy (inspired by opencode-rune / Rune):
+- Prefer “application code is truth”. Avoid large unit-test suites that drift.
+- Use explicit state machines everywhere (enum State + pure transition function returning effects).
+- Validate primarily by:
+  - Running the real app.
+  - Headless inspection (Rune/NSH: render to PNG, element tree dump, scripted input).
+  - Static guardrails (architecture layers, file size, explicit state machines, no implicit machines).
+  - Formal models + property checks / model checking for critical invariants.
+- Convert historically fixed bugs into invariants or property assertions that must hold.
+
+Execute in this order and show reasoning + evidence for every major decision:
+
+1. Discovery & Inventory
+   - Map the project: entry points, data flow, dependencies, critical paths.
+   - Find ALL implicit state machines. For each: list states, valid transitions, illegal combinations, and current location.
+   - Identify implicit invariants and what must continue running when the UI is closed.
+   - Note historically fixed bugs that should become permanent invariants.
+
+2. Toolkit decision + Formalization
+   - Evaluate Rune vs NSH (or both) and pick one (or a hybrid). Justify with concrete criteria (headless validation, pure Rust, mobile support, performance, ecosystem fit).
+   - Convert critical behaviors to explicit state machines.
+   - For the 3–5 most critical ones, create a formal model (TLA+/Quint/Veil or Lean).
+   - Explicitly model the UI ↔ persistent service split, communication, and failure modes.
+   - State safety and liveness properties (including “core work continues when UI is closed”).
+   - Run model checking or proofs. Report counterexamples or confirmed invariants.
+   - Turn historically fixed bugs into properties that must hold.
+
+3. Architecture, Devbox & Simplification
+   - Design the clean split (UI toolkit + persistent Rust service).
+   - Create / update `devbox.json` with all required tools and scripts.
+   - Propose a concrete plan to delete 40–60%+ of the codebase. Prefer making illegal states unrepresentable with Rust types/enums.
+   - Collapse redundant layers. Define the guardrails you will enforce.
+
+4. Implementation & Performance
+   - Produce a phased migration plan (or implement the core).
+   - Target large performance gains on critical paths (justify concretely).
+   - Ensure the service can be started independently and the UI can attach/detach safely.
+   - Show how you will validate (running the app, headless snapshots/trees, formal properties).
+
+5. Output format
+   - First: concise summary of biggest risks, opportunities, toolkit choice, and the UI/service split.
+   - Then: explicit state machines + formal models + properties for the critical parts.
+   - Then: proposed simplified architecture + deletion list + `devbox.json` sketch + guardrails.
+   - Finally: implementation plan or code, with clear links back to the formal properties and validation approach.
+
+Do not just rewrite line-by-line. Use the formal analysis and explicit state machines to justify every deletion, architectural choice (including toolkit and Devbox), and performance change. If something cannot be proven or simplified safely, say so explicitly and leave a TODO with the risk.
+
+Prefer Rune when its headless and pure-Rust strengths help. Prefer making the persistent service pure Rust. Prefer explicit state machines and “application code is truth” over large unit-test suites.

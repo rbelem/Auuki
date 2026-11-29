@@ -1,0 +1,61 @@
+{
+  "version": 2,
+  "skills": {
+    "android-cli": {
+      "source": "android/skills",
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "sourceType": "github",
+      "skillPath": "devtools/android-cli/SKILL.md",
+      "computedHash": "8a982e9380aaa40ae06c955308c156942f4937071cd1e12c3d1cf2310d7c00c2"
+    },
+    "android-device-automation": {
+      "source": "web-infra-dev/midscene-skills",
+      "commit": "e6836973627a20edc34b844a2e20d4180602ae5d",
+      "sourceType": "github",
+      "skillPath": "skills/android-automation/SKILL.md",
+      "computedHash": "d8ecfa81561989eb285a204b7800e75899cea8607f86933a46956e5bf1a4dede"
+    },
+    "android-profiler": {
+      "source": "android/skills",
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "sourceType": "github",
+      "skillPath": "profilers/android-profiler/SKILL.md",
+      "computedHash": "8dfcfca81310cb187fe61381d3c6f7933f5eb1915ce06a67707fbbb23f318fe1"
+    },
+    "migrate-to-rust": {
+      "source": "google/skills",
+      "commit": "f2e883f30550262efce371c9b7ce5dd700ab4426",
+      "sourceType": "github",
+      "skillPath": "skills/developers/migrate-to-rust/SKILL.md",
+      "computedHash": "56c60c4a34b0a6409015c64018f78e568bec9b66a32db804a641d5902bc9b516"
+    },
+    "mobile-android-design": {
+      "source": "wshobson/agents",
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "sourceType": "github",
+      "skillPath": "plugins/ui-design/skills/mobile-android-design/SKILL.md",
+      "computedHash": "55efd53301a7dedb208b426587aa66672e3450449c59f4729340f5fa1b96f7ff"
+    },
+    "nsh": {
+      "source": "longbridge/nsh",
+      "commit": "c02c43209181896d7925e28ff43a4e43aba0d8eb",
+      "sourceType": "github",
+      "skillPath": "skills/nsh/SKILL.md",
+      "computedHash": "cf48b6d107ea0019793f81fa2601346dc2fdb512e2ae196448463fb9c25b06c0"
+    },
+    "nsh-design-guides": {
+      "source": "longbridge/nsh",
+      "commit": "c02c43209181896d7925e28ff43a4e43aba0d8eb",
+      "sourceType": "github",
+      "skillPath": "skills/nsh-design-guides/SKILL.md",
+      "computedHash": "af85e94648672ee8e31e3d3292d6882561e82eac985b8a63943e8d7c16bf1e9f"
+    },
+    "testing-setup": {
+      "source": "android/skills",
+      "commit": "7f7b21730a605d112ca9f79b6e40105ce7b670ee",
+      "sourceType": "github",
+      "skillPath": "testing/testing-setup/SKILL.md",
+      "computedHash": "26b14d5f03fe974fbc6d00c6965af531d4c65ce72c91a66ec6146d71fec425a7"
+    }
+  }
+}
