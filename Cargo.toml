@@ -7,7 +7,7 @@
 
 [workspace]
 resolver = "2"
-members = ["service", "domain", "ui", "android"]
+members = ["service", "domain", "fit", "ui", "android"]
 
 [workspace.package]
 edition = "2024"

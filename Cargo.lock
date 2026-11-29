@@ -419,6 +419,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "auuki-fit"
+version = "0.1.0"
+
+[[package]]
 name = "auuki-service"
 version = "0.1.0"
 dependencies = [
