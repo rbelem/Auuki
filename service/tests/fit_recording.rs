@@ -104,14 +104,16 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
     assert_eq!(session.u32(8), Some(3_000), "3 s timer, in ms");
 
     // The client saw the stop, so the recording really ran through the core.
-    let bodies: Vec<_> = events.try_iter().map(|event| match event {
-        UiEvent::ServiceEvent(event) => event.body,
-        other => panic!("unexpected frame {other:?}"),
-    }).collect();
-    assert!(bodies.iter().any(|body| matches!(
-        body,
-        ServiceEventBody::Recording(RecordingState::Stopped)
-    )));
+    let bodies: Vec<_> = events
+        .try_iter()
+        .map(|event| match event {
+            UiEvent::ServiceEvent(event) => event.body,
+            other => panic!("unexpected frame {other:?}"),
+        })
+        .collect();
+    assert!(bodies
+        .iter()
+        .any(|body| matches!(body, ServiceEventBody::Recording(RecordingState::Stopped))));
 
     std::fs::remove_dir_all(&dir).ok();
 }

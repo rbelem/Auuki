@@ -23,7 +23,6 @@ import java.io.File
  * attaches over loopback, so it can be destroyed and recreated without ending the ride.
  */
 class AuukiService : Service() {
-
     private external fun nativeStart(): Boolean
 
     private external fun nativeStop()
@@ -56,7 +55,11 @@ class AuukiService : Service() {
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
@@ -79,18 +82,20 @@ class AuukiService : Service() {
     }
 
     private fun notification(): Notification {
-        val open = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, RuneActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stop = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, AuukiService::class.java).setAction(ACTION_STOP),
-            PendingIntent.FLAG_IMMUTABLE,
-        )
+        val open =
+            PendingIntent.getActivity(
+                this,
+                0,
+                Intent(this, RuneActivity::class.java),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
+        val stop =
+            PendingIntent.getService(
+                this,
+                1,
+                Intent(this, AuukiService::class.java).setAction(ACTION_STOP),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Auuki")
             .setContentText("Ride session running")

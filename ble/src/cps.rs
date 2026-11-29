@@ -68,23 +68,29 @@ pub fn decode(bytes: &[u8]) -> Result<CpsMeasurement, crate::DecodeError> {
 
     if flags & flags::PEDAL_POWER_BALANCE != 0 {
         take!(1, "pedal power balance", u8_at, |raw| data
-            .pedal_power_balance = Some(f64::from(raw) * 0.5));
+            .pedal_power_balance =
+            Some(f64::from(raw) * 0.5));
     }
     if flags & flags::ACCUMULATED_TORQUE != 0 {
-        take!(2, "accumulated torque", u16_at, |raw| data.accumulated_torque =
+        take!(2, "accumulated torque", u16_at, |raw| data
+            .accumulated_torque =
             Some(f64::from(raw) / 32.0));
     }
     if flags & flags::WHEEL_REVOLUTION_DATA != 0 {
         take!(4, "cumulative wheel revolutions", u32_at, |raw| data
-            .cumulative_wheel_revolutions = Some(raw));
+            .cumulative_wheel_revolutions =
+            Some(raw));
         take!(2, "last wheel event time", u16_at, |raw| data
-            .last_wheel_event_time_s = Some(f64::from(raw) / 2048.0));
+            .last_wheel_event_time_s =
+            Some(f64::from(raw) / 2048.0));
     }
     if flags & flags::CRANK_REVOLUTION_DATA != 0 {
         take!(2, "cumulative crank revolutions", u16_at, |raw| data
-            .cumulative_crank_revolutions = Some(raw));
+            .cumulative_crank_revolutions =
+            Some(raw));
         take!(2, "last crank event time", u16_at, |raw| data
-            .last_crank_event_time_s = Some(f64::from(raw) / 1024.0));
+            .last_crank_event_time_s =
+            Some(f64::from(raw) / 1024.0));
     }
     if flags & flags::EXTREME_FORCE_MAGNITUDES != 0 {
         take!(4, "extreme force magnitudes", _raw, |_| {});
@@ -102,7 +108,8 @@ pub fn decode(bytes: &[u8]) -> Result<CpsMeasurement, crate::DecodeError> {
         take!(2, "bottom dead spot angle", u16_at, |_| {});
     }
     if flags & flags::ACCUMULATED_ENERGY != 0 {
-        take!(2, "accumulated energy", u16_at, |raw| data.accumulated_energy_kj =
+        take!(2, "accumulated energy", u16_at, |raw| data
+            .accumulated_energy_kj =
             Some(raw));
     }
 

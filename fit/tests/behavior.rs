@@ -177,8 +177,10 @@ fn unknown_global_messages_and_developer_fields_decode() {
 
 #[test]
 fn upload_status_lands_on_the_current_record() {
-    let mut status = UploadStatus::default();
-    status.strava = Status::Success;
+    let status = UploadStatus {
+        strava: Status::Success,
+        ..UploadStatus::default()
+    };
     let stored = |version| ActivityRecord {
         id: 1,
         version,

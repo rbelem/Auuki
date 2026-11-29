@@ -43,8 +43,8 @@ impl std::error::Error for RestoreError {}
 /// The pause is checked against the invariants again: a snapshot that only became legal while
 /// running does not get to bypass them after a crash.
 pub fn restore(bytes: &[u8]) -> Result<Session, RestoreError> {
-    let session: Session =
-        serde_json::from_slice(bytes).map_err(|error| RestoreError::Malformed(error.to_string()))?;
+    let session: Session = serde_json::from_slice(bytes)
+        .map_err(|error| RestoreError::Malformed(error.to_string()))?;
     if !invariants_hold(&session) {
         return Err(RestoreError::Illegal);
     }

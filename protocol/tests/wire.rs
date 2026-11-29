@@ -5,11 +5,11 @@ use std::fmt::Debug;
 
 use auuki_protocol::{
     Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiEvent,
-    WorkoutState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target,
+    UiEvent, WorkoutState,
 };
-use serde::de::DeserializeOwned;
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 
 fn round_trip<T: Serialize + DeserializeOwned + PartialEq + Debug>(value: T) {
     let json = serde_json::to_value(&value).expect("serialize");
@@ -81,7 +81,10 @@ fn every_event_body_round_trips() {
         }),
     ];
     for (index, body) in bodies.into_iter().enumerate() {
-        round_trip(UiEvent::ServiceEvent(ServiceEvent { seq: Seq(index as u64 + 1), body }));
+        round_trip(UiEvent::ServiceEvent(ServiceEvent {
+            seq: Seq(index as u64 + 1),
+            body,
+        }));
     }
     round_trip(UiEvent::Detached);
 }
@@ -173,7 +176,13 @@ fn a_target_carries_exactly_one_mode() {
     ];
     for (target, mode) in cases {
         assert_eq!(target.mode(), mode, "target {target:?}");
-        assert_eq!(ControlState { target: Some(target) }.mode(), Some(mode));
+        assert_eq!(
+            ControlState {
+                target: Some(target)
+            }
+            .mode(),
+            Some(mode)
+        );
     }
 }
 
@@ -183,9 +192,13 @@ fn rpc_errors_keep_their_tagged_shape() {
         RpcError::Disconnected,
         RpcError::NotAttached,
         RpcError::Unauthorized,
-        RpcError::Io { message: "broken pipe".to_owned() },
+        RpcError::Io {
+            message: "broken pipe".to_owned(),
+        },
         RpcError::FrameTooLarge { len: 5, max: 4 },
-        RpcError::MalformedJson { message: "expected".to_owned() },
+        RpcError::MalformedJson {
+            message: "expected".to_owned(),
+        },
     ] {
         round_trip(error);
     }

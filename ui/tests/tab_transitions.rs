@@ -1,7 +1,7 @@
 //! Tab navigation is the only view-local state machine. These tests drive the
 //! public pure reducer, so they need no GPU, window, or service.
 
-use auuki_ui::{tab_transition, Screen, TabEffect, TabEvent};
+use auuki_ui::{Screen, TabEffect, TabEvent, tab_transition};
 
 const SCREENS: [Screen; 3] = [Screen::Home, Screen::Settings, Screen::Workouts];
 

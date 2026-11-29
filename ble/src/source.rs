@@ -230,6 +230,9 @@ mod tests {
     }
 
     fn sample_watts(source: &mut impl PowerSource) -> Option<i16> {
-        source.next_sample().expect("script never fails").map(|s| s.watts)
+        source
+            .next_sample()
+            .expect("script never fails")
+            .map(|s| s.watts)
     }
 }

@@ -76,7 +76,9 @@ impl TrainerRadio {
             let _ = adapter.stop_scan().await;
             match found?.into_iter().find(|(found, _)| found == id) {
                 Some((_, peripheral)) => {
-                    let name = local_name(&peripheral).await.unwrap_or_else(|| id.to_owned());
+                    let name = local_name(&peripheral)
+                        .await
+                        .unwrap_or_else(|| id.to_owned());
                     Ok((peripheral, name))
                 }
                 None => Err(SourceError::DeviceNotFound),
@@ -124,9 +126,9 @@ impl BtleplugTrainer {
         let deadline = Instant::now() + wait;
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
-            let next = self
-                .runtime
-                .block_on(async { tokio::time::timeout(remaining, self.notifications.next()).await });
+            let next = self.runtime.block_on(async {
+                tokio::time::timeout(remaining, self.notifications.next()).await
+            });
             match next {
                 Err(_elapsed) => return Ok(None),
                 Ok(None) => return Err(SourceError::LinkClosed),
@@ -188,7 +190,10 @@ impl TrainerControl for BtleplugTrainer {
         let control = self.control.clone().ok_or(SourceError::UnsupportedTarget)?;
         let bytes = encode_target(control_service, target)?;
         self.runtime
-            .block_on(self.peripheral.write(&control, &bytes, WriteType::WithResponse))
+            .block_on(
+                self.peripheral
+                    .write(&control, &bytes, WriteType::WithResponse),
+            )
             .map_err(transport)
     }
 
@@ -328,7 +333,10 @@ fn attach(
     };
 
     let notifications = runtime.block_on(async {
-        peripheral.subscribe(&measurement).await.map_err(transport)?;
+        peripheral
+            .subscribe(&measurement)
+            .await
+            .map_err(transport)?;
         peripheral.notifications().await.map_err(transport)
     })?;
 
@@ -369,7 +377,9 @@ pub fn link_error(error: &SourceError) -> LinkError {
         SourceError::Transport(message) if message.contains("adapter") => {
             LinkError::AdapterUnavailable
         }
-        SourceError::Transport(_) | SourceError::Protocol(_) | SourceError::LinkClosed
+        SourceError::Transport(_)
+        | SourceError::Protocol(_)
+        | SourceError::LinkClosed
         | SourceError::UnsupportedTarget => LinkError::Refused,
     }
 }

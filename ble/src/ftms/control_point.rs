@@ -18,9 +18,13 @@ pub enum ControlCommand {
     RequestControl,
     Reset,
     /// ERG target, whole watts.
-    SetPowerTarget { watts: u16 },
+    SetPowerTarget {
+        watts: u16,
+    },
     /// Resistance target, whole percent of the UI's -100..100 range.
-    SetResistanceTarget { percent: i16 },
+    SetResistanceTarget {
+        percent: i16,
+    },
     SetSimulation(SimulationParameters),
 }
 
@@ -98,7 +102,9 @@ pub fn decode_response(bytes: &[u8]) -> Result<ControlResponse, crate::DecodeErr
     let request = *bytes.get(1).ok_or(DecodeError::Truncated {
         field: "request opcode",
     })?;
-    let code = *bytes.get(2).ok_or(DecodeError::Truncated { field: "result code" })?;
+    let code = *bytes.get(2).ok_or(DecodeError::Truncated {
+        field: "result code",
+    })?;
     Ok(ControlResponse {
         request,
         result: ControlResult::from_code(code),
@@ -148,7 +154,10 @@ mod tests {
             grade_percent: 80.0,
             ..SimulationParameters::default()
         };
-        assert_eq!(ControlCommand::SetSimulation(params).encode()[3..5], [0xA0, 0x0F]);
+        assert_eq!(
+            ControlCommand::SetSimulation(params).encode()[3..5],
+            [0xA0, 0x0F]
+        );
     }
 
     #[test]
@@ -164,7 +173,10 @@ mod tests {
             decode_response(&[0x80, 0x05, 0x03]).map(|response| response.result),
             Ok(ControlResult::InvalidParameter)
         );
-        assert_eq!(decode_response(&[0x81, 0x05, 0x01]), Err(crate::DecodeError::BadHeader));
+        assert_eq!(
+            decode_response(&[0x81, 0x05, 0x01]),
+            Err(crate::DecodeError::BadHeader)
+        );
         assert!(decode_response(&[0x80]).is_err());
     }
 }

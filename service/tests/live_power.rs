@@ -69,7 +69,10 @@ fn a_four_hertz_notification_burst_is_one_second_of_power() {
         }
     }
 
-    assert_eq!(emitted, 1, "the reducer must see one sample per second, not per notification");
+    assert_eq!(
+        emitted, 1,
+        "the reducer must see one sample per second, not per notification"
+    );
     let sample: PowerSample = decode(&ftms_power_frame(180))
         .expect("the frame decodes")
         .power_sample()

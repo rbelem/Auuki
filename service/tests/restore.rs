@@ -30,7 +30,10 @@ fn a_running_session_restores_paused_with_its_interval() {
     let restored = restore(&bytes).expect("a legal snapshot restores");
 
     assert_eq!(restored.watch_status, WatchStatus::Paused);
-    assert_eq!(restored.interval_index, 2, "the workout continues where it stopped");
+    assert_eq!(
+        restored.interval_index, 2,
+        "the workout continues where it stopped"
+    );
     assert_eq!(restored.workout_status, WorkoutStatus::WStarted);
 }
 
@@ -92,8 +95,14 @@ fn a_restart_reads_the_snapshot_and_pauses_the_recording() {
     // StartWorkout both starts the workout and the recording; the reducer persists on the
     // way to publishing the two events.
     first.command(SessionCommand::StartWorkout);
-    assert_eq!(first.next().body, ServiceEventBody::Recording(RecordingState::Started));
-    assert_eq!(first.next().body, ServiceEventBody::Workout(WorkoutState::Started));
+    assert_eq!(
+        first.next().body,
+        ServiceEventBody::Recording(RecordingState::Started)
+    );
+    assert_eq!(
+        first.next().body,
+        ServiceEventBody::Workout(WorkoutState::Started)
+    );
     first.shutdown();
 
     let persisted: serde_json::Value =

@@ -200,10 +200,7 @@ mod tests {
         assert_eq!(reconnecting, DeviceState::Connecting);
         assert_eq!(effects, vec![Effect::ConnectGatt]);
 
-        let (lost, effects) = transition(
-            reconnecting,
-            DeviceEvent::LinkFailed(LinkError::Refused),
-        );
+        let (lost, effects) = transition(reconnecting, DeviceEvent::LinkFailed(LinkError::Refused));
         assert_eq!(lost, DeviceState::Disconnected);
         assert_eq!(effects, vec![Effect::Report(LinkError::Refused)]);
 
@@ -234,7 +231,11 @@ mod tests {
 
     #[test]
     fn disconnect_resets_the_trainer_before_stopping_and_drops_the_link_last() {
-        let state = connected(&[GattService::Battery, GattService::HeartRate, GattService::FitnessMachine]);
+        let state = connected(&[
+            GattService::Battery,
+            GattService::HeartRate,
+            GattService::FitnessMachine,
+        ]);
         let (_, effects) = transition(state, DeviceEvent::DisconnectRequested);
 
         let reset = effects
@@ -272,9 +273,6 @@ mod tests {
             DeviceEvent::LinkEstablished(ServiceProfile::default()),
         );
         assert_eq!(state, DeviceState::Connected(SetupPlan::default()));
-        assert_eq!(
-            effects,
-            vec![Effect::Report(LinkError::NoSupportedService)]
-        );
+        assert_eq!(effects, vec![Effect::Report(LinkError::NoSupportedService)]);
     }
 }

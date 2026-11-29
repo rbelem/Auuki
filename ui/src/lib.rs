@@ -194,7 +194,7 @@ impl State {
         let mut detached = false;
 
         if let Some(transport) = link.as_mut() {
-            while let Some(incoming) = transport.next() {
+            while let Some(incoming) = transport.poll() {
                 changed = true;
                 match incoming {
                     Incoming::Event(event) => self.apply(event),
@@ -398,7 +398,10 @@ pub fn app_spec() -> AppSpec<State> {
     }
 }
 
-pub const SCENES: &[(&str, fn(&mut State))] = &[
+/// A named headless scene: Rune's AppSpec takes a slice of these.
+pub type Scene = (&'static str, fn(&mut State));
+
+pub const SCENES: &[Scene] = &[
     ("home", home_scene),
     ("settings", settings_scene),
     ("workouts", workouts_scene),

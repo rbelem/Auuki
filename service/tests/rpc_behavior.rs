@@ -10,8 +10,8 @@ use std::thread;
 use std::time::Duration;
 
 use auuki_protocol::{
-    Command, ControlState, Metrics, RecordingState, Seq, ServiceEvent,
-    ServiceEventBody, SessionCommand, Target, UiEvent,
+    Command, ControlState, Metrics, RecordingState, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, Target, UiEvent,
 };
 use auuki_service::service::{run_core, CoreMsg};
 
@@ -70,7 +70,11 @@ impl Harness {
     /// Every event arrives in order with the next seq; a skipped number is a bug the
     /// UI would report as a desync.
     fn next(&mut self) -> ServiceEvent {
-        let UiEvent::ServiceEvent(event) = self.events.recv_timeout(Duration::from_secs(2)).expect("event") else {
+        let UiEvent::ServiceEvent(event) = self
+            .events
+            .recv_timeout(Duration::from_secs(2))
+            .expect("event")
+        else {
             panic!("service detached");
         };
         assert_eq!(event.seq, Seq(self.last.0 + 1), "seq must be contiguous");
@@ -203,5 +207,4 @@ fn target_and_device_commands_reach_their_own_state_field() {
 
     // Device commands are covered by service/tests/radio.rs, which supplies
     // an adapter; this harness has no radio thread to answer them.
-
 }

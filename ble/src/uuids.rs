@@ -121,7 +121,10 @@ mod tests {
     #[test]
     fn sig_uuids_are_canonical() {
         assert_eq!(FTMS_SERVICE, 0x0000_1826_0000_1000_8000_0080_5f9b_34fb);
-        assert_eq!(CYCLING_POWER_MEASUREMENT, 0x0000_2a63_0000_1000_8000_0080_5f9b_34fb);
+        assert_eq!(
+            CYCLING_POWER_MEASUREMENT,
+            0x0000_2a63_0000_1000_8000_0080_5f9b_34fb
+        );
     }
 
     #[test]

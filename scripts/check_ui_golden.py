@@ -84,7 +84,7 @@ def render(screen: str, tree_dir: Path, size: str) -> Path:
         "--scale",
         "1",
     ]
-    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         tail = "\n".join((result.stderr or result.stdout).splitlines()[-15:])
         raise RuntimeError(

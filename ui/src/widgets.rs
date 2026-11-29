@@ -1,12 +1,10 @@
 //! Shared chrome: the fixed bottom strip, page tab headers, connection switches and the
 //! small controls the screens repeat.
 
-use crate::design::{
-    BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE,
-};
+use crate::design::{BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE};
 use crate::icons;
 use crate::protocol::{RecordingState, SessionCommand};
-use crate::{select_tab, Screen, State};
+use crate::{Screen, State, select_tab};
 use rune::{Color, El, Icon, col, el, icon, row, text};
 
 /// The 100 pt bar pinned to the bottom of every screen: workout name, play control and the
@@ -125,12 +123,20 @@ pub fn connection_switch(label: &'static str) -> El {
 
 /// The 24 pt radio used by the workout list.
 pub fn radio(on: bool) -> El {
-    let glyph = if on { &icons::RADIO_ON } else { &icons::RADIO_OFF };
+    let glyph = if on {
+        &icons::RADIO_ON
+    } else {
+        &icons::RADIO_OFF
+    };
     icon(glyph, 24.0).color(WHITE)
 }
 
 /// The 33 x 20 source toggle from the device cards.
 pub fn toggle(on: bool, tint: Color) -> El {
-    let glyph = if on { &icons::TOGGLE_ON } else { &icons::TOGGLE_OFF };
+    let glyph = if on {
+        &icons::TOGGLE_ON
+    } else {
+        &icons::TOGGLE_OFF
+    };
     icon(glyph, 33.0).size(33.0, 20.0).color(tint)
 }

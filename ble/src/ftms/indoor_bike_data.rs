@@ -95,11 +95,13 @@ pub fn decode(bytes: &[u8]) -> Result<IndoorBikeData, crate::DecodeError> {
             Some(f64::from(raw) * 0.5));
     }
     if flags & flags::AVERAGE_CADENCE != 0 {
-        take!(2, "average cadence", u16_at, |raw| data.average_cadence_rpm =
+        take!(2, "average cadence", u16_at, |raw| data
+            .average_cadence_rpm =
             Some(f64::from(raw) * 0.5));
     }
     if flags & flags::DISTANCE != 0 {
-        take!(3, "total distance", u24_at, |raw| data.distance_m = Some(raw));
+        take!(3, "total distance", u24_at, |raw| data.distance_m =
+            Some(raw));
     }
     if flags & flags::RESISTANCE != 0 {
         take!(2, "resistance level", u16_at, |raw| data.resistance_level =
@@ -114,21 +116,27 @@ pub fn decode(bytes: &[u8]) -> Result<IndoorBikeData, crate::DecodeError> {
             Some(raw));
     }
     if flags & flags::EXPANDED_ENERGY != 0 {
-        take!(2, "total energy", i16_at, |raw| data.energy_kcal = Some(raw));
-        take!(2, "energy per hour", i16_at, |raw| data.energy_per_hour_kcal =
+        take!(2, "total energy", i16_at, |raw| data.energy_kcal =
+            Some(raw));
+        take!(2, "energy per hour", i16_at, |raw| data
+            .energy_per_hour_kcal =
             Some(raw));
         take!(1, "energy per minute", u8_at, |raw| data
-            .energy_per_minute_kcal = Some(raw));
+            .energy_per_minute_kcal =
+            Some(raw));
     }
     if flags & flags::HEART_RATE != 0 {
-        take!(1, "heart rate", u8_at, |raw| data.heart_rate_bpm = Some(raw));
+        take!(1, "heart rate", u8_at, |raw| data.heart_rate_bpm =
+            Some(raw));
     }
     if flags & flags::METABOLIC_EQUIVALENT != 0 {
         take!(1, "metabolic equivalent", u8_at, |raw| data
-            .metabolic_equivalent = Some(raw));
+            .metabolic_equivalent =
+            Some(raw));
     }
     if flags & flags::ELAPSED_TIME != 0 {
-        take!(2, "elapsed time", u16_at, |raw| data.elapsed_time_s = Some(raw));
+        take!(2, "elapsed time", u16_at, |raw| data.elapsed_time_s =
+            Some(raw));
     }
     if flags & flags::REMAINING_TIME != 0 {
         take!(2, "remaining time", u16_at, |raw| data.remaining_time_s =
@@ -185,7 +193,10 @@ mod tests {
         let frame = [0x41, 0x00, 0xFF, 0xFF];
         let data = decode(&frame).expect("frame decodes");
         assert_eq!(data.power_w, Some(65535));
-        assert_eq!(data.power_sample().map(|sample| sample.watts), Some(i16::MAX));
+        assert_eq!(
+            data.power_sample().map(|sample| sample.watts),
+            Some(i16::MAX)
+        );
     }
 
     #[test]

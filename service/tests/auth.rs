@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use auuki_protocol::{Command, RpcError, ServiceEventBody, UiEvent};
 use auuki_service::auth::AuthToken;
-use auuki_service::rpc::{read_frame, write_frame};
 use auuki_service::net::spawn_acceptor;
+use auuki_service::rpc::{read_frame, write_frame};
 use auuki_service::service::{run_core, CoreMsg};
 
 /// A real listener and core, so the test exercises the acceptor's handshake, not a copy.

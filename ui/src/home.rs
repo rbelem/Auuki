@@ -9,13 +9,13 @@
 
 use crate::chart;
 use crate::design::{
-    BLACK, BORDER, CHROME, GRAPH_HEADING, MODE, MODE_ACTIVE, STEPPER_BUTTON, STEPPER_VALUE,
-    TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE, GRAY,
+    BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, MODE, MODE_ACTIVE, STEPPER_BUTTON, STEPPER_VALUE,
+    TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE,
 };
 use crate::icons;
 use crate::protocol::{ControlMode, DeviceStatus, Metrics, SessionCommand, Target};
 use crate::widgets;
-use crate::{clock, State};
+use crate::{State, clock};
 use rune::{Align, El, col, el, icon, row, text};
 
 /// The ERG target used when the service has none (detached, or a sim/resistance target set).
@@ -29,8 +29,16 @@ pub fn view(s: &State) -> El {
         .h_full()
         .child(header(s))
         .child(tiles(s).grow(2.5).min_h(0.0))
-        .child(graph_card("Graph", el().w_full().grow(1.0)).grow(1.0).min_h(0.0))
-        .child(graph_card("Dijon", chart::chart(420.0, 1.0, true)).grow(1.0).min_h(0.0))
+        .child(
+            graph_card("Graph", el().w_full().grow(1.0))
+                .grow(1.0)
+                .min_h(0.0),
+        )
+        .child(
+            graph_card("Dijon", chart::chart(420.0, 1.0, true))
+                .grow(1.0)
+                .min_h(0.0),
+        )
         .child(targets(s))
         .child(widgets::bottom_bar(s))
 }
@@ -88,7 +96,11 @@ fn tiles(s: &State) -> El {
 /// A metric the service reports, or a placeholder: the design's sample value while detached,
 /// `--` while attached to a service that has no value yet.
 fn placeholder(attached: bool, demo: &'static str) -> String {
-    if attached { "--".to_owned() } else { demo.to_owned() }
+    if attached {
+        "--".to_owned()
+    } else {
+        demo.to_owned()
+    }
 }
 
 /// A live metric's tile text. Detached keeps the design's sample value so a headless render is
@@ -217,7 +229,11 @@ fn targets(s: &State) -> El {
         .items_center()
         .child(mode_row(s))
         .child(stepper(s))
-        .child(icon(&icons::LOCK_OPEN, 24.0).absolute(360.0, 8.0).color(WHITE))
+        .child(
+            icon(&icons::LOCK_OPEN, 24.0)
+                .absolute(360.0, 8.0)
+                .color(WHITE),
+        )
 }
 
 fn mode_row(s: &State) -> El {
@@ -246,12 +262,7 @@ fn mode_row(s: &State) -> El {
         ))
 }
 
-fn mode_cell(
-    key: &'static str,
-    label: &'static str,
-    active: bool,
-    command: SessionCommand,
-) -> El {
+fn mode_cell(key: &'static str, label: &'static str, active: bool, command: SessionCommand) -> El {
     let (font, tint) = if active {
         (MODE_ACTIVE, WHITE)
     } else {
@@ -287,7 +298,9 @@ fn stepper(s: &State) -> El {
                 .border_layout()
                 .center()
                 .on_press(move |s: &mut State| {
-                    let next = target_watts(s).unwrap_or(DEFAULT_WATTS).saturating_sub(WATTS_STEP);
+                    let next = target_watts(s)
+                        .unwrap_or(DEFAULT_WATTS)
+                        .saturating_sub(WATTS_STEP);
                     s.send(SessionCommand::SetTarget(Target::Erg { watts: next }));
                 })
                 .child(text("-").font(STEPPER_BUTTON).color(WHITE)),
@@ -317,7 +330,9 @@ fn stepper(s: &State) -> El {
                 .border_layout()
                 .center()
                 .on_press(move |s: &mut State| {
-                    let next = target_watts(s).unwrap_or(DEFAULT_WATTS).saturating_add(WATTS_STEP);
+                    let next = target_watts(s)
+                        .unwrap_or(DEFAULT_WATTS)
+                        .saturating_add(WATTS_STEP);
                     s.send(SessionCommand::SetTarget(Target::Erg { watts: next }));
                 })
                 .child(text("+").font(STEPPER_BUTTON).color(WHITE)),

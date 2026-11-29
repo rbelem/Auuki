@@ -78,18 +78,15 @@ pub fn encode_target(
         (ControlService::Ftms, TrainerTarget::Resistance { percent }) => {
             Ok(ControlCommand::SetResistanceTarget { percent }.encode())
         }
-        (ControlService::Fec, TrainerTarget::Power { watts }) => Ok(fec::frame::wrap(
-            fec::pages::encode_target_power(watts),
-        )
-        .to_vec()),
-        (ControlService::Fec, TrainerTarget::Simulation(params)) => Ok(fec::frame::wrap(
-            fec::pages::encode_track_resistance(params),
-        )
-        .to_vec()),
-        (ControlService::Fec, TrainerTarget::Resistance { percent }) => Ok(fec::frame::wrap(
-            fec::pages::encode_basic_resistance(percent),
-        )
-        .to_vec()),
+        (ControlService::Fec, TrainerTarget::Power { watts }) => {
+            Ok(fec::frame::wrap(fec::pages::encode_target_power(watts)).to_vec())
+        }
+        (ControlService::Fec, TrainerTarget::Simulation(params)) => {
+            Ok(fec::frame::wrap(fec::pages::encode_track_resistance(params)).to_vec())
+        }
+        (ControlService::Fec, TrainerTarget::Resistance { percent }) => {
+            Ok(fec::frame::wrap(fec::pages::encode_basic_resistance(percent)).to_vec())
+        }
         (ControlService::Wcps, TrainerTarget::Power { watts }) => Ok(crate::wcps::set_erg(watts)),
         (ControlService::Wcps, TrainerTarget::Simulation(params)) => {
             Ok(crate::wcps::set_grade(params.grade_percent))
@@ -125,7 +122,10 @@ mod tests {
     #[test]
     fn wcps_cannot_express_a_percentage() {
         assert_eq!(
-            encode_target(ControlService::Wcps, TrainerTarget::Resistance { percent: 10 }),
+            encode_target(
+                ControlService::Wcps,
+                TrainerTarget::Resistance { percent: 10 }
+            ),
             Err(EncodeError::Unsupported)
         );
     }
@@ -133,7 +133,10 @@ mod tests {
     #[test]
     fn each_control_service_has_its_own_request() {
         assert_eq!(request_control(ControlService::Ftms), vec![0x00]);
-        assert_eq!(request_control(ControlService::Wcps), vec![0x20, 0xEE, 0xFC]);
+        assert_eq!(
+            request_control(ControlService::Wcps),
+            vec![0x20, 0xEE, 0xFC]
+        );
         assert!(request_control(ControlService::Fec).is_empty());
     }
 }

@@ -24,7 +24,6 @@ import android.os.Bundle
  * the service immediately.
  */
 class AuukiPermissionActivity : Activity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!needsPermission(this)) {

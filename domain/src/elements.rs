@@ -453,10 +453,11 @@ fn pairs(
             reason: "expected slope,value pairs",
         });
     }
-    Ok(values
-        .chunks_exact(2)
-        .map(|pair| (pair[0], pair[1]))
-        .collect())
+    let mut pairs = Vec::new();
+    for i in (0..values.len()).step_by(2) {
+        pairs.push((values[i], values[i + 1]));
+    }
+    Ok(pairs)
 }
 
 struct RawTextEvent {

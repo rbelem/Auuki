@@ -50,7 +50,9 @@ impl Radio for Scripted {
 
     fn poll_sample(&mut self, wait: Duration) -> Result<Option<PowerSample>, SourceError> {
         if self.closed {
-            self.counters.polls_after_close.fetch_add(1, Ordering::SeqCst);
+            self.counters
+                .polls_after_close
+                .fetch_add(1, Ordering::SeqCst);
         }
         thread::sleep(wait);
         if self.polls.is_empty() {
@@ -64,17 +66,26 @@ impl Radio for Scripted {
         assert!(!self.closed, "a link is closed once");
         self.closed = true;
         if reason == Disconnect::Intentional {
-            self.counters.intentional_closes.fetch_add(1, Ordering::SeqCst);
+            self.counters
+                .intentional_closes
+                .fetch_add(1, Ordering::SeqCst);
         }
     }
 }
 
 fn device() -> DeviceInfo {
-    DeviceInfo { id: ID.to_string(), name: NAME.to_string() }
+    DeviceInfo {
+        id: ID.to_string(),
+        name: NAME.to_string(),
+    }
 }
 
 fn watts(value: i16) -> Option<PowerSample> {
-    Some(PowerSample { watts: value, cadence_rpm: Some(88.0), speed_kph: None })
+    Some(PowerSample {
+        watts: value,
+        cadence_rpm: Some(88.0),
+        speed_kph: None,
+    })
 }
 
 struct Harness {
@@ -98,7 +109,11 @@ impl Harness {
 
         let (inbox, core) = mpsc::sync_channel(64);
         let commands = spawn_radio(
-            Scripted { polls: script, counters: counters.clone(), closed: false },
+            Scripted {
+                polls: script,
+                counters: counters.clone(),
+                closed: false,
+            },
             inbox.clone(),
             RadioConfig {
                 scan_timeout: Duration::ZERO,
@@ -111,26 +126,43 @@ impl Harness {
 
         let (tx, events) = mpsc::channel();
         inbox
-            .send(CoreMsg::Connected { id: 1, tx, attached: Arc::new(AtomicBool::new(true)) })
+            .send(CoreMsg::Connected {
+                id: 1,
+                tx,
+                attached: Arc::new(AtomicBool::new(true)),
+            })
             .expect("connect");
         inbox
-            .send(CoreMsg::Client { id: 1, command: Command::Attach })
+            .send(CoreMsg::Client {
+                id: 1,
+                command: Command::Attach,
+            })
             .expect("attach");
-        let mut harness = Self { inbox, events, counters, last: Seq(0) };
+        let mut harness = Self {
+            inbox,
+            events,
+            counters,
+            last: Seq(0),
+        };
         assert!(matches!(harness.next().body, ServiceEventBody::Snapshot(_)));
         harness
     }
 
     fn send(&self, command: SessionCommand) {
         self.inbox
-            .send(CoreMsg::Client { id: 1, command: Command::SendCommand(command) })
+            .send(CoreMsg::Client {
+                id: 1,
+                command: Command::SendCommand(command),
+            })
             .expect("send command");
     }
 
     fn next(&mut self) -> ServiceEvent {
         loop {
-            let UiEvent::ServiceEvent(event) =
-                self.events.recv_timeout(Duration::from_secs(5)).expect("event")
+            let UiEvent::ServiceEvent(event) = self
+                .events
+                .recv_timeout(Duration::from_secs(5))
+                .expect("event")
             else {
                 panic!("service detached");
             };
@@ -155,20 +187,36 @@ impl Harness {
     fn connect(&mut self) {
         self.send(SessionCommand::ConnectDeviceById(ID.to_string()));
         assert_eq!(self.device(), (DeviceStatus::Connecting, None));
-        assert_eq!(self.device(), (DeviceStatus::Connected, Some(NAME.to_string())));
+        assert_eq!(
+            self.device(),
+            (DeviceStatus::Connected, Some(NAME.to_string()))
+        );
     }
 }
 
 #[test]
 fn a_dropout_reconnects_and_power_reaches_the_session() {
-    let mut harness = Harness::start(vec![watts(200), watts(200), watts(200), watts(200)], Some(2));
+    let mut harness = Harness::start(
+        vec![watts(200), watts(200), watts(200), watts(200)],
+        Some(2),
+    );
     harness.connect();
 
     // Auto-start needs the counter to reach zero and then one more powered second.
     // It firing proves every sample crossed into the reducer at one per second.
-    assert_eq!(harness.next().body, ServiceEventBody::Recording(RecordingState::Started));
-    assert_eq!(harness.next().body, ServiceEventBody::Workout(WorkoutState::Started));
-    assert_eq!(harness.counters.connects.load(Ordering::SeqCst), 2, "reconnected once");
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Recording(RecordingState::Started)
+    );
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Workout(WorkoutState::Started)
+    );
+    assert_eq!(
+        harness.counters.connects.load(Ordering::SeqCst),
+        2,
+        "reconnected once"
+    );
 }
 
 #[test]
@@ -179,14 +227,27 @@ fn an_intentional_disconnect_is_never_reconnected() {
     harness.next();
 
     harness.send(SessionCommand::DisconnectDevice);
-    assert_eq!(harness.device(), (DeviceStatus::Disconnecting, Some(NAME.to_string())));
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Disconnecting, Some(NAME.to_string()))
+    );
     assert_eq!(harness.device(), (DeviceStatus::Disconnected, None));
 
     // A scan is answered once the trainer thread is idle again, so this event fences
     // the end of the ride and proves nothing polled the closed link afterwards.
     harness.send(SessionCommand::ScanDevices);
-    assert_eq!(harness.next().body, ServiceEventBody::Devices(vec![device()]));
-    assert_eq!(harness.counters.connects.load(Ordering::SeqCst), 1, "no reconnect");
-    assert_eq!(harness.counters.intentional_closes.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Devices(vec![device()])
+    );
+    assert_eq!(
+        harness.counters.connects.load(Ordering::SeqCst),
+        1,
+        "no reconnect"
+    );
+    assert_eq!(
+        harness.counters.intentional_closes.load(Ordering::SeqCst),
+        1
+    );
     assert_eq!(harness.counters.polls_after_close.load(Ordering::SeqCst), 0);
 }

@@ -12,7 +12,13 @@ const BASE_WIDTH: f32 = 420.0;
 /// Zone palette: one (gray), two (blue), four (green), five (yellow), six (orange),
 /// seven (red). Indices the table does not use fall back to gray.
 const ZONES: [Color; 7] = [
-    ZONE_GRAY, ZONE_BLUE, ZONE_GRAY, ZONE_GRAY, YELLOW, ZONE_ORANGE, ZONE_RED,
+    ZONE_GRAY,
+    ZONE_BLUE,
+    ZONE_GRAY,
+    ZONE_GRAY,
+    YELLOW,
+    ZONE_ORANGE,
+    ZONE_RED,
 ];
 
 /// A bottom-aligned bar chart at `width` points. `height_scale` shrinks the live home
@@ -24,7 +30,11 @@ pub fn chart(width: f32, height_scale: f32, progress: bool) -> El {
         bars = bars.child(el().absolute(0.0, 0.0).w(1.0).h_full().fill(ZONE_ORANGE));
     }
     for (w, h, zone) in CHART_BARS {
-        bars = bars.child(el().w(w * k).h(h * height_scale).fill(ZONES[*zone as usize]));
+        bars = bars.child(
+            el().w(w * k)
+                .h(h * height_scale)
+                .fill(ZONES[*zone as usize]),
+        );
     }
     bars
 }

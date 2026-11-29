@@ -1,14 +1,14 @@
 //! Socket accept/read/write plumbing for the service.
 
-use std::net::{Shutdown, TcpListener, TcpStream};
-use std::sync::mpsc::{self, Receiver, SyncSender};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-use std::time::Duration;
 use crate::auth::AuthToken;
 use crate::rpc::{read_frame, write_frame, Command, RpcError, UiEvent};
 use crate::service::CoreMsg;
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::sync::Arc;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 pub fn spawn_acceptor(
     listener: TcpListener,
@@ -112,4 +112,3 @@ fn writer_loop(mut stream: TcpStream, events: Receiver<UiEvent>) {
     }
     let _ = stream.shutdown(Shutdown::Both);
 }
-

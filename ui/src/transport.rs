@@ -20,8 +20,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::protocol::{
-    default_token_path, Command, RpcError, ServiceEvent, UiEvent, TOKEN_PATH_ENV,
-    UI_TOKEN_PATH_ENV,
+    Command, RpcError, ServiceEvent, TOKEN_PATH_ENV, UI_TOKEN_PATH_ENV, UiEvent, default_token_path,
 };
 
 /// Refuse frames larger than this. The service uses the same limit.
@@ -79,25 +78,27 @@ impl Transport {
 
         thread::Builder::new()
             .name("auuki-ui-rpc".to_owned())
-            .spawn(move || loop {
-                match read_frame::<UiEvent>(&mut input) {
-                    Ok(UiEvent::ServiceEvent(event)) => {
-                        if tx.send(Incoming::Event(event)).is_err() {
+            .spawn(move || {
+                loop {
+                    match read_frame::<UiEvent>(&mut input) {
+                        Ok(UiEvent::ServiceEvent(event)) => {
+                            if tx.send(Incoming::Event(event)).is_err() {
+                                return;
+                            }
+                            wake();
+                        }
+                        Ok(UiEvent::Detached) => {
+                            // The service keeps the socket open, so keep reading: the client
+                            // resyncs in place rather than reconnecting.
+                            if tx.send(Incoming::Detached).is_err() {
+                                return;
+                            }
+                            wake();
+                        }
+                        Err(error) => {
+                            let _ = tx.send(Incoming::Failed(error));
                             return;
                         }
-                        wake();
-                    }
-                    Ok(UiEvent::Detached) => {
-                        // The service keeps the socket open, so keep reading: the client
-                        // resyncs in place rather than reconnecting.
-                        if tx.send(Incoming::Detached).is_err() {
-                            return;
-                        }
-                        wake();
-                    }
-                    Err(error) => {
-                        let _ = tx.send(Incoming::Failed(error));
-                        return;
                     }
                 }
             })
@@ -117,7 +118,7 @@ impl Transport {
 
     /// The next message, if the reader thread has one. Returns a single `Failed` when the
     /// thread exits, then `None` forever.
-    pub fn next(&mut self) -> Option<Incoming> {
+    pub fn poll(&mut self) -> Option<Incoming> {
         if self.closed {
             return None;
         }

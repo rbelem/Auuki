@@ -1,12 +1,12 @@
 //! Settings screen: FTP/weight dials, unit switches and the BLE device cards.
 
+use crate::State;
 use crate::design::{
     BORDER, CARD_HEADER, DEVICE_LABEL, DEVICE_VALUE, GRAY, RED, SETTINGS_ACTION, SETTINGS_LABEL,
     SETTINGS_NUMBER, SETTINGS_SWITCH, WHITE, YELLOW,
 };
 use crate::icons;
 use crate::widgets;
-use crate::State;
 use rune::{Color, El, col, el, icon, row, text};
 
 struct Reading {
@@ -31,10 +31,30 @@ const DEVICES: &[Device] = &[
         name_active: true,
         top: true,
         readings: &[
-            Reading { column: 2, label: "Power", value: "94", active: true },
-            Reading { column: 3, label: "Cadence", value: "64", active: true },
-            Reading { column: 4, label: "Speed", value: "15.8", active: true },
-            Reading { column: 5, label: "Heart Rate", value: "115", active: false },
+            Reading {
+                column: 2,
+                label: "Power",
+                value: "94",
+                active: true,
+            },
+            Reading {
+                column: 3,
+                label: "Cadence",
+                value: "64",
+                active: true,
+            },
+            Reading {
+                column: 4,
+                label: "Speed",
+                value: "15.8",
+                active: true,
+            },
+            Reading {
+                column: 5,
+                label: "Heart Rate",
+                value: "115",
+                active: false,
+            },
         ],
     },
     Device {
@@ -43,9 +63,24 @@ const DEVICES: &[Device] = &[
         name_active: false,
         top: false,
         readings: &[
-            Reading { column: 2, label: "Power", value: "96", active: false },
-            Reading { column: 3, label: "Cadence", value: "65", active: false },
-            Reading { column: 4, label: "Speed", value: "15.8", active: false },
+            Reading {
+                column: 2,
+                label: "Power",
+                value: "96",
+                active: false,
+            },
+            Reading {
+                column: 3,
+                label: "Cadence",
+                value: "65",
+                active: false,
+            },
+            Reading {
+                column: 4,
+                label: "Speed",
+                value: "15.8",
+                active: false,
+            },
         ],
     },
     Device {
@@ -54,8 +89,18 @@ const DEVICES: &[Device] = &[
         name_active: false,
         top: false,
         readings: &[
-            Reading { column: 3, label: "Cadence", value: "82", active: false },
-            Reading { column: 4, label: "Speed", value: "18.8", active: false },
+            Reading {
+                column: 3,
+                label: "Cadence",
+                value: "82",
+                active: false,
+            },
+            Reading {
+                column: 4,
+                label: "Speed",
+                value: "18.8",
+                active: false,
+            },
         ],
     },
     Device {
@@ -64,8 +109,18 @@ const DEVICES: &[Device] = &[
         name_active: false,
         top: false,
         readings: &[
-            Reading { column: 3, label: "Cadence", value: "82", active: false },
-            Reading { column: 5, label: "Heart Rate", value: "115", active: true },
+            Reading {
+                column: 3,
+                label: "Cadence",
+                value: "82",
+                active: false,
+            },
+            Reading {
+                column: 5,
+                label: "Heart Rate",
+                value: "115",
+                active: true,
+            },
         ],
     },
     Device {
@@ -74,8 +129,18 @@ const DEVICES: &[Device] = &[
         name_active: true,
         top: false,
         readings: &[
-            Reading { column: 2, label: "SmO2", value: "62", active: true },
-            Reading { column: 3, label: "THb", value: "13.1", active: true },
+            Reading {
+                column: 2,
+                label: "SmO2",
+                value: "62",
+                active: true,
+            },
+            Reading {
+                column: 3,
+                label: "THb",
+                value: "13.1",
+                active: true,
+            },
         ],
     },
 ];
@@ -231,7 +296,13 @@ fn reading_cell(device: &Device, column: usize, weight: f32) -> El {
                 .grow(weight)
                 .h_full()
                 .child(text(reading.label).font(DEVICE_LABEL).color(tint))
-                .child(text(reading.value).font(DEVICE_VALUE).color(tint).pt(4.0).pb(5.0))
+                .child(
+                    text(reading.value)
+                        .font(DEVICE_VALUE)
+                        .color(tint)
+                        .pt(4.0)
+                        .pb(5.0),
+                )
                 .child(
                     row()
                         .w_full()

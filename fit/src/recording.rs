@@ -314,11 +314,7 @@ impl Activity {
             speed.add(sample.sample.speed);
         }
 
-        let avg_power = if count == 0 {
-            0
-        } else {
-            (power_sum / count) as u16
-        };
+        let avg_power = power_sum.checked_div(count).unwrap_or(0) as u16;
         let max_power = self
             .samples
             .iter()
@@ -432,11 +428,7 @@ impl Counts {
     }
 
     fn mean(&self) -> u8 {
-        if self.count == 0 {
-            0
-        } else {
-            (self.sum / self.count) as u8
-        }
+        self.sum.checked_div(self.count).unwrap_or(0) as u8
     }
 
     fn max(&self) -> u8 {

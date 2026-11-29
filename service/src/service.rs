@@ -6,13 +6,12 @@
 //! state updates continue whether or not a UI is attached.
 
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::Arc;
 
 use auuki_fit as fit;
-
 
 use crate::radio::RadioRequest;
 use crate::rpc::{
@@ -514,13 +513,19 @@ impl Core {
     }
 }
 
-
 /// Run the core loop on the calling thread. Returns only if every sender is
 /// gone, which means every thread feeding it has stopped.
 /// This form persists the session and leaves the finished activity unwritten,
 /// for callers that have no file to give it.
 pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
-    run_core_with(inbox, Paths { state: state_path, fit: None }, None)
+    run_core_with(
+        inbox,
+        Paths {
+            state: state_path,
+            fit: None,
+        },
+        None,
+    )
 }
 
 /// Same as [`run_core`] with a trainer radio thread attached.
@@ -529,16 +534,19 @@ pub fn run_core_with_radio(
     state_path: Option<PathBuf>,
     radio: Option<Sender<RadioRequest>>,
 ) {
-    run_core_with(inbox, Paths { state: state_path, fit: None }, radio)
+    run_core_with(
+        inbox,
+        Paths {
+            state: state_path,
+            fit: None,
+        },
+        radio,
+    )
 }
 
 /// Run the core loop with both destinations: the session snapshot and the
 /// finished activity.
-pub fn run_core_with(
-    inbox: Receiver<CoreMsg>,
-    paths: Paths,
-    radio: Option<Sender<RadioRequest>>,
-) {
+pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths, radio: Option<Sender<RadioRequest>>) {
     let mut core = Core::new(paths, radio);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {
@@ -547,4 +555,3 @@ pub fn run_core_with(
         core.handle(msg);
     }
 }
-

@@ -38,5 +38,4 @@ impl<'a> Reader<'a> {
     pub(crate) fn i16(&mut self, field: &'static str) -> Result<i16, DecodeError> {
         Ok(self.u16(field)? as i16)
     }
-
 }

@@ -14,7 +14,6 @@ import android.app.Application
  * directly. That activity is transparent and finishes as soon as the permission is answered.
  */
 class AuukiApplication : Application() {
-
     override fun onCreate() {
         super.onCreate()
         // The session core must start even if the notification permission dialog

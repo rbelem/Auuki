@@ -1,32 +1,32 @@
 {
-    "private": true,
-    "engines": {
-        "node": ">=22.18.0"
-    },
-    "source": "src/index.html",
-    "scripts": {
-        "test": "jest",
-        "start": "parcel",
-        "starttls": "parcel --cert ./dev_cert/cert.pem --key ./dev_cert/key.pem",
-        "build": "parcel build"
-    },
-    "devDependencies": {
-        "@babel/core": "^7.29.7",
-        "@babel/plugin-transform-modules-commonjs": "^7.29.7",
-        "@parcel/packager-raw-url": "^2.16.4",
-        "@parcel/transformer-webmanifest": "^2.16.4",
-        "babel-jest": "^30.5.2",
-        "fake-indexeddb": "^6.2.6",
-        "jest": "^30.5.2",
-        "jest-environment-jsdom": "^30.5.2",
-        "parcel": "^2.16.4",
-        "process": "^0.11.10"
-    },
-    "allowScripts": {
-        "@parcel/watcher": false,
-        "@swc/core": false,
-        "lmdb": false,
-        "msgpackr-extract": false,
-        "unrs-resolver": false
-    }
+  "private": true,
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "source": "src/index.html",
+  "scripts": {
+    "test": "jest",
+    "start": "parcel",
+    "starttls": "parcel --cert ./dev_cert/cert.pem --key ./dev_cert/key.pem",
+    "build": "parcel build"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.7",
+    "@babel/plugin-transform-modules-commonjs": "^7.29.7",
+    "@parcel/packager-raw-url": "^2.16.4",
+    "@parcel/transformer-webmanifest": "^2.16.4",
+    "babel-jest": "^30.5.2",
+    "fake-indexeddb": "^6.2.6",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "parcel": "^2.16.4",
+    "process": "^0.11.10"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@swc/core": false,
+    "lmdb": false,
+    "msgpackr-extract": false,
+    "unrs-resolver": false
+  }
 }

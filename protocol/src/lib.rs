@@ -106,7 +106,9 @@ pub enum ServiceEventBody {
     Control(ControlState),
     /// The service's clock, sampled at 1 Hz while a recording runs. The client never counts
     /// time.
-    Tick { elapsed_s: f64 },
+    Tick {
+        elapsed_s: f64,
+    },
     /// The latest live ride metrics, as one coherent sample.
     Metrics(Metrics),
     /// What the adapter saw on the last scan. An empty list is a real answer.

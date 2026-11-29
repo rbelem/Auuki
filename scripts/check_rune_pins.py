@@ -18,8 +18,9 @@ there is any.
 """
 import argparse
 import glob
-from pathlib import Path
 import sys
+from pathlib import Path
+
 import tomllib
 
 DEP_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
@@ -27,7 +28,7 @@ DEP_TABLES = ("dependencies", "dev-dependencies", "build-dependencies")
 
 def norm_url(url):
     url = url.strip().rstrip("/")
-    return url[:-4] if url.endswith(".git") else url
+    return url.removesuffix(".git")
 
 
 def git_lines(manifest, prefix=""):

@@ -5,10 +5,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use auuki_fit as fit;
 
-use crate::rpc::{RecordingState, WorkoutState};
-use crate::session::{WatchStatus, WorkoutStatus};
 use crate::restore::restore;
+use crate::rpc::{RecordingState, WorkoutState};
 use crate::session::{Effect, Session};
+use crate::session::{WatchStatus, WorkoutStatus};
 
 /// One second of ride data. Only power reaches the service today; cadence,
 /// heart rate and speed would first have to arrive on `CoreMsg`. They stay
@@ -89,4 +89,3 @@ pub(crate) fn load_session(path: &Path) -> Session {
         }
     }
 }
-

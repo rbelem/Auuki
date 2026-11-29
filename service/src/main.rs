@@ -10,7 +10,6 @@
 
 //!      AUUKI_TOKEN_PATH=<file> overrides where the loopback token is written.
 
-
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;

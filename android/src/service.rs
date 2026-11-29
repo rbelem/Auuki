@@ -20,9 +20,9 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use auuki_service::auth::{token_path, AuthToken};
+use auuki_service::auth::{AuthToken, token_path};
 use auuki_service::net::spawn_acceptor;
-use auuki_service::service::{run_core, CoreMsg};
+use auuki_service::service::{CoreMsg, run_core};
 use auuki_service::timer::spawn_timer;
 
 /// Where the UI looks. Keep in sync with `auuki_ui::transport::SERVICE_ADDR`.
@@ -111,8 +111,5 @@ pub fn stop() {
 
 /// True while a service is running in this process.
 pub fn is_running() -> bool {
-    RUNNING
-        .lock()
-        .map(|slot| slot.is_some())
-        .unwrap_or(false)
+    RUNNING.lock().map(|slot| slot.is_some()).unwrap_or(false)
 }

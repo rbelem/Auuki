@@ -24,14 +24,8 @@ fn every_target_supplies_the_matching_control_mode() {
     let cases = [
         (Target::Erg { watts: 180 }, ControlMode::Erg),
         (Target::Sim { grade_pct: 4.5 }, ControlMode::Sim),
-        (
-            Target::Resistance { level: 3 },
-            ControlMode::Resistance,
-        ),
-        (
-            Target::VirtualGear { gear: 7 },
-            ControlMode::VirtualGear,
-        ),
+        (Target::Resistance { level: 3 }, ControlMode::Resistance),
+        (Target::VirtualGear { gear: 7 }, ControlMode::VirtualGear),
     ];
     for (target, expected) in cases {
         assert_eq!(target.mode(), expected, "target {target:?}");

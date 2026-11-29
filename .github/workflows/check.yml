@@ -29,3 +29,23 @@ jobs:
         run: devbox run -- cargo check --workspace --all-targets
       - name: Workspace tests
         run: devbox run test:rust
+
+  linters:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jetify-com/devbox-install-action@v0.11.0
+        with:
+          enable-cache: true
+      - name: Rust format
+        run: devbox run -- cargo fmt --all -- --check
+      - name: Rust clippy
+        run: devbox run -- cargo clippy --workspace --all-targets -- -D warnings
+      - name: Shell
+        run: devbox run -- sh -c 'find . -name "*.sh" -not -path "./target/*" -not -path "./.devbox/*" -print0 | xargs -0 shellcheck -S error'
+      - name: Python
+        run: devbox run -- ruff check scripts formalism
+      - name: Kotlin
+        run: devbox run -- ktlint --relative 'android/kotlin/**/*.kt'
+      - name: JS and JSON
+        run: devbox run -- sh -c 'prettier --check package.json devbox.json'

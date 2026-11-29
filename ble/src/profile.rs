@@ -167,7 +167,11 @@ mod tests {
     #[test]
     fn fec_is_the_fallback_and_wcps_the_last_resort() {
         assert_eq!(
-            plan_services(&profile(&[GattService::Fec, GattService::WahooFitnessMachine])).control,
+            plan_services(&profile(&[
+                GattService::Fec,
+                GattService::WahooFitnessMachine
+            ]))
+            .control,
             Some(ControlService::Fec)
         );
         assert_eq!(
@@ -200,10 +204,7 @@ mod tests {
 
     #[test]
     fn a_standalone_power_meter_is_planned_when_no_trainer_control_exists() {
-        let plan = plan_services(&profile(&[
-            GattService::CyclingPower,
-            GattService::Battery,
-        ]));
+        let plan = plan_services(&profile(&[GattService::CyclingPower, GattService::Battery]));
         assert!(plan.power_meter);
         assert!(plan.battery);
         assert_eq!(plan.control, None);

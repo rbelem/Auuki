@@ -1,27 +1,119 @@
 #!/usr/bin/env bash
-# Pre-commit guardrails. These are mechanical checks: a violation blocks the
-# commit. The full suite (UI goldens, formal models) runs in CI.
-set -euo pipefail
+# Pre-commit guardrails. Mechanical checks on staged files only, so the hook
+# stays fast. The full suite (UI goldens, formal models, all tests) runs in CI.
+#
+# Prefer running this inside devbox: the linters are pinned in devbox.json.
+# Outside devbox, tools that are missing are skipped with a printed reason.
+set -uo pipefail
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
-# 1. No conflict markers may enter a tracked file. A merge resolution that
+failed=0
+pass() { printf 'ok   %s\n' "$*"; }
+fail() { printf 'FAIL %s\n' "$*" >&2; failed=1; }
+skip() { printf 'SKIP %s\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@"; }
+
+# 0. No conflict markers may enter a tracked file. A merge resolution that
 #    leaves one behind breaks compilation; this catches it before the commit.
-if git grep -nE '^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)' -- '*.rs' '*.toml' '*.kt' '*.sh' '*.py' '*.md' >/dev/null 2>&1; then
-    echo 'pre-commit: conflict marker found in a tracked file' >&2
-    git grep -nE '^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)' -- '*.rs' '*.toml' '*.kt' '*.sh' '*.py' '*.md' >&2
+markers="$(git grep -nE '^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)' \
+    -- '*.rs' '*.toml' '*.kt' '*.sh' '*.py' '*.md' '*.js' '*.yml' 2>/dev/null || true)"
+if [ -n "$markers" ]; then
+    printf '%s\n' "$markers" >&2
+    fail 'conflict marker in a tracked file'
+else
+    pass 'no conflict markers'
+fi
+
+# 1. Repo-specific guardrails: layer direction, file size, explicit state machines.
+"$root/scripts/check_layers.sh" || failed=1
+"$root/scripts/check_state_machines.sh" || failed=1
+
+# 2. Rust: format, clippy and compilation. Check the whole workspace because
+#    a signature change breaks callers in files that were not staged.
+if have cargo; then
+    if have cargo-fmt || have rustfmt; then
+        cargo fmt --all -- --check || fail 'cargo fmt'
+    else
+        skip 'cargo fmt (component not installed)'
+    fi
+    if have cargo-clippy; then
+        cargo clippy --workspace --all-targets -- -D warnings || fail 'cargo clippy'
+    else
+        skip 'cargo clippy (component not installed)'
+    fi
+    cargo check --workspace --all-targets || fail 'cargo check'
+else
+    skip 'cargo (not on PATH)'
+fi
+
+# 3. Kotlin: ktlint on staged .kt files.
+kt_files="$(staged '*.kt')"
+if [ -n "$kt_files" ]; then
+    if have ktlint; then
+        printf '%s\n' "$kt_files" | xargs ktlint --relative >/dev/null || fail 'ktlint'
+    else
+        skip 'ktlint (not on PATH)'
+    fi
+fi
+
+# 4. Shell: shellcheck on staged .sh files.
+sh_files="$(staged '*.sh')"
+if [ -n "$sh_files" ]; then
+    if have shellcheck; then
+        printf '%s\n' "$sh_files" | xargs shellcheck -S error || fail 'shellcheck'
+    else
+        skip 'shellcheck (not on PATH)'
+    fi
+fi
+
+# 5. Python: ruff on staged .py files.
+py_files="$(staged '*.py')"
+if [ -n "$py_files" ]; then
+    if have ruff; then
+        printf '%s\n' "$py_files" | xargs ruff check || fail 'ruff'
+    else
+        skip 'ruff (not on PATH)'
+    fi
+fi
+
+# 6. JS/JSON: prettier check on staged files. The legacy webapp is being
+#    deleted, so only staged files are checked to avoid historic noise.
+js_files="$(staged '*.js' '*.json')"
+if [ -n "$js_files" ]; then
+    if have prettier; then
+        printf '%s\n' "$js_files" | xargs prettier --check >/dev/null || fail 'prettier'
+    else
+        skip 'prettier (not on PATH)'
+    fi
+fi
+
+# 7. Quint: typecheck models when one changes. Running the checker is CI's job.
+qnt_files="$(staged '*.qnt')"
+if [ -n "$qnt_files" ]; then
+    if have quint || have npx; then
+        for model in $qnt_files; do
+            if have quint; then
+                quint typecheck "$model" >/dev/null || fail "quint typecheck $model"
+            else
+                npx --yes @informalsystems/quint@0.35.0 typecheck "$model" >/dev/null \
+                    || fail "quint typecheck $model"
+            fi
+        done
+    else
+        skip 'quint (neither quint nor npx on PATH)'
+    fi
+fi
+
+# 8. TOML and YAML are parsed by the tools that consume them (cargo, devbox,
+#    GitHub Actions). No separate linter is pinned; a syntax error fails the
+#    tool that reads the file.
+
+if [ "$failed" -ne 0 ]; then
+    echo 'pre-commit: checks failed' >&2
     exit 1
 fi
-
-# 2. Static guardrails: layer direction, file size, explicit state machines.
-"$root/scripts/check_layers.sh"
-"$root/scripts/check_state_machines.sh"
-
-# 3. The workspace must compile. This catches duplicate imports and signatures,
-#    stale call sites after a signature change, and every other shape error.
-if command -v cargo >/dev/null 2>&1; then
-    cargo check --workspace --all-targets
-else
-    echo 'pre-commit: cargo not on PATH; skipping workspace check' >&2
-fi
+pass 'all staged-file checks'

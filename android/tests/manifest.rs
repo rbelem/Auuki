@@ -73,7 +73,7 @@ fn the_manifest_declares_the_session_foreground_service() {
 
 #[test]
 fn the_manifest_declares_the_transparent_notification_permission_activity() {
-    let activity = element(&MANIFEST, "dev.rune.AuukiPermissionActivity")
+    let activity = element(MANIFEST, "dev.rune.AuukiPermissionActivity")
         .expect("the notification permission activity must be declared");
     assert!(
         activity.contains(r#"android:exported="false""#),

@@ -117,13 +117,19 @@ fn a_metrics_event_fills_the_home_tiles() {
     assert_eq!(crate::home::speed_text(&s), "31.4");
     assert_eq!(crate::home::distance_text(&s), "7.51");
     assert_eq!(crate::home::slope_text(&s), "3.5");
-    assert_eq!(s.session.elapsed_s, 120.0, "the sample carries the service's clock");
+    assert_eq!(
+        s.session.elapsed_s, 120.0,
+        "the sample carries the service's clock"
+    );
 }
 
 #[test]
 fn an_attached_service_without_metrics_shows_placeholders() {
     let mut s = State::default();
-    s.apply(event(1, ServiceEventBody::Snapshot(SessionSnapshot::default())));
+    s.apply(event(
+        1,
+        ServiceEventBody::Snapshot(SessionSnapshot::default()),
+    ));
 
     assert!(s.attached());
     assert_eq!(crate::home::power_text(&s), "--");
@@ -135,10 +141,7 @@ fn an_attached_service_without_metrics_shows_placeholders() {
 fn selecting_a_new_tab_moves_the_screen_and_emits_one_effect() {
     assert_eq!(
         tab_transition(Screen::Home, TabEvent::Select(Screen::Workouts)),
-        (
-            Screen::Workouts,
-            vec![TabEffect::Show(Screen::Workouts)]
-        )
+        (Screen::Workouts, vec![TabEffect::Show(Screen::Workouts)])
     );
 }
 
@@ -236,8 +239,10 @@ fn attaching_delivers_the_snapshot_then_ticks() {
         thread::sleep(Duration::from_millis(150));
     });
 
-    let mut s = State::default();
-    s.token_override = Some(TOKEN.to_owned());
+    let mut s = State {
+        token_override: Some(TOKEN.to_owned()),
+        ..State::default()
+    };
     s.attach_to(addr);
     wait_for(&mut s, |s| s.session.elapsed_s == 43.0);
 
@@ -260,8 +265,10 @@ fn queued_commands_reach_the_service_after_attach() {
         command
     });
 
-    let mut s = State::default();
-    s.token_override = Some(TOKEN.to_owned());
+    let mut s = State {
+        token_override: Some(TOKEN.to_owned()),
+        ..State::default()
+    };
     s.send(SessionCommand::StartRecording);
     s.attach_to(addr);
     wait_for(&mut s, |s| s.outbox.is_empty() && s.attached());
@@ -278,14 +285,19 @@ fn a_refused_connection_detaches_and_asks_for_a_resync() {
     let addr = dead.local_addr().expect("addr");
     drop(dead);
 
-    let mut s = State::default();
-    s.token_override = Some(TOKEN.to_owned());
+    let mut s = State {
+        token_override: Some(TOKEN.to_owned()),
+        ..State::default()
+    };
     s.attach_to(addr);
 
     assert!(!s.attached());
     assert!(s.needs_resync());
     assert!(matches!(s.last_error(), Some(RpcError::Io { .. })));
-    assert!(s.next_retry_at > 0.0, "a retry is scheduled, not tight-looped");
+    assert!(
+        s.next_retry_at > 0.0,
+        "a retry is scheduled, not tight-looped"
+    );
 }
 
 #[test]
@@ -304,8 +316,10 @@ fn a_detached_subscription_asks_for_a_resync_on_the_same_socket() {
         resent
     });
 
-    let mut s = State::default();
-    s.token_override = Some(TOKEN.to_owned());
+    let mut s = State {
+        token_override: Some(TOKEN.to_owned()),
+        ..State::default()
+    };
     s.attach_to(addr);
     wait_for(&mut s, |s| s.session.elapsed_s == 11.0);
 
@@ -330,7 +344,6 @@ fn wait_for(s: &mut State, done: impl Fn(&State) -> bool) {
     }
 }
 
-
 // --- live service -----------------------------------------------------------------------
 //
 // The fake service above pins the frames this client writes. This test replaces it with the
@@ -340,11 +353,11 @@ fn wait_for(s: &mut State, done: impl Fn(&State) -> bool) {
 fn a_real_service_answers_attach_and_applies_a_start_command() {
     use std::net::TcpStream;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{mpsc, Arc};
+    use std::sync::{Arc, mpsc};
 
     use auuki_service::auth::AuthToken;
     use auuki_service::net::spawn_acceptor;
-use auuki_service::service::{run_core, CoreMsg};
+    use auuki_service::service::{CoreMsg, run_core};
     use auuki_service::timer::spawn_timer;
 
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
@@ -356,8 +369,10 @@ use auuki_service::service::{run_core, CoreMsg};
     let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone(), token.clone());
     let core_thread = thread::spawn(move || run_core(core, None));
 
-    let mut s = State::default();
-    s.token_override = Some(token.as_str().to_owned());
+    let mut s = State {
+        token_override: Some(token.as_str().to_owned()),
+        ..State::default()
+    };
     s.attach_to(addr);
     assert!(
         wait_until(&mut s, |s| s.attached()),

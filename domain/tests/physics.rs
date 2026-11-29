@@ -1,6 +1,4 @@
-use auuki_domain::physics::{
-    Model, ModelConfig, PowerQuery, SpeedQuery, SpeedState, TrainerQuery,
-};
+use auuki_domain::physics::{Model, ModelConfig, PowerQuery, SpeedQuery, SpeedState, TrainerQuery};
 
 fn racing_model() -> Model {
     Model::new(ModelConfig {

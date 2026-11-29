@@ -20,12 +20,12 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections import deque
-from pathlib import Path
 import re
 import subprocess
 import sys
-from typing import Callable, Iterable, Sequence
+from collections import deque
+from collections.abc import Callable, Iterable, Sequence
+from pathlib import Path
 
 NEEDED_RE = re.compile(r"\(NEEDED\)\s+Shared library:\s+\[([^\]]+)\]")
 
@@ -85,12 +85,18 @@ def parse_nm_defined(nm_output: str) -> set[str]:
 def run_tool(cmd: Sequence[str]) -> str:
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
     if proc.returncode != 0:
-        detail = proc.stderr.strip() or proc.stdout.strip() or f"exit status {proc.returncode}"
+        detail = (
+            proc.stderr.strip()
+            or proc.stdout.strip()
+            or f"exit status {proc.returncode}"
+        )
         raise RuntimeError(f"command failed ({' '.join(cmd)}): {detail}")
     return proc.stdout
 
 
-def resolve_ndk_lib(clang: str, lib_name: str, runner: Callable[[Sequence[str]], str]) -> Path | None:
+def resolve_ndk_lib(
+    clang: str, lib_name: str, runner: Callable[[Sequence[str]], str]
+) -> Path | None:
     resolved = runner([clang, f"-print-file-name={lib_name}"]).strip()
     if not resolved or resolved == lib_name:
         return None
@@ -113,7 +119,9 @@ def verify_android_so(
     defined_in_so = parse_nm_defined(runner([nm, "-D", "--defined-only", str(so_path)]))
     for req in require_symbols:
         if req not in defined_in_so:
-            errors.append(f"required exported symbol missing from {so_path.name}: {req}")
+            errors.append(
+                f"required exported symbol missing from {so_path.name}: {req}"
+            )
 
     undefined = parse_nm_undefined(runner([nm, "-D", "--undefined-only", str(so_path)]))
     # Defined symbols in the .so itself are already satisfied even if also referenced.
@@ -136,7 +144,9 @@ def verify_android_so(
             errors.append(f"DT_NEEDED library not found in NDK sysroot: {lib}")
             continue
         resolved_count += 1
-        provided.update(parse_nm_defined(runner([nm, "-D", "--defined-only", str(lib_path)])))
+        provided.update(
+            parse_nm_defined(runner([nm, "-D", "--defined-only", str(lib_path)]))
+        )
         for transitive in parse_dt_needed(runner([readelf, "-d", str(lib_path)])):
             if transitive not in visited_libs:
                 needed_queue.append(transitive)
@@ -150,8 +160,12 @@ def verify_android_so(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--so", required=True, type=Path, help="Path to the built Android .so")
-    parser.add_argument("--clang", required=True, help="Path to target NDK clang wrapper")
+    parser.add_argument(
+        "--so", required=True, type=Path, help="Path to the built Android .so"
+    )
+    parser.add_argument(
+        "--clang", required=True, help="Path to target NDK clang wrapper"
+    )
     parser.add_argument("--nm", required=True, help="Path to NDK llvm-nm")
     parser.add_argument("--readelf", required=True, help="Path to NDK llvm-readelf")
     parser.add_argument(
