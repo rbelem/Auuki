@@ -6,16 +6,21 @@
 //! entry points in `jni`, which call [`start`] and [`stop`].
 //!
 //! The service and the UI share the app process, so loopback is the whole bridge. That keeps
-//! one transport for desktop and Android; the trade-off is that any app on the device can
-//! reach 127.0.0.1:41873 (see the TODO in the PR: an auth token or a Unix socket).
+//! one transport for desktop and Android. Loopback is reachable by every app on the device,
+//! so the listener requires the per-process token from [`auuki_service::auth`]: the host sets
+//! `AUUKI_TOKEN_PATH` to this app's private files directory, and the UI reads the same file.
+//! The host also sets `AUUKI_STATE_PATH` there, so a killed process resumes its session
+//! paused instead of losing the ride.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, SyncSender};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use auuki_service::auth::{token_path, AuthToken};
 use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
 use auuki_service::timer::spawn_timer;
 
@@ -32,6 +37,7 @@ struct Running {
     addr: SocketAddr,
     acceptor: JoinHandle<()>,
     core: JoinHandle<()>,
+    token_file: PathBuf,
 }
 
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
@@ -53,14 +59,23 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
         .local_addr()
         .map_err(|error| format!("local_addr: {error}"))?;
 
+    // The token is written before the acceptor starts, so a client that wins the race to
+    // connect still cannot be processed until it has read the file.
+    let token = AuthToken::generate();
+    let token_file = token_path(bound.port());
+    token
+        .write_to(&token_file)
+        .map_err(|error| format!("write token {}: {error}", token_file.display()))?;
+
     let (inbox, core_inbox) = mpsc::sync_channel(100);
     let stop = Arc::new(AtomicBool::new(false));
 
+    let state_path = std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from);
     let _timer = spawn_timer(inbox.clone());
-    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
+    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone(), token);
     let core = thread::Builder::new()
         .name("auuki-core".to_owned())
-        .spawn(move || run_core(core_inbox, None))
+        .spawn(move || run_core(core_inbox, state_path))
         .map_err(|error| format!("spawn core: {error}"))?;
 
     *slot = Some(Running {
@@ -69,6 +84,7 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
         addr: bound,
         acceptor,
         core,
+        token_file,
     });
     Ok(bound)
 }
@@ -87,6 +103,9 @@ pub fn stop() {
     let _ = TcpStream::connect_timeout(&running.addr, STOP_JOIN_TIMEOUT);
     let _ = running.acceptor.join();
     let _ = running.core.join();
+    // A token for a service that no longer runs authenticates nothing; removing it keeps a
+    // stale secret off the filesystem.
+    let _ = std::fs::remove_file(&running.token_file);
 }
 
 /// True while a service is running in this process.

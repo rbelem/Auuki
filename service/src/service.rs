@@ -7,13 +7,15 @@
 
 use std::collections::HashMap;
 use std::net::{Shutdown, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use crate::auth::AuthToken;
+use crate::restore::restore;
 use crate::rpc::{
     read_frame, write_frame, Command, ControlState, DeviceState, DeviceStatus, RecordingState,
     RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
@@ -62,8 +64,12 @@ struct Core {
 
 impl Core {
     fn new(state_path: Option<PathBuf>) -> Self {
+        let session = match state_path.as_deref() {
+            Some(path) => load_session(path),
+            None => Session::new(),
+        };
         Self {
-            session: Session::new(),
+            session,
             device: DeviceState::default(),
             control: ControlState::default(),
             elapsed_s: 0.0,
@@ -111,6 +117,9 @@ impl Core {
 
     fn handle_command(&mut self, id: u64, command: Command) {
         match command {
+            // Authentication is checked by the reader thread before a command reaches the
+            // core. A second Auth on an authenticated connection is ignored.
+            Command::Auth { .. } => {}
             Command::Attach | Command::Resync { .. } => {
                 self.set_attached(id, true);
                 let snapshot = self.snapshot();
@@ -288,6 +297,28 @@ fn workout(status: WorkoutStatus) -> WorkoutState {
     }
 }
 
+/// Read a persisted session, or return a fresh one. Every failure mode is safe: a corrupt or
+/// unreadable file is logged and treated as no session, so the service always starts.
+fn load_session(path: &Path) -> Session {
+    match std::fs::read(path) {
+        Ok(bytes) => match restore(&bytes) {
+            Ok(session) => {
+                eprintln!("restored session from {}", path.display());
+                session
+            }
+            Err(error) => {
+                eprintln!("restore {}: {error}; starting fresh", path.display());
+                Session::new()
+            }
+        },
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Session::new(),
+        Err(error) => {
+            eprintln!("restore {}: {error}; starting fresh", path.display());
+            Session::new()
+        }
+    }
+}
+
 /// Run the core loop on the calling thread. Returns only if every sender is
 /// gone, which means every thread feeding it has stopped.
 pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
@@ -309,6 +340,7 @@ pub fn spawn_acceptor(
     listener: TcpListener,
     inbox: SyncSender<CoreMsg>,
     stop: Arc<AtomicBool>,
+    token: AuthToken,
 ) -> JoinHandle<()> {
     thread::Builder::new()
         .name("auuki-accept".to_string())
@@ -320,7 +352,7 @@ pub fn spawn_acceptor(
                 }
                 match stream {
                     Ok(stream) => {
-                        spawn_client(next_id, stream, inbox.clone());
+                        spawn_client(next_id, stream, inbox.clone(), token.clone());
                         next_id += 1;
                     }
                     Err(error) => {
@@ -337,7 +369,7 @@ pub fn spawn_acceptor(
         .expect("spawn accept thread")
 }
 
-fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>) {
+fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>, token: AuthToken) {
     let _ = stream.set_nodelay(true);
     let mut reader = match stream.try_clone() {
         Ok(reader) => reader,
@@ -358,6 +390,21 @@ fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>) {
     thread::Builder::new()
         .name(format!("auuki-reader-{id}"))
         .spawn(move || {
+            // The first frame is the handshake. Until it matches, this connection never
+            // reaches the core and is never counted as a subscriber.
+            match read_frame::<Command>(&mut reader) {
+                Ok(Command::Auth { token: presented }) if token.matches(&presented) => {}
+                Ok(_) => {
+                    eprintln!("client {id}: {}", RpcError::Unauthorized);
+                    return;
+                }
+                Err(RpcError::Disconnected) => return,
+                Err(error) => {
+                    eprintln!("client {id}: {error}");
+                    return;
+                }
+            }
+
             let connected = inbox.send(CoreMsg::Connected { id, tx, attached });
             if connected.is_err() {
                 return;

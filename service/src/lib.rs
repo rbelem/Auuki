@@ -3,6 +3,8 @@
 //! The service owns the authoritative recording session, the 1-second clock,
 //! and the typed RPC surface the UI attaches to. It has no UI dependency.
 
+pub mod auth;
+pub mod restore;
 pub mod rpc;
 pub mod service;
 pub mod session;

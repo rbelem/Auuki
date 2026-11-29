@@ -10,6 +10,7 @@
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpStream};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::Duration;
@@ -18,7 +19,10 @@ use rune::Waker;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::protocol::{Command, RpcError, ServiceEvent, UiEvent};
+use crate::protocol::{
+    default_token_path, Command, RpcError, ServiceEvent, UiEvent, TOKEN_PATH_ENV,
+    UI_TOKEN_PATH_ENV,
+};
 
 /// Refuse frames larger than this. The service uses the same limit.
 pub const MAX_FRAME_LEN: u32 = 1 << 20;
@@ -30,6 +34,22 @@ pub const SERVICE_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALH
 /// A connection attempt that takes longer than this is treated as down, so the UI thread never
 /// stalls on a wedged socket.
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(250);
+
+/// Read the loopback token the service wrote.
+///
+/// The UI's own variable wins, then the service's variable (the Android host sets one for the
+/// whole process), then the default path. `None` means "not yet"; the caller reports
+/// [`RpcError::Unauthorized`] and retries, so a service that has not started is not fatal.
+pub fn read_token(port: u16) -> Option<String> {
+    let path = std::env::var_os(UI_TOKEN_PATH_ENV)
+        .or_else(|| std::env::var_os(TOKEN_PATH_ENV))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| default_token_path(port));
+    std::fs::read_to_string(path)
+        .ok()
+        .map(|token| token.trim().to_owned())
+        .filter(|token| !token.is_empty())
+}
 
 /// One message from the reader thread.
 pub enum Incoming {

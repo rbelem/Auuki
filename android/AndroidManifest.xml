@@ -37,6 +37,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- API 33+: Rune's activity is supplied precompiled and cannot host the runtime
+             request, so a transparent activity asks for POST_NOTIFICATIONS, starts the
+             session service and finishes. It is never exported and has no UI. -->
+        <activity
+            android:name="dev.rune.AuukiPermissionActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
         <service
             android:name="dev.rune.AuukiService"
             android:exported="false"

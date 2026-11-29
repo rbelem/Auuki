@@ -22,6 +22,9 @@ fn render<T: Serialize>(value: T) -> serde_json::Value {
 
 #[test]
 fn every_command_round_trips() {
+    round_trip(Command::Auth {
+        token: "0123456789abcdef0123456789abcdef".to_owned(),
+    });
     round_trip(Command::Attach);
     round_trip(Command::Detach);
     round_trip(Command::Resync { after: Seq(41) });
@@ -74,6 +77,12 @@ fn every_event_body_round_trips() {
 
 #[test]
 fn command_names_and_target_encoding_are_pinned() {
+    assert_eq!(
+        render(Command::Auth {
+            token: "abc".to_owned()
+        }),
+        serde_json::json!({ "auth": { "token": "abc" } })
+    );
     assert_eq!(render(Command::Detach), serde_json::json!("detach"));
     assert_eq!(
         render(Command::Resync { after: Seq(9) }),
@@ -133,6 +142,7 @@ fn rpc_errors_keep_their_tagged_shape() {
     for error in [
         RpcError::Disconnected,
         RpcError::NotAttached,
+        RpcError::Unauthorized,
         RpcError::Io { message: "broken pipe".to_owned() },
         RpcError::FrameTooLarge { len: 5, max: 4 },
         RpcError::MalformedJson { message: "expected".to_owned() },

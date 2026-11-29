@@ -11,6 +11,10 @@
 //!
 //! Wire names are snake_case. [`Seq`] is a monotonic per-service event number: events arrive
 //! in order, and a gap means the client missed one and must resync rather than guess.
+//!
+//! A connection is authenticated before it carries any other payload: the first frame must be
+//! [`Command::Auth`] with the service's per-process token. The token file lives at
+//! [`default_token_path`] unless [`TOKEN_PATH_ENV`] names another location.
 
 #![forbid(unsafe_code)]
 
@@ -18,6 +22,28 @@ use std::error::Error;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+/// Environment variable that names the token file. The service writes it; the UI reads it.
+/// On Android the host sets it to the app's private files directory before the library starts.
+pub const TOKEN_PATH_ENV: &str = "AUUKI_TOKEN_PATH";
+
+/// Environment variable that overrides the UI's token path only. Useful when the UI and the
+/// service are separate processes with different environments.
+pub const UI_TOKEN_PATH_ENV: &str = "AUUKI_RPC_TOKEN_PATH";
+
+/// The token file both sides use when no environment variable is set.
+///
+/// The name carries the listening port, so a service on another port does not overwrite this
+/// one's secret. `XDG_RUNTIME_DIR` is a per-user, 0700 directory, which keeps the token out of
+/// a shared `/tmp`. Without it the system temp directory is used; the token file itself is
+/// created 0600, so another user still cannot read it.
+pub fn default_token_path(port: u16) -> std::path::PathBuf {
+    let name = format!("auuki-rpc-{port}.token");
+    match std::env::var_os("XDG_RUNTIME_DIR") {
+        Some(dir) => std::path::PathBuf::from(dir).join(name),
+        None => std::env::temp_dir().join(name),
+    }
+}
 
 /// Monotonic per-service event number. Events arrive in order; a gap means the client missed
 /// something and must send [`Command::Resync`] instead of guessing.
@@ -31,7 +57,11 @@ pub struct Seq(pub u64);
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Command {
-    /// Subscribe. The service answers with a [`ServiceEventBody::Snapshot`].
+    /// Prove this client is the app's own UI. Must be the first frame on every connection;
+    /// the service closes a connection whose first frame is anything else.
+    Auth { token: String },
+    /// Subscribe. The service answers with a [`ServiceEventBody::Snapshot`]. Only valid after
+    /// [`Command::Auth`].
     Attach,
     /// Unsubscribe. The service forgets this client and keeps its state.
     Detach,
@@ -204,6 +234,8 @@ pub enum RpcError {
     MalformedJson { message: String },
     /// A command arrived on a connection that never attached.
     NotAttached,
+    /// The first frame was not a valid [`Command::Auth`] for this process.
+    Unauthorized,
 }
 
 impl fmt::Display for RpcError {
@@ -216,6 +248,7 @@ impl fmt::Display for RpcError {
             }
             RpcError::MalformedJson { message } => write!(f, "malformed frame: {message}"),
             RpcError::NotAttached => write!(f, "command received before attach"),
+            RpcError::Unauthorized => write!(f, "connection did not authenticate"),
         }
     }
 }

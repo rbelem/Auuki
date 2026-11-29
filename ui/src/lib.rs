@@ -116,6 +116,9 @@ pub struct State {
     waker: Option<Waker>,
     /// The service address. Desktop and Android both use loopback.
     addr: SocketAddr,
+    /// Test or host override for the loopback token. `None` re-reads the service's token file
+    /// on every connect, so a restarted service is picked up without a stale secret.
+    token_override: Option<String>,
 }
 
 impl Default for State {
@@ -133,6 +136,7 @@ impl Default for State {
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
+            token_override: None,
         }
     }
 }
@@ -263,6 +267,16 @@ impl State {
         let Some(waker) = self.waker.clone() else {
             return;
         };
+        // Every connection authenticates before it carries a command. Without a token the
+        // service must not be reachable, so this is a failed attempt, not a silent downgrade.
+        let Some(token) = self
+            .token_override
+            .clone()
+            .or_else(|| transport::read_token(self.addr.port()))
+        else {
+            self.fail(RpcError::Unauthorized, now);
+            return;
+        };
         let mut transport = match Transport::connect(self.addr, waker) {
             Ok(transport) => transport,
             Err(error) => {
@@ -270,6 +284,10 @@ impl State {
                 return;
             }
         };
+        if let Err(error) = transport.send(&Command::Auth { token }) {
+            self.fail(error, now);
+            return;
+        }
         // A fresh client attaches; a client that lost events resyncs, which also answers with
         // a snapshot.
         let command = if self.needs_resync {

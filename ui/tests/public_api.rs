@@ -46,6 +46,9 @@ fn every_target_supplies_the_matching_control_mode() {
 #[test]
 fn commands_keep_their_wire_shape_through_json() {
     let commands = [
+        Command::Auth {
+            token: "0123456789abcdef0123456789abcdef".to_owned(),
+        },
         Command::Attach,
         Command::Detach,
         Command::Resync { after: Seq(41) },

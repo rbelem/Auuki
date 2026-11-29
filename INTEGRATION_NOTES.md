@@ -29,8 +29,11 @@
    RPC client exists yet. The snapshot path is real; the command path is a TODO.
 4. ~~**Golden element trees are not committed.**~~ RESOLVED: `ui/snapshots/` goldens with `scripts/check_ui_golden.py` in `check_all.sh` (commit b0e58f2). Four scenes render PNG + tree
    into ignored `target/snap`. Commit one tree per screen and diff in CI.
-5. **Service snapshot is written but not restored on startup.** Still open. A process death mid-ride loses the session. Crash-recovery
-   policy (restore then pause, as watch.js does) is unresolved.
+5. ~~**Service snapshot is written but not restored on startup.**~~ RESOLVED:
+   `service/src/restore.rs` decodes `AUUKI_STATE_PATH` and pauses any live
+   recording (watch.js `restoreWorkout`), keeping the workout and interval
+   index. Malformed, illegal or stopped snapshots are discarded, so startup
+   always succeeds. Android sets the path under its private files dir.
 6. ~~**Physics methods virtualSpeedCF / trainerSpeed are not ported.**~~ RESOLVED: both ported with 7 behavior tests (commit 6f0c17a). Ride
    simulation needs them before cutover.
 7. **Guardrail false positive fixed:** `#[serde(rename = "started")]` is a
@@ -57,6 +60,16 @@ All five workstreams integrated and verified:
 - `auuki-fit`: typed writer, lap/event segmentation, 7 mutation-checked historical bug invariants.
 - `auuki-domain`: full physics including virtualSpeedCF/trainerSpeed.
 
-Verification: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0; Quint sampled and Apalache bounded (10 steps) both report no violations.
+Verification: `cargo check --workspace --all-targets` clean; all workspace tests
+pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh`
+exit 0; Quint sampled and Apalache bounded (10 steps) both report no
+violations. The Kotlin host compiles against `android-35/android.jar`. A real
+`auuki-service` killed mid-ride restarts with `recording=paused` and
+`workout=started`.
 
-Remaining open risks: BLE radio not tested against real hardware; no runtime notification permission request on API 33+; no snapshot restore after process death; FIT recorder not yet wired into the service; emulator rendering needs lavapipe/release build. The physical phone rendered the earlier APK correctly; the newest APK was validated on an emulated device whose GPU cannot render Rune's debug build.
+Remaining open risks: BLE radio not tested against real hardware; the FIT recorder
+is not yet wired into the service; emulator rendering needs a lavapipe/release
+build. The API 33+ notification permission is requested by
+`AuukiPermissionActivity`, and loopback now requires a per-process token
+(`service/src/auth.rs`); neither has been exercised on a physical API 33+
+device yet. The physical phone rendered the earlier APK correctly; the newest APK was validated on an emulated device whose GPU cannot render Rune's debug build.
