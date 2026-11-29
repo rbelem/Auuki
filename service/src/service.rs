@@ -6,26 +6,21 @@
 //! state updates continue whether or not a UI is attached.
 
 use std::collections::HashMap;
-use std::net::{Shutdown, TcpListener, TcpStream};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender, SyncSender};
 use std::sync::Arc;
-use std::thread::{self, JoinHandle};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender};
 
 use auuki_fit as fit;
 
-use crate::auth::AuthToken;
-use crate::restore::restore;
 
 use crate::radio::RadioRequest;
 use crate::rpc::{
-    read_frame, write_frame, Command, ControlState, DeviceInfo, DeviceState, DeviceStatus,
-    Metrics, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand,
-    SessionSnapshot, UiEvent, WorkoutState,
+    Command, ControlState, DeviceInfo, DeviceState, DeviceStatus, Metrics, RpcError, Seq,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
 };
-use crate::session::{transition, Effect, Event, Session, WatchStatus, WorkoutStatus};
+use crate::session::{transition, Effect, Event, Session, WatchStatus};
+use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
 
 /// Files the process owns. The core takes them as data, so only `main` reads
 /// the environment and a test picks its own temp paths.
@@ -102,7 +97,6 @@ struct Core {
 }
 
 /// An open recording plus the clock its samples are stamped with.
-///
 /// The recorder needs absolute FIT timestamps, while the service's own clock is
 /// the 1-second tick. A ride therefore keeps the wall clock it started at and
 /// the tick number: every later stamp is start plus ticks elapsed. That keeps
@@ -520,90 +514,9 @@ impl Core {
     }
 }
 
-/// One second of ride data. Only power reaches the service today; cadence,
-/// heart rate and speed would first have to arrive on `CoreMsg`. They stay
-/// None, which `Sample` treats as absent rather than zero.
-fn sample(session: &Session) -> fit::Sample {
-    fit::Sample {
-        power: session.power.clamp(0, i32::from(u16::MAX)) as u16,
-        ..fit::Sample::default()
-    }
-}
-
-/// The recording effect a session effect means, given the watch status on
-/// either side of the transition.
-///
-/// `StartTimer` starts the file when the watch was not paused and resumes it
-/// when it was. `StopTimer` is shared by pause, auto-pause and stop, so the
-/// status after the transition decides which one it is. The reducer stays
-/// untouched: this is the whole adapter.
-fn recording_effect(
-    effect: &Effect,
-    from: WatchStatus,
-    to: WatchStatus,
-    at: fit::Timestamp,
-) -> Option<fit::Effect> {
-    match effect {
-        Effect::StartTimer => Some(match from {
-            WatchStatus::Paused => fit::Effect::Resumed(at),
-            WatchStatus::Started | WatchStatus::Stopped => fit::Effect::Started(at),
-        }),
-        Effect::StopTimer => Some(match to {
-            WatchStatus::Stopped => fit::Effect::Stopped(at),
-            WatchStatus::Started | WatchStatus::Paused => fit::Effect::Paused(at),
-        }),
-        Effect::SetControlMode(_) | Effect::DispatchEvent(_) | Effect::Persist => None,
-    }
-}
-
-fn unix_seconds() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs() as i64)
-        .unwrap_or(0)
-}
-
-fn recording(status: WatchStatus) -> RecordingState {
-    match status {
-        WatchStatus::Stopped => RecordingState::Stopped,
-        WatchStatus::Started => RecordingState::Started,
-        WatchStatus::Paused => RecordingState::Paused,
-    }
-}
-
-fn workout(status: WorkoutStatus) -> WorkoutState {
-    match status {
-        WorkoutStatus::WStopped => WorkoutState::Stopped,
-        WorkoutStatus::WStarted => WorkoutState::Started,
-        WorkoutStatus::WDone => WorkoutState::Done,
-    }
-}
-
-/// Read a persisted session, or return a fresh one. Every failure mode is safe: a corrupt or
-/// unreadable file is logged and treated as no session, so the service always starts.
-fn load_session(path: &Path) -> Session {
-    match std::fs::read(path) {
-        Ok(bytes) => match restore(&bytes) {
-            Ok(session) => {
-                eprintln!("restored session from {}", path.display());
-                session
-            }
-            Err(error) => {
-                eprintln!("restore {}: {error}; starting fresh", path.display());
-                Session::new()
-            }
-        },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Session::new(),
-        Err(error) => {
-            eprintln!("restore {}: {error}; starting fresh", path.display());
-            Session::new()
-        }
-    }
-}
 
 /// Run the core loop on the calling thread. Returns only if every sender is
 /// gone, which means every thread feeding it has stopped.
-///
 /// This form persists the session and leaves the finished activity unwritten,
 /// for callers that have no file to give it.
 pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
@@ -635,110 +548,3 @@ pub fn run_core_with(
     }
 }
 
-/// Accept connections until `stop` is set. Each client gets a reader and a writer thread.
-///
-/// The loop blocks in `accept`, so a stopper sets the flag and then connects to its own
-/// address once: the pending connection wakes the loop, which sees the flag and closes the
-/// listener. That releases the port before a restart binds it.
-pub fn spawn_acceptor(
-    listener: TcpListener,
-    inbox: SyncSender<CoreMsg>,
-    stop: Arc<AtomicBool>,
-    token: AuthToken,
-) -> JoinHandle<()> {
-    thread::Builder::new()
-        .name("auuki-accept".to_string())
-        .spawn(move || {
-            let mut next_id = 1u64;
-            for stream in listener.incoming() {
-                if stop.load(Ordering::SeqCst) {
-                    break;
-                }
-                match stream {
-                    Ok(stream) => {
-                        spawn_client(next_id, stream, inbox.clone(), token.clone());
-                        next_id += 1;
-                    }
-                    Err(error) => {
-                        if stop.load(Ordering::SeqCst) {
-                            break;
-                        }
-                        eprintln!("accept failed: {error}");
-                        thread::sleep(Duration::from_millis(100));
-                    }
-                }
-            }
-            drop(listener);
-        })
-        .expect("spawn accept thread")
-}
-
-fn spawn_client(id: u64, stream: TcpStream, inbox: SyncSender<CoreMsg>, token: AuthToken) {
-    let _ = stream.set_nodelay(true);
-    let mut reader = match stream.try_clone() {
-        Ok(reader) => reader,
-        Err(error) => {
-            eprintln!("client {id}: clone failed: {error}");
-            return;
-        }
-    };
-
-    let attached = Arc::new(AtomicBool::new(false));
-    let (tx, events) = mpsc::channel::<UiEvent>();
-
-    thread::Builder::new()
-        .name(format!("auuki-writer-{id}"))
-        .spawn(move || writer_loop(stream, events))
-        .expect("spawn client writer");
-
-    thread::Builder::new()
-        .name(format!("auuki-reader-{id}"))
-        .spawn(move || {
-            // The first frame is the handshake. Until it matches, this connection never
-            // reaches the core and is never counted as a subscriber.
-            match read_frame::<Command>(&mut reader) {
-                Ok(Command::Auth { token: presented }) if token.matches(&presented) => {}
-                Ok(_) => {
-                    eprintln!("client {id}: {}", RpcError::Unauthorized);
-                    return;
-                }
-                Err(RpcError::Disconnected) => return,
-                Err(error) => {
-                    eprintln!("client {id}: {error}");
-                    return;
-                }
-            }
-
-            let connected = inbox.send(CoreMsg::Connected { id, tx, attached });
-            if connected.is_err() {
-                return;
-            }
-
-            loop {
-                match read_frame::<Command>(&mut reader) {
-                    Ok(command) => {
-                        if inbox.send(CoreMsg::Client { id, command }).is_err() {
-                            break;
-                        }
-                    }
-                    Err(RpcError::Disconnected) => break,
-                    Err(error) => {
-                        eprintln!("client {id}: {error}");
-                        break;
-                    }
-                }
-            }
-
-            let _ = inbox.send(CoreMsg::Disconnected { id });
-        })
-        .expect("spawn client reader");
-}
-
-fn writer_loop(mut stream: TcpStream, events: Receiver<UiEvent>) {
-    while let Ok(event) = events.recv() {
-        if write_frame(&mut stream, &event).is_err() {
-            break;
-        }
-    }
-    let _ = stream.shutdown(Shutdown::Both);
-}

@@ -343,7 +343,8 @@ fn a_real_service_answers_attach_and_applies_a_start_command() {
     use std::sync::{mpsc, Arc};
 
     use auuki_service::auth::AuthToken;
-    use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+    use auuki_service::net::spawn_acceptor;
+use auuki_service::service::{run_core, CoreMsg};
     use auuki_service::timer::spawn_timer;
 
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");

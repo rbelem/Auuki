@@ -21,7 +21,8 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use auuki_service::auth::{token_path, AuthToken};
-use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+use auuki_service::net::spawn_acceptor;
+use auuki_service::service::{run_core, CoreMsg};
 use auuki_service::timer::spawn_timer;
 
 /// Where the UI looks. Keep in sync with `auuki_ui::transport::SERVICE_ADDR`.

@@ -4,10 +4,12 @@
 //! and the typed RPC surface the UI attaches to. It has no UI dependency.
 
 pub mod auth;
+pub mod net;
 pub mod radio;
 pub mod restore;
 pub mod rpc;
 pub mod service;
+pub mod state;
 pub mod session;
 pub mod timer;
 

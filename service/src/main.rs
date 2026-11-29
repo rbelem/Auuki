@@ -17,7 +17,8 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc};
 
 use auuki_service::auth::{token_path, AuthToken};
-use auuki_service::service::{run_core_with, spawn_acceptor, CoreMsg, Paths};
+use auuki_service::net::spawn_acceptor;
+use auuki_service::service::{run_core_with, CoreMsg, Paths};
 use auuki_service::timer::spawn_timer;
 
 const DEFAULT_PORT: u16 = 41873;
