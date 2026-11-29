@@ -13,25 +13,25 @@
 
 ## Deliberate TODOs and risks
 
-1. **Two protocol definitions are not yet reconciled.** `service/src/rpc.rs` has
+1. ~~**Two protocol definitions are not yet reconciled.**~~ RESOLVED: `auuki-protocol` is the single wire crate; both service and UI use it (commit c55afad). `service/src/rpc.rs` has
    `Command`, `ServiceEvent`, `RpcError`. `ui/src/protocol.rs` has `UiCommand`,
    `UiEvent`, seq-wrapped `ServiceEvent`, `SessionSnapshot`, `SessionCommand`.
    They have different shapes. Merging them is a wire-protocol design decision,
    not a mechanical edit. Do not pretend they are the same type. Next step:
    extract a `protocol/` crate with one definition and migrate both callers in
    one wave (Migrate Callers Then Delete Legacy APIs).
-2. **UI cannot build inside devbox as configured.** Rune needs libxkbcommon,
+2. ~~**UI cannot build inside devbox as configured.**~~ RESOLVED: libxkbcommon, wayland, vulkan-loader and mesa are pinned in devbox.json; `devbox run test:rust` passes (commit b0e58f2). Rune needs libxkbcommon,
    wayland, a Vulkan loader and a software driver (lavapipe on this machine).
    The UI agent built with the host rustup toolchain plus Nix store libs and
    documented exact flags in `ui/README.md`. Add these packages to devbox.json
    when a reproducible headless GPU CI path is required.
-3. **UI outbox is not drained.** `State::send` queues `UiCommand` values but no
+3. ~~**UI outbox is not drained.**~~ RESOLVED: `ui/src/transport.rs` drains it over loopback; a real-service handshake test proves Attach → StartRecording → Tick reaches the view (commit eb88457). `State::send` queues `UiCommand` values but no
    RPC client exists yet. The snapshot path is real; the command path is a TODO.
-4. **Golden element trees are not committed.** Four scenes render PNG + tree
+4. ~~**Golden element trees are not committed.**~~ RESOLVED: `ui/snapshots/` goldens with `scripts/check_ui_golden.py` in `check_all.sh` (commit b0e58f2). Four scenes render PNG + tree
    into ignored `target/snap`. Commit one tree per screen and diff in CI.
-5. **Service snapshot is written but not restored on startup.** Crash-recovery
+5. **Service snapshot is written but not restored on startup.** Still open. A process death mid-ride loses the session. Crash-recovery
    policy (restore then pause, as watch.js does) is unresolved.
-6. **Physics methods virtualSpeedCF / trainerSpeed are not ported.** Ride
+6. ~~**Physics methods virtualSpeedCF / trainerSpeed are not ported.**~~ RESOLVED: both ported with 7 behavior tests (commit 6f0c17a). Ride
    simulation needs them before cutover.
 7. **Guardrail false positive fixed:** `#[serde(rename = "started")]` is a
    boundary translation and is now exempt in check_state_machines.sh.
@@ -45,3 +45,18 @@ The integration kept work isolated in three worktrees (Separate Before
 Serializing Shared State), then merged in dependency order service → domain →
 UI. The two add/add conflicts were Cargo.toml and Cargo.lock, resolved by making
 one workspace and regenerating the lock from the pinned manifests.
+
+## Final state (2026-11-29)
+
+All five workstreams integrated and verified:
+
+- `auuki-protocol`: one wire definition; service and UI cannot drift.
+- `auuki-service`: pure session reducer, 1s clock, loopback RPC, foreground-service entry.
+- `auuki-ui`: three original-matching screens, pure tab reducer, live transport; safe-area fix.
+- `auuki-ble`: FTMS/FEC/CPS codecs with golden frames; 4 zero-power samples drive auto-pause through the real reducer.
+- `auuki-fit`: typed writer, lap/event segmentation, 7 mutation-checked historical bug invariants.
+- `auuki-domain`: full physics including virtualSpeedCF/trainerSpeed.
+
+Verification: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0; Quint sampled and Apalache bounded (10 steps) both report no violations.
+
+Remaining open risks: BLE radio not tested against real hardware; no runtime notification permission request on API 33+; no snapshot restore after process death; FIT recorder not yet wired into the service; emulator rendering needs lavapipe/release build. The physical phone rendered the earlier APK correctly; the newest APK was validated on an emulated device whose GPU cannot render Rune's debug build.
