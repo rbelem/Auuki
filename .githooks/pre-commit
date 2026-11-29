@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Pre-commit guardrails. These are mechanical checks: a violation blocks the
+# commit. The full suite (UI goldens, formal models) runs in CI.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+# 1. No conflict markers may enter a tracked file. A merge resolution that
+#    leaves one behind breaks compilation; this catches it before the commit.
+if git grep -nE '^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)' -- '*.rs' '*.toml' '*.kt' '*.sh' '*.py' '*.md' >/dev/null 2>&1; then
+    echo 'pre-commit: conflict marker found in a tracked file' >&2
+    git grep -nE '^(<<<<<<<|=======|>>>>>>>|\|\|\|\|\|\|\|)' -- '*.rs' '*.toml' '*.kt' '*.sh' '*.py' '*.md' >&2
+    exit 1
+fi
+
+# 2. Static guardrails: layer direction, file size, explicit state machines.
+"$root/scripts/check_layers.sh"
+"$root/scripts/check_state_machines.sh"
+
+# 3. The workspace must compile. This catches duplicate imports and signatures,
+#    stale call sites after a signature change, and every other shape error.
+if command -v cargo >/dev/null 2>&1; then
+    cargo check --workspace --all-targets
+else
+    echo 'pre-commit: cargo not on PATH; skipping workspace check' >&2
+fi

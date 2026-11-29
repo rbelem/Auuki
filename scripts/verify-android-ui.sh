@@ -8,7 +8,8 @@
 #   4. APK inspection: required zip entries and the apksigner signature
 #   5. Rune --snap/--tree renders of the home, settings and workouts scenes
 #   6. scripts/check_ui_trees.py label assertions against each tree
-#   7. optional device install/launch (VERIFY_DEVICE=1) on an attached device
+#   7. optional device check: VERIFY_DEVICE=basic checks the running app without
+#      reinstalling; VERIFY_DEVICE=1 installs and launches first
 #   8. a pass/fail/skip summary
 #
 # No device, emulator or GPU is needed. A machine without a GPU uses mesa's lavapipe
@@ -32,7 +33,8 @@
 #   VERIFY_SKIP_APK=1          skip the APK build and inspection, keep the cross-compile check
 #   VERIFY_ABI=arm64-v8a       ABI passed to the APK build (arm64-v8a or x86_64)
 #   VERIFY_DEVICE_SERIAL=...   adb serial to use for the optional device step
-#   VERIFY_DEVICE=1            install and launch the APK on the attached device
+#   VERIFY_DEVICE=basic         check pid, foreground service and a Rune tick on device
+#   VERIFY_DEVICE=1             install and launch the APK on the attached device
 #
 # Exit status: 0 when every step passed or was legitimately skipped, 1 when any
 # step failed. Missing SDK/NDK is a skip with a printed reason, never a pass.
@@ -352,7 +354,30 @@ done
 
 # --- 7. optional device install and launch ----------------------------------
 echo
-if [ "${VERIFY_DEVICE:-0}" != "1" ]; then
+if [ "${VERIFY_DEVICE:-0}" = "basic" ]; then
+    echo "== 7/7 basic device check (no install)"
+    if ! command -v adb >/dev/null 2>&1; then
+        record_fail "device basic: adb is not on PATH"
+    else
+        serial="${VERIFY_DEVICE_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')}"
+        if [ -z "$serial" ]; then
+            record_fail "device basic: no adb device attached"
+        else
+            pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r')"
+            svc="$(adb -s "$serial" shell dumpsys activity services dev.rune.hello 2>/dev/null)"
+            tick="$(adb -s "$serial" logcat -d -t 500 2>/dev/null | grep 'I Rune.*tick=' | tail -n 1)"
+            reasons=""
+            [ -n "$pid" ] || reasons="$reasons no-process"
+            printf '%s' "$svc" | grep -q 'isForeground=true' || reasons="$reasons service-not-foreground"
+            [ -n "$tick" ] || reasons="$reasons no-tick"
+            if [ -z "$reasons" ]; then
+                record_pass "device basic ($serial): pid=$pid, foreground service, $tick"
+            else
+                record_fail "device basic ($serial):$reasons"
+            fi
+        fi
+    fi
+elif [ "${VERIFY_DEVICE:-0}" != "1" ]; then
     if command -v adb >/dev/null 2>&1; then
         attached="$(adb devices | awk 'NR > 1 && $2 == "device" { print $1 }' | paste -sd, -)"
         if [ -n "$attached" ]; then
