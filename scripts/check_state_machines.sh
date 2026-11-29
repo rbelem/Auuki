@@ -16,6 +16,8 @@
 #     protocol/ instead of disabling the check.
 #   - the status vocabulary below is fixed, so a new status word is not caught
 #     until it is added to the pattern.
+#   - `#[serde(rename = "started")]` and similar wire annotations are translated
+#     at the boundary and are exempt.
 #
 # SERVICE_DIR overrides the service source root (default: service).
 
@@ -56,7 +58,7 @@ while IFS= read -r -d '' file; do
         continue
     fi
 
-    hits=$(grep -nE "$pattern" "$file" | grep -v 'state-machine: allowed' || true)
+    hits=$(grep -nE "$pattern" "$file" | grep -v 'state-machine: allowed' | grep -v '#\[serde(rename' || true)
     if [ -n "$hits" ]; then
         while IFS=: read -r line rest; do
             printf '%s:%s:%s\n' "$file" "$line" "$rest" >&2
