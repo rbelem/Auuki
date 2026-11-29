@@ -2,6 +2,7 @@
 /ant-spec/
 /fit-spec/
 /dist/
+/target/
 /node_modules/
 /gists/
 /src/simulation-scripts.js
