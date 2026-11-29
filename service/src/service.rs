@@ -31,6 +31,8 @@ pub enum CoreMsg {
     Disconnected { id: u64 },
     /// The 1-second clock fired.
     Tick { tick: u64 },
+    /// Stop the core loop and drop every subscriber. The process keeps running.
+    Shutdown,
 }
 
 struct Subscriber {
@@ -66,6 +68,7 @@ impl Core {
             CoreMsg::Disconnected { id } => {
                 self.subscribers.remove(&id);
             }
+            CoreMsg::Shutdown => {}
             CoreMsg::Tick { tick } => {
                 self.tick = tick;
                 eprintln!(
@@ -214,28 +217,46 @@ impl Core {
 pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
     let mut core = Core::new(state_path);
     while let Ok(msg) = inbox.recv() {
+        if matches!(msg, CoreMsg::Shutdown) {
+            break;
+        }
         core.handle(msg);
     }
 }
 
-/// Accept connections forever. Each client gets a reader and a writer thread.
-pub fn spawn_acceptor(listener: TcpListener, inbox: SyncSender<CoreMsg>) -> JoinHandle<()> {
+/// Accept connections until `stop` is set. Each client gets a reader and a writer thread.
+///
+/// The loop blocks in `accept`, so a stopper sets the flag and then connects to its own
+/// address once: the pending connection wakes the loop, which sees the flag and closes the
+/// listener. That releases the port before a restart binds it.
+pub fn spawn_acceptor(
+    listener: TcpListener,
+    inbox: SyncSender<CoreMsg>,
+    stop: Arc<AtomicBool>,
+) -> JoinHandle<()> {
     thread::Builder::new()
         .name("auuki-accept".to_string())
         .spawn(move || {
             let mut next_id = 1u64;
             for stream in listener.incoming() {
+                if stop.load(Ordering::SeqCst) {
+                    break;
+                }
                 match stream {
                     Ok(stream) => {
                         spawn_client(next_id, stream, inbox.clone());
                         next_id += 1;
                     }
                     Err(error) => {
+                        if stop.load(Ordering::SeqCst) {
+                            break;
+                        }
                         eprintln!("accept failed: {error}");
                         thread::sleep(Duration::from_millis(100));
                     }
                 }
             }
+            drop(listener);
         })
         .expect("spawn accept thread")
 }

@@ -30,9 +30,14 @@ SO="$ROOT/target/$TARGET/debug/libauuki_android.so"
 python3 "$ROOT/scripts/check_android_so.py" --so "$SO" --clang "$CC_PATH" --nm "$NDK_BIN/llvm-nm" --readelf "$NDK_BIN/llvm-readelf" --require-symbol JNI_OnLoad
 RUNE_KT_DIR="$(dirname "$(find "$HOME/.cargo/git/checkouts" -path '*/a781228/crates/rune/android/src/main/java/dev/rune/RuneActivity.kt' 2>/dev/null | head -n 1)" 2>/dev/null || true)"
 [ -n "$RUNE_KT_DIR" ] && [ -f "$RUNE_KT_DIR/RuneActivity.kt" ] || { echo "Rune Kotlin host sources not found" >&2; exit 1; }
+APP_KT_DIR="$ROOT/android/kotlin"
+[ -d "$APP_KT_DIR" ] || { echo "missing app Kotlin sources at $APP_KT_DIR" >&2; exit 1; }
+mapfile -t APP_KT < <(find "$APP_KT_DIR" -name '*.kt' | sort)
+[ "${#APP_KT[@]}" -gt 0 ] || { echo "no Kotlin sources under $APP_KT_DIR" >&2; exit 1; }
 OUT="$ROOT/target/android/auuki/$ABI"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
-kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$RUNE_KT_DIR"/*.kt
+# Rune's host classes plus Auuki's foreground service and application.
+kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$RUNE_KT_DIR"/*.kt "${APP_KT[@]}"
 KOTLINC_BIN="$(command -v kotlinc)"
 KOTLIN_HOME="$(cd "$(dirname "$KOTLINC_BIN")/.." && pwd)"
 STD=""

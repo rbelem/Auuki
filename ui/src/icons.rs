@@ -29,6 +29,12 @@ pub static PLAY: Icon = Icon {
     body: r#"<path d="M0 0h24v24H0V0z" fill="none"/><path d="M8 5v14l11-7L8 5z"/>"#,
 };
 
+pub static PAUSE: Icon = Icon {
+    name: "pause",
+    view: 24.0,
+    body: r#"<path d="M0 0h24v24H0V0z" fill="none"/><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>"#,
+};
+
 pub static RADIO_OFF: Icon = Icon {
     name: "radio-off",
     view: 24.0,

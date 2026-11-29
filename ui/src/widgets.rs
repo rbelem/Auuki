@@ -5,13 +5,14 @@ use crate::design::{
     BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE,
 };
 use crate::icons;
-use crate::protocol::SessionCommand;
+use crate::protocol::{RecordingState, SessionCommand};
 use crate::{select_tab, Screen, State};
 use rune::{Color, El, Icon, col, el, icon, row, text};
 
 /// The 100 pt bar pinned to the bottom of every screen: workout name, play control and the
 /// three navigation tabs.
-pub fn bottom_bar(screen: Screen) -> El {
+pub fn bottom_bar(s: &State) -> El {
+    let screen = s.screen;
     col()
         .w_full()
         .h(100.0)
@@ -27,7 +28,7 @@ pub fn bottom_bar(screen: Screen) -> El {
                 .pl(10.0)
                 .pr(12.0)
                 .child(text("DIJON").font(BOTTOM_NAME).color(WHITE))
-                .child(play_button()),
+                .child(play_button(s)),
         )
         .child(
             row()
@@ -78,14 +79,21 @@ fn nav_button(
         .child(text(label).font(NAV_LABEL).color(tint))
 }
 
-fn play_button() -> El {
-    icon(&icons::PLAY, 24.0)
+/// Start, pause and resume are one control whose command follows the service's recording
+/// state. The UI holds no playback state of its own.
+fn play_button(s: &State) -> El {
+    let (glyph, label, command) = match s.session.recording {
+        RecordingState::Started => (&icons::PAUSE, "Pause", SessionCommand::PauseRecording),
+        RecordingState::Paused => (&icons::PLAY, "Resume", SessionCommand::ResumeRecording),
+        RecordingState::Stopped => (&icons::PLAY, "Start", SessionCommand::StartRecording),
+    };
+    icon(glyph, 24.0)
         .key("watch-start")
         .role("button")
-        .label("Start")
+        .label(label)
         .focusable(true)
         .color(WHITE)
-        .on_press(|s: &mut State| s.send(SessionCommand::StartRecording))
+        .on_press(move |s: &mut State| s.send(command.clone()))
 }
 
 /// Renders `(label, active, key)` as the 55 pt page tabs used by Settings and Workouts.
