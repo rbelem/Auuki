@@ -1,0 +1,43 @@
+# Workspace root for the native Auuki split (MIGRATION_ANALYSIS.md §1).
+#
+# Rune is pinned to one `dev` rev. Cargo does not inherit [patch.crates-io] from a
+# dependency, so every Rune line here repeats the same URL and rev. On every bump:
+# run `scripts/check_rune_pins.py` (copied verbatim from Rune at the pinned rev) before
+# committing; it checks the URL, the rev, the patch list and the lockfile offline.
+
+[workspace]
+resolver = "2"
+members = ["ui"]
+
+[workspace.package]
+edition = "2024"
+version = "0.0.0"
+publish = false
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+# `tooling` keeps --snap/--tree/--script available in release builds too; debug builds
+# always have them.
+rune = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0", features = ["tooling"] }
+serde = { version = "1", features = ["derive"] }
+
+# Rune's own list at a781228377ff30e0335d26a5ed57d6c16e78d3c0
+# (crates that carry Rune-side patches). Same URL and rev as `rune`; a different one
+# creates a second copy of Rune whose types do not match.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "a781228377ff30e0335d26a5ed57d6c16e78d3c0" }
+
+# Rune's dev profile: full debug info across a Rune-sized dependency graph needs more
+# memory than this machine has, so line tables only for our crates and none for deps.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

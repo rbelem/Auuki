@@ -6,6 +6,7 @@
 /gists/
 /src/simulation-scripts.js
 **/.DS_Store
+/target/
 **/dev_cert
 .cache
 notes.txt
