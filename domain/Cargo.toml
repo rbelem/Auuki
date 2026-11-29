@@ -1,0 +1,12 @@
+[package]
+name = "auuki-domain"
+version = "0.1.0"
+edition = "2021"
+description = "Pure domain logic for Auuki: ZWO parsing and cycling physics."
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Independent crate on purpose: no workspace inheritance, so parallel work on
+# the service and UI crates cannot change how this one builds.
+[dependencies]
+serde = { version = "1", features = ["derive"] }
