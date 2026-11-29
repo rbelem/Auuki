@@ -45,7 +45,10 @@ module session {
   }
 
   action uiWorkoutStart = all {
-    not (workoutStatus == WStarted or (workoutStatus == WDone and intervalIndex == 0)),
+    // src/watch.js:166-178: refuse if started, OR if done with intervalIndex > 0
+    // (multiple workouts in one session are only allowed before any interval
+    // has advanced). The earlier draft had this comparison reversed.
+    not (workoutStatus == WStarted or (workoutStatus == WDone and intervalIndex > 0)),
     workoutStatus' = WStarted,
   }
 
@@ -123,9 +126,9 @@ module session {
     autoPauseCounter' = if (shouldAutoPause(autoPauseCounter, autoPauseEnabled, watchStatus)) 0
                         else newAutoPauseCounter(autoPauseCounter, autoPauseEnabled, watchStatus, p),
     autoStartCounter' = newAutoStartCounter(autoStartCounter, autoStartEnabled, watchStatus, p),
-    watchStatus' = if (shouldAutoPause(autoPauseCounter, autoPauseEnabled, watchStatus) or
-                       shouldResume(autoPauseEnabled, hasBeenAutoPaused, p, watchStatus) or
-                       autoStartFires(autoStartCounter, autoStartEnabled, watchStatus, p)) Started
+    watchStatus' = if (shouldAutoPause(autoPauseCounter, autoPauseEnabled, watchStatus)) Paused
+                   else if (shouldResume(autoPauseEnabled, hasBeenAutoPaused, p, watchStatus)) Started
+                   else if (autoStartFires(autoStartCounter, autoStartEnabled, watchStatus, p)) Started
                    else watchStatus,
     workoutStatus' = if (autoStartFires(autoStartCounter, autoStartEnabled, watchStatus, p)) WStarted
                      else workoutStatus,
@@ -155,8 +158,10 @@ module session {
   // Commit 443c7f7: Test workouts must never auto-pause.
   invariant testWorkoutNeverAutoPauses = autoPauseEnabled or not(hasBeenAutoPaused)
 
-  // Commit 1c89d44: no duplicate workout start within one session.
-  invariant noDuplicateWorkoutStart = not (workoutStatus == WStarted and intervalIndex > 0 and autoStartCounter == -1)
+  // Commit 1c89d44: the auto-start latch (-1) never coexists with a stopped
+  // watch, so auto-start cannot fire a second time in one session. The
+  // duplicate-start guard itself is a reducer property, checked in Rust tests.
+  invariant noDuplicateWorkoutStart = not (watchStatus == Stopped and autoStartCounter == -1)
 
   // Commit ac0ec21: a done workout while recording continues is legal.
   invariant validStatePair = not (watchStatus == Paused and workoutStatus == WStopped and intervalIndex > 0)
