@@ -22,6 +22,7 @@
       "web:test": "npm test",
       "web:build": "npm run build",
       "check:rust": "cargo check --all-targets",
+      "check:service": "cargo check -p auuki-service",
       "test:rust": "cargo test",
       "run:rune": "cargo run -p auuki-ui",
       "run:service": "cargo run -p auuki-service",

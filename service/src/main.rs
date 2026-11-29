@@ -1,0 +1,42 @@
+//! Standalone entry point. The service runs and ticks with no UI attached.
+//!
+//! Usage: auuki-service [port]
+//! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
+
+use std::net::TcpListener;
+use std::path::PathBuf;
+use std::sync::mpsc;
+
+use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+use auuki_service::timer::spawn_timer;
+
+const DEFAULT_PORT: u16 = 41873;
+
+fn main() {
+    let port = std::env::args()
+        .nth(1)
+        .map(|arg| arg.parse::<u16>())
+        .transpose()
+        .unwrap_or_else(|_| {
+            eprintln!("usage: auuki-service [port]");
+            std::process::exit(2);
+        })
+        .unwrap_or(DEFAULT_PORT);
+    let state_path = std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from);
+
+    let listener = TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| {
+        eprintln!("bind failed on 127.0.0.1:{port}: {error}");
+        std::process::exit(1);
+    });
+    let address = listener
+        .local_addr()
+        .expect("bound listener has an address");
+    println!("auuki-service listening on {address}");
+
+    let (inbox, core) = mpsc::sync_channel::<CoreMsg>(100);
+    let _timer = spawn_timer(inbox.clone());
+    let _acceptor = spawn_acceptor(listener, inbox.clone());
+    drop(inbox);
+
+    run_core(core, state_path);
+}
