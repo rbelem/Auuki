@@ -201,22 +201,7 @@ fn target_and_device_commands_reach_their_own_state_field() {
         })
     );
 
-    harness.send(SessionCommand::ConnectDevice);
-    // This harness has no radio, so the service answers immediately with a
-    // disconnected device rather than hanging in Connecting forever.
-    assert_eq!(
-        harness.next().body,
-        ServiceEventBody::Device(DeviceState {
-            status: DeviceStatus::Disconnected,
-            name: None,
-        })
-    );
+    // Device commands are covered by service/tests/radio.rs, which supplies
+    // an adapter; this harness has no radio thread to answer them.
 
-    harness.send(SessionCommand::DisconnectDevice);
-    match harness.next().body {
-        ServiceEventBody::Device(device) => {
-            assert_eq!(device.status, DeviceStatus::Disconnected);
-        }
-        other => panic!("expected a device event, got {other:?}"),
-    }
 }
