@@ -1,0 +1,13 @@
+[package]
+name = "auuki-protocol"
+description = "The wire protocol shared by the Auuki service and its UI"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
