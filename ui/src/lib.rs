@@ -128,10 +128,19 @@ impl State {
     }
 }
 
-pub fn view(s: &State, _: &mut Cx<State>) -> El {
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    // Android's edge-to-edge host reports system bars and cutouts here. Pad the
+    // root so the header is not painted under the status bar (Rune's
+    // dev/ANDROID.md maps system bars to Cx::safe_area()).
+    let [top, right, bottom, left] = cx.safe_area();
+    let bottom = bottom.max(cx.keyboard_inset());
     col()
         .w_full()
         .h_full()
+        .pt(top)
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
         .fill(design::BG)
         .child(match s.screen {
             Screen::Home => home::view(s),
