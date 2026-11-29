@@ -9,12 +9,17 @@
     "kotlin@2.2.20",
     "android-cli@1.1.16717390",
     "android-tools@37.0.0p1",
-    "git@2"
+    "git@2",
+    "libxkbcommon@1.13.2",
+    "wayland@1.26.0",
+    "vulkan-loader@1.4.363.0",
+    "mesa@26.2.6"
   ],
   "shell": {
     "init_hook": [
       "rustup toolchain install stable --profile minimal",
       "rustup target add aarch64-linux-android x86_64-linux-android aarch64-apple-ios x86_64-apple-darwin",
+      "if [ -n \"${DEVBOX_PACKAGES_DIR:-}\" ]; then export LD_LIBRARY_PATH=\"$DEVBOX_PACKAGES_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"; export VK_ICD_FILENAMES=\"${VK_ICD_FILENAMES:-$DEVBOX_PACKAGES_DIR/share/vulkan/icd.d/lvp_icd.x86_64.json}\"; fi",
       "echo 'Auuki dev environment ready. Rune is pinned in Cargo.toml; verify bumps with scripts/check_rune_pins.py.'"
     ],
     "scripts": {
@@ -27,6 +32,7 @@
       "run:rune": "cargo run -p auuki-ui",
       "run:service": "cargo run -p auuki-service",
       "rune:snapshot": "mkdir -p target/snap && cargo run -p auuki-ui -- --snap target/snap/ui.png --tree target/snap/ui.json",
+      "check:ui": "python3 scripts/check_ui_golden.py",
       "android:build": "bash scripts/android-run.sh --build-only --abi arm64-v8a",
       "android:run": "bash scripts/android-run.sh --abi arm64-v8a"
     }

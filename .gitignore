@@ -15,4 +15,6 @@ env.js
 .env
 .env.*
 .parcel-cache/
+.devbox/
+_apalache-out/
 
