@@ -1,0 +1,25 @@
+[package]
+name = "auuki-ble"
+version = "0.1.0"
+edition = "2021"
+description = "Typed BLE trainer model, FTMS/FEC/CPS codecs, and power sources for Auuki"
+license = "AGPL-3.0-or-later"
+publish = false
+
+# Independent crate, like auuki-domain: no workspace inheritance, so parallel work
+# on the service and UI crates cannot change how this one builds.
+
+[dependencies]
+# The pure model, codecs and simulator need no dependencies. The real radio is
+# opt-in: it pulls tokio and btleplug only when the `radio` feature is enabled.
+btleplug = { version = "0.13.5", optional = true, features = ["jni"] }
+tokio = { version = "1", features = ["rt", "time"], optional = true }
+futures = { version = "0.3", optional = true }
+uuid = { version = "1", optional = true }
+
+[features]
+# `cargo check -p auuki-ble --features radio` compiles the BlueZ/CoreBluetooth/JNI
+# transport. On Linux the build needs pkg-config and libdbus-1 development files
+# (dbus-1.pc); the NixOS dev shell in this repo does not provide them yet, so the
+# feature stays off by default and CI stays green.
+radio = ["dep:btleplug", "dep:tokio", "dep:futures", "dep:uuid"]

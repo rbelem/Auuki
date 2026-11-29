@@ -7,3 +7,9 @@ description = "Headless, persistent session service for Auuki"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Tests feed real FTMS frames through the reducer. The runtime crate has no BLE
+# dependency: power arrives as `CoreMsg::PowerSample`, so the service keeps
+# building on machines without a Bluetooth stack.
+[dev-dependencies]
+auuki-ble = { path = "../ble" }

@@ -31,6 +31,10 @@ pub enum CoreMsg {
     Disconnected { id: u64 },
     /// The 1-second clock fired.
     Tick { tick: u64 },
+    /// A decoded trainer power sample in watts, from a BLE transport thread.
+    /// Applied as `Event::PowerSample`, so auto-pause, auto-resume and auto-start
+    /// run on live data without the transport knowing the session exists.
+    PowerSample(i32),
 }
 
 struct Subscriber {
@@ -66,6 +70,7 @@ impl Core {
             CoreMsg::Disconnected { id } => {
                 self.subscribers.remove(&id);
             }
+            CoreMsg::PowerSample(power) => self.apply(Event::PowerSample(power)),
             CoreMsg::Tick { tick } => {
                 self.tick = tick;
                 eprintln!(
