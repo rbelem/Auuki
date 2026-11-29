@@ -330,7 +330,7 @@ fn a_real_service_answers_attach_and_applies_a_start_command() {
     let _timer = spawn_timer(inbox.clone());
     let stop = Arc::new(AtomicBool::new(false));
     let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
-    let core_thread = thread::spawn(move || run_core(core, None, None));
+    let core_thread = thread::spawn(move || run_core(core, None));
 
     let mut s = State::default();
     s.attach_to(addr);

@@ -34,3 +34,8 @@ pub use upload::{
 };
 pub use value::{BaseType, DataMessage, Field, Millis, Scalar, Timestamp};
 pub use writer::FitWriter;
+
+/// Check a whole encoded activity: header CRC, declared data size, file CRC.
+pub fn verify(file: &[u8]) -> Result<(), HeaderError> {
+    FileHeader::verify(file)
+}

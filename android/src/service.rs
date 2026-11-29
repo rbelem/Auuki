@@ -60,7 +60,7 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
     let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
     let core = thread::Builder::new()
         .name("auuki-core".to_owned())
-        .spawn(move || run_core(core_inbox, None, None))
+        .spawn(move || run_core(core_inbox, None))
         .map_err(|error| format!("spawn core: {error}"))?;
 
     *slot = Some(Running {

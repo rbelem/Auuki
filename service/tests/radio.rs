@@ -16,7 +16,7 @@ use auuki_protocol::{
     SessionCommand, UiEvent, WorkoutState,
 };
 use auuki_service::radio::{spawn_radio, Disconnect, Radio, RadioConfig};
-use auuki_service::service::{run_core, CoreMsg};
+use auuki_service::service::{run_core_with_radio, CoreMsg};
 
 const ID: &str = "AA:BB:CC:DD:EE:FF";
 const NAME: &str = "KICKR CORE 8A2F";
@@ -107,7 +107,7 @@ impl Harness {
                 backoff: vec![Duration::ZERO, Duration::ZERO],
             },
         );
-        thread::spawn(move || run_core(core, None, Some(commands)));
+        thread::spawn(move || run_core_with_radio(core, None, Some(commands)));
 
         let (tx, events) = mpsc::channel();
         inbox
@@ -128,14 +128,21 @@ impl Harness {
     }
 
     fn next(&mut self) -> ServiceEvent {
-        let UiEvent::ServiceEvent(event) =
-            self.events.recv_timeout(Duration::from_secs(5)).expect("event")
-        else {
-            panic!("service detached");
-        };
-        assert_eq!(event.seq, Seq(self.last.0 + 1), "seq must be contiguous");
-        self.last = event.seq;
-        event
+        loop {
+            let UiEvent::ServiceEvent(event) =
+                self.events.recv_timeout(Duration::from_secs(5)).expect("event")
+            else {
+                panic!("service detached");
+            };
+            assert_eq!(event.seq, Seq(self.last.0 + 1), "seq must be contiguous");
+            self.last = event.seq;
+            // Metrics are a secondary event from PowerSample; this test cares
+            // about device and session state transitions.
+            if matches!(event.body, ServiceEventBody::Metrics(_)) {
+                continue;
+            }
+            return event;
+        }
     }
 
     fn device(&mut self) -> (DeviceStatus, Option<String>) {
