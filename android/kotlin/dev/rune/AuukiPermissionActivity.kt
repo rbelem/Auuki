@@ -25,12 +25,10 @@ import android.os.Bundle
  */
 class AuukiPermissionActivity : Activity() {
 
-    private var handled = false
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!needsPermission(this)) {
-            startServiceAndFinish()
+            finish()
             return
         }
         requestPermissions(
@@ -46,21 +44,8 @@ class AuukiPermissionActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_POST_NOTIFICATIONS) {
-            startServiceAndFinish()
+            finish()
         }
-    }
-
-    override fun onDestroy() {
-        // A destroyed request must not leave the ride service unstarted.
-        startServiceAndFinish()
-        super.onDestroy()
-    }
-
-    private fun startServiceAndFinish() {
-        if (handled) return
-        handled = true
-        AuukiService.start(this)
-        finish()
     }
 
     companion object {
@@ -72,15 +57,8 @@ class AuukiPermissionActivity : Activity() {
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
 
-        /**
-         * Ask for the notification permission when it is needed, otherwise start the service
-         * now. A refused activity launch is not fatal: the session service is what matters.
-         */
-        fun requestThenStart(context: Context) {
-            if (!needsPermission(context)) {
-                AuukiService.start(context)
-                return
-            }
+        /** Best-effort permission request. The service is already running. */
+        fun requestOnly(context: Context) {
             try {
                 context.startActivity(
                     Intent(context, AuukiPermissionActivity::class.java)
@@ -91,7 +69,6 @@ class AuukiPermissionActivity : Activity() {
                     "AuukiPermission",
                     "permission activity refused: ${error.message}",
                 )
-                AuukiService.start(context)
             }
         }
     }

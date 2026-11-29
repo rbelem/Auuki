@@ -17,6 +17,12 @@ class AuukiApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        AuukiPermissionActivity.requestThenStart(this)
+        // The session core must start even if the notification permission dialog
+        // cannot be shown (locked device, background-start restriction). Request the
+        // permission as a separate best-effort step; the service does not wait for it.
+        AuukiService.start(this)
+        if (AuukiPermissionActivity.needsPermission(this)) {
+            AuukiPermissionActivity.requestOnly(this)
+        }
     }
 }
