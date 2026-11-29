@@ -4,23 +4,77 @@
 //! and controls queue [`UiCommand`]s into `State::outbox` until the transport lands. That is
 //! the whole contract: kill this process at any frame and the service keeps running.
 //!
+//! The visible app is three screens, matching the mobile web app at auuki.com: Home, Settings
+//! and Workouts. Which one is showing is the only view-local state machine: [`Screen`] plus
+//! the pure [`tab_transition`] reducer. Every other value is read from the service snapshot.
+//!
 //! `cargo run -p auuki-ui` opens the window. `--snap`/`--tree` are Rune's own flags
 //! (see ui/README.md), so a headless check is one command:
 //!
 //! ```sh
-//! cargo run -p auuki-ui -- --snap target/snap/ui.png --tree target/snap/ui.json
+//! cargo run -p auuki-ui -- --snap target/snap/home.png --tree target/snap/home.json --scene home
 //! ```
 
 #![forbid(unsafe_code)]
 
 pub mod protocol;
 
+mod chart;
+mod design;
+mod home;
+mod icons;
+mod settings;
+mod widgets;
+mod workouts;
+
 use protocol::{
-    ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, Seq, ServiceEvent,
-    ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiCommand, UiEvent, WorkoutState,
+    ControlState, DeviceState, DeviceStatus, RecordingState, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, SessionSnapshot, Target, UiCommand, UiEvent, WorkoutState,
 };
-use rune::tok::{self, type_};
-use rune::{Color, Cx, El, col, el, row, spacer, text};
+use rune::{Cx, El, col};
+
+/// The three top-level screens. `Default` is the screen the app opens on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Screen {
+    #[default]
+    Home,
+    Settings,
+    Workouts,
+}
+
+/// What the user did to the bottom tab bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabEvent {
+    Select(Screen),
+}
+
+/// What the shell must run after a tab change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabEffect {
+    /// Draw `screen` on the next frame.
+    Show(Screen),
+}
+
+/// The tab state machine: a pure function of the current screen and one event. It returns the
+/// next screen plus the effects the caller applies, so the transition is testable without Rune.
+pub fn tab_transition(screen: Screen, event: TabEvent) -> (Screen, Vec<TabEffect>) {
+    match event {
+        TabEvent::Select(next) if next != screen => (next, vec![TabEffect::Show(next)]),
+        TabEvent::Select(_) => (screen, Vec::new()),
+    }
+}
+
+/// Applies a tab selection through [`tab_transition`] and its effects. The bottom bar's press
+/// handlers call this; the reducer stays pure.
+pub(crate) fn select_tab(s: &mut State, next: Screen) {
+    let (mut screen, effects) = tab_transition(s.screen, TabEvent::Select(next));
+    for effect in effects {
+        match effect {
+            TabEffect::Show(shown) => screen = shown,
+        }
+    }
+    s.screen = screen;
+}
 
 #[derive(Default)]
 pub struct State {
@@ -33,10 +87,12 @@ pub struct State {
     needs_resync: bool,
     /// Commands waiting for a transport. Nothing drains this yet.
     outbox: Vec<UiCommand>,
+    /// The visible screen. View-local; the service never sees it.
+    screen: Screen,
 }
 
 impl State {
-    fn send(&mut self, command: SessionCommand) {
+    pub(crate) fn send(&mut self, command: SessionCommand) {
         self.outbox.push(UiCommand::SendCommand(command));
     }
 
@@ -73,187 +129,30 @@ impl State {
 }
 
 pub fn view(s: &State, _: &mut Cx<State>) -> El {
-    let t = tok::theme(true);
-    let live = tok::accent(4, true);
-    let warn = tok::accent(3, true);
-
-    let (device_text, device_tint) = match s.session.device.status {
-        DeviceStatus::Connected => (
-            s.session
-                .device
-                .name
-                .clone()
-                .unwrap_or_else(|| "Trainer".into()),
-            live,
-        ),
-        DeviceStatus::Connecting => ("Connecting".to_owned(), warn),
-        DeviceStatus::Disconnecting => ("Disconnecting".to_owned(), t.text_secondary),
-        DeviceStatus::Disconnected => ("No trainer".to_owned(), t.text_secondary),
-    };
-    let attach_label = if s.attached {
-        "service attached"
-    } else {
-        "service detached"
-    };
-    let attach_tint = if s.attached { t.text_secondary } else { warn };
-    let recording_text = format!(
-        "{}  {}",
-        recording_label(s.session.recording),
-        clock(s.session.elapsed_s)
-    );
-    let recording_tint = if s.session.recording == RecordingState::Started {
-        live
-    } else {
-        t.text
-    };
-    let workout_tint = if s.session.workout == WorkoutState::Started {
-        live
-    } else {
-        t.text
-    };
-
-    let status = row()
-        .w_full()
-        .justify_between()
-        .items_center()
-        .child(text("Auuki").font(type_::TITLE).color(t.text))
-        .child(text(attach_label).font(type_::LABEL).color(attach_tint));
-
-    let device = card("Trainer", &device_text, device_tint);
-    let recording = card("Recording", &recording_text, recording_tint);
-    let workout = card("Workout", workout_label(s.session.workout), workout_tint);
-
-    let control = card(
-        "Target",
-        &match (s.session.control.mode(), s.session.control.target) {
-            (Some(mode), Some(target)) => format!("{}  {}", mode_label(mode), target_label(target)),
-            _ => "No target".to_owned(),
-        },
-        t.text,
-    );
-
-    let recording_button = match s.session.recording {
-        RecordingState::Stopped => button("record-start", "Start", SessionCommand::StartRecording),
-        RecordingState::Started => button("record-pause", "Pause", SessionCommand::PauseRecording),
-        RecordingState::Paused => {
-            button("record-resume", "Resume", SessionCommand::ResumeRecording)
-        }
-    };
-    let stop = button("record-stop", "Stop", SessionCommand::StopRecording);
-    let connect = match s.session.device.status {
-        DeviceStatus::Connected => button(
-            "device-disconnect",
-            "Disconnect",
-            SessionCommand::DisconnectDevice,
-        ),
-        _ => button("device-connect", "Connect", SessionCommand::ConnectDevice),
-    };
-    let workout_button = match s.session.workout {
-        WorkoutState::Started => button("workout-finish", "Finish", SessionCommand::FinishWorkout),
-        _ => button("workout-start", "Start", SessionCommand::StartWorkout),
-    };
-
-    let controls = col()
-        .w_full()
-        .gap(8.0)
-        .child(row().w_full().gap(8.0).child(recording_button).child(stop))
-        .child(row().w_full().gap(8.0).child(workout_button).child(connect));
-
-    let mut footer = col().w_full().gap(2.0).child(
-        text(format!(
-            "{} command(s) queued; no transport yet",
-            s.outbox.len()
-        ))
-        .font(type_::MONO_CAPTION)
-        .color(t.text_secondary),
-    );
-    if s.needs_resync {
-        footer = footer.child(
-            text("event gap: resync needed")
-                .font(type_::MONO_CAPTION)
-                .color(warn),
-        );
-    }
-
     col()
         .w_full()
         .h_full()
-        .gap(12.0)
-        .padding(20.0)
-        .fill(t.bg)
-        .child(status)
-        .child(device)
-        .child(recording)
-        .child(workout)
-        .child(control)
-        .child(spacer())
-        .child(controls)
-        .child(footer)
+        .fill(design::BG)
+        .child(match s.screen {
+            Screen::Home => home::view(s),
+            Screen::Settings => settings::view(s),
+            Screen::Workouts => workouts::view(s),
+        })
 }
 
-fn card(title: &str, value: &str, value_tint: Color) -> El {
-    let t = tok::theme(true);
-    col()
-        .w_full()
-        .gap(4.0)
-        .padding(12.0)
-        .radius(10.0)
-        .fill(t.card)
-        .border(1.0, t.card_border)
-        .child(text(title).font(type_::SECTION).color(t.text_secondary))
-        .child(text(value).font(type_::BODY).color(value_tint))
+/// `--scene home`: the loaded Home screen.
+pub fn home_scene(s: &mut State) {
+    s.screen = Screen::Home;
 }
 
-fn button(key: &'static str, label: &'static str, command: SessionCommand) -> El {
-    let t = tok::theme(true);
-    el().key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .padding(10.0)
-        .radius(8.0)
-        .fill(t.control_off)
-        .on_press(move |s: &mut State| s.send(command.clone()))
-        .child(text(label).font(type_::LABEL).color(t.text))
+/// `--scene settings`: the Settings screen.
+pub fn settings_scene(s: &mut State) {
+    s.screen = Screen::Settings;
 }
 
-fn recording_label(state: RecordingState) -> &'static str {
-    match state {
-        RecordingState::Stopped => "Stopped",
-        RecordingState::Started => "Recording",
-        RecordingState::Paused => "Paused",
-    }
-}
-
-fn workout_label(state: WorkoutState) -> &'static str {
-    match state {
-        WorkoutState::Stopped => "Idle",
-        WorkoutState::Started => "Started",
-        WorkoutState::Done => "Done",
-    }
-}
-
-fn mode_label(mode: ControlMode) -> &'static str {
-    match mode {
-        ControlMode::Erg => "ERG",
-        ControlMode::Sim => "SIM",
-        ControlMode::Resistance => "Resistance",
-        ControlMode::VirtualGear => "Virtual gear",
-    }
-}
-
-fn target_label(target: Target) -> String {
-    match target {
-        Target::Erg { watts } => format!("{watts} W"),
-        Target::Sim { grade_pct } => format!("{grade_pct:.1} %"),
-        Target::Resistance { level } => format!("level {level}"),
-        Target::VirtualGear { gear } => format!("gear {gear}"),
-    }
-}
-
-pub fn clock(seconds: f64) -> String {
-    let seconds = seconds.max(0.0) as u64;
-    format!("{:02}:{:02}", seconds / 60, seconds % 60)
+/// `--scene workouts`: the Workouts screen.
+pub fn workouts_scene(s: &mut State) {
+    s.screen = Screen::Workouts;
 }
 
 /// `--scene attached`: the shape of a live ride, for snapshots. It arrives through
@@ -286,6 +185,11 @@ pub fn paused(s: &mut State) {
 pub fn desynced(s: &mut State) {
     attached(s);
     s.needs_resync = true;
+}
+
+pub fn clock(seconds: f64) -> String {
+    let seconds = seconds.max(0.0) as u64;
+    format!("{:02}:{:02}", seconds / 60, seconds % 60)
 }
 
 #[cfg(test)]
@@ -350,5 +254,33 @@ mod tests {
         assert_eq!(clock(0.0), "00:00");
         assert_eq!(clock(754.9), "12:34");
         assert_eq!(clock(-3.0), "00:00");
+    }
+
+    #[test]
+    fn selecting_a_new_tab_moves_the_screen_and_emits_one_effect() {
+        assert_eq!(
+            tab_transition(Screen::Home, TabEvent::Select(Screen::Workouts)),
+            (
+                Screen::Workouts,
+                vec![TabEffect::Show(Screen::Workouts)]
+            )
+        );
+    }
+
+    #[test]
+    fn selecting_the_current_tab_is_a_no_op() {
+        assert_eq!(
+            tab_transition(Screen::Settings, TabEvent::Select(Screen::Settings)),
+            (Screen::Settings, Vec::new())
+        );
+    }
+
+    #[test]
+    fn select_tab_applies_the_transition_to_state() {
+        let mut s = State::default();
+        select_tab(&mut s, Screen::Settings);
+        assert_eq!(s.screen, Screen::Settings);
+        select_tab(&mut s, Screen::Workouts);
+        assert_eq!(s.screen, Screen::Workouts);
     }
 }

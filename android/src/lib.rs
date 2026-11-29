@@ -10,7 +10,7 @@ use auuki_ui::{view, State};
 use rune::{App, AppSpec};
 
 pub fn start() {
-    App::new(AppSpec::new("Auuki", (360.0, 800.0), State::default, view)).run();
+    App::new(AppSpec::new("Auuki", (420.0, 900.0), State::default, view)).run();
 }
 
 rune::android_main!(start);

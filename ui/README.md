@@ -4,11 +4,22 @@ Auuki's view layer: a [Rune](https://github.com/anomalyco/rune) app that draws w
 `auuki-service` reports and sends it typed commands. It owns no session state, no clock and no
 recording. Kill it at any frame and the service keeps running (`MIGRATION_ANALYSIS.md` §1).
 
+The visible app is three screens that match the mobile web app at auuki.com: **Home**,
+**Settings** and **Workouts**. Which one is showing is the only view-local state machine:
+`Screen` in `src/lib.rs` plus the pure `tab_transition` reducer.
+
 ## Layout
 
 | File | Holds |
 |---|---|
-| `src/main.rs` | `State` (last snapshot, attach flag, outbox), `view`, button handlers |
+| `src/lib.rs` | `State`, the `Screen` state machine and `tab_transition`, `view` dispatch, scenes |
+| `src/home.rs` | Home: connection header, ten metric tiles, instant/workout graphs, mode selector, target stepper |
+| `src/settings.rs` | Settings: FTP/weight dials, unit switches, BLE device cards |
+| `src/workouts.rs` | Workouts: page tabs, planned/activities/library sections, workout rows |
+| `src/chart.rs` | The Dijon workout chart, transcribed from the live web app's DOM |
+| `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
+| `src/icons.rs` | Icon catalogue copied from `src/index.html`'s SVG sprite |
+| `src/widgets.rs` | Fixed bottom bar, page tabs, connection switches, radios and toggles |
 | `src/protocol.rs` | `UiCommand` / `UiEvent` / `ServiceEvent` and the session shapes they carry |
 
 `protocol.rs` is a stand-in until the service crate exists. **TODO(integration):** move it to
@@ -55,33 +66,34 @@ match the first.
 before the app starts a window, so this crate adds no CLI of its own. Debug builds always parse
 them; release builds need the `tooling` feature, which `Cargo.toml` enables.
 
-One frame to PNG plus the element tree:
+One frame to PNG plus the element tree, one command per screen:
 
 ```sh
 mkdir -p target/snap
-cargo run -p auuki-ui -- --snap target/snap/ui.png --tree target/snap/ui.json
+cargo run -p auuki-ui -- --snap target/snap/home.png --tree target/snap/home.json --scene home --size 420x900 --scale 1
+cargo run -p auuki-ui -- --snap target/snap/settings.png --tree target/snap/settings.json --scene settings --size 420x900 --scale 1
+cargo run -p auuki-ui -- --snap target/snap/workouts.png --tree target/snap/workouts.json --scene workouts --size 420x900 --scale 1
 ```
 
-A populated state instead of the empty one:
+The protocol scenes still exercise the subscribe path: `--scene attached`, `--scene paused`,
+`--scene desynced`.
 
-```sh
-cargo run -p auuki-ui -- --snap target/snap/attached.png --scene attached
-cargo run -p auuki-ui -- --snap target/snap/paused.png --scene paused
-cargo run -p auuki-ui -- --snap target/snap/desynced.png --scene desynced
-```
+Useful flags: `--size 420x900`, `--scale 1` (default follows the host display, so a scale-2
+machine writes 840x1800), `--settle` (run pending layout passes first), `--at 0.5` (virtual
+time), `--theme light`.
 
-Useful flags: `--size 420x560`, `--scale 1` (default follows the host display, so a
-scale-2 machine writes 840x1120), `--settle` (run pending layout passes first), `--at 0.5`
-(virtual time), `--theme light`.
-
-The tree JSON is the assertion surface: keys (`record-start`, `device-connect`, `workout-start`,
-...), roles, labels and laid-out rects. A regressed view changes that file.
+The tree JSON is the assertion surface: keys (`tab-home`, `tab-settings`, `tab-workouts`,
+`mode-erg`, `target-value`, `watch-start`, `workout-options`, ...), roles, labels and
+laid-out rects. A regressed view changes that file.
 
 Protocol logic is tested without a GPU:
 
 ```sh
 cargo test -p auuki-ui
 ```
+
+That also covers the tab state machine: a new tab emits one `TabEffect::Show`, the current tab
+emits none, and `select_tab` applies the result to `State`.
 
 ## Platform notes
 
@@ -94,13 +106,13 @@ cargo test -p auuki-ui
   ```sh
   export VK_ICD_FILENAMES=/path/to/lvp_icd.x86_64.json   # lavapipe's ICD manifest
   ```
-  and that path's `libvulkan_lvp.so` needs its own LLVM libraries on the loader's path.
+  and the loader itself (`libvulkan.so.1`) needs to be on `LD_LIBRARY_PATH`.
 - The `devbox` package set in the repo root does not yet ship `libxkbcommon`, `wayland` or a
   Vulkan loader, so `devbox run rune:snapshot` fails at the link step there. Add them to
   `devbox.json` when the UI environment is next touched.
 - Android: Rune documents a Kotlin host (`RuneActivity`/`RuneView`, JNI over `ANativeWindow`)
-  in the Rune repo's `dev/ANDROID.md`, and ships `examples/android-hello`. Not wired up here
-  yet; `devbox.json` has the target list.
+  in the Rune repo's `dev/ANDROID.md`, and ships `examples/android-hello`. `android/src/lib.rs`
+  launches the same `State` + `view` at 420×900 and `rune::android_main!` wires the entry point.
 
 ## Verified on this machine
 
@@ -108,16 +120,16 @@ Linux, x86_64, rustc 1.97.1, no GPU:
 
 ```sh
 cargo check -p auuki-ui --all-targets     # clean
-cargo test -p auuki-ui                    # 6 passed
-cargo run -p auuki-ui -- --snap target/snap/attached.png \
-    --tree target/snap/attached.json --scene attached
-# rune: 1 frames at 60 fps, gpu init 561.8 ms, layout nodes 30, glyphs 147
+cargo test -p auuki-ui                    # 9 passed
+cargo run -p auuki-ui -- --snap target/snap/home.png \
+    --tree target/snap/home.json --scene home --size 420x900 --scale 1
+# rune: 1 frames at 60 fps, layout nodes 174, glyphs 188
 ```
 
-All four scenes (default, `attached`, `paused`, `desynced`) wrote a PNG and a tree, and the
-tree carried the expected keys (`record-start`/`record-pause`/`record-resume`,
-`record-stop`, `workout-start`/`workout-finish`, `device-connect`/`device-disconnect`), roles,
-labels and laid-out rects.
+All three scenes write a PNG and a tree. The rendered Home, Settings and Workouts screens match
+the live auuki.com mobile captures at 420×900, with two deliberate differences: metrics show
+realistic values instead of the web app's empty `--` placeholders, and the type face is Rune's
+bundled Inter because the web app's Roboto is not bundled here.
 
 ## Open risks
 
@@ -125,3 +137,5 @@ labels and laid-out rects.
   rev's `examples/hello/src/main.rs`. A bump may move it.
 - `protocol.rs` shapes were derived from `MIGRATION_ANALYSIS.md`, not from a service
   implementation. Expect one reconciliation pass when `auuki-service` lands.
+- Rune's `AppSpec::families` names the bundled font; installed families only serve glyph
+  fallback. Matching Roboto exactly would need the Roboto bytes added to `AppSpec::fonts`.
