@@ -1,0 +1,98 @@
+//! The persistent session service as Android runs it.
+//!
+//! Same core as the desktop binary: one thread owns the session, a timer ticks it, and a
+//! loopback listener serves the UI with length-prefixed JSON. Android only changes who starts
+//! and stops it: `dev.rune.AuukiService` holds a foreground notification and calls the JNI
+//! entry points in `jni`, which call [`start`] and [`stop`].
+//!
+//! The service and the UI share the app process, so loopback is the whole bridge. That keeps
+//! one transport for desktop and Android; the trade-off is that any app on the device can
+//! reach 127.0.0.1:41873 (see the TODO in the PR: an auth token or a Unix socket).
+
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, SyncSender};
+use std::sync::{Arc, Mutex};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
+use auuki_service::timer::spawn_timer;
+
+/// Where the UI looks. Keep in sync with `auuki_ui::transport::SERVICE_ADDR`.
+pub const DEFAULT_ADDR: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 41873);
+
+/// How long `stop` waits for the accept loop to see its flag.
+const STOP_JOIN_TIMEOUT: Duration = Duration::from_millis(200);
+
+/// One running service. Dropping it closes the core inbox.
+struct Running {
+    inbox: SyncSender<CoreMsg>,
+    stop: Arc<AtomicBool>,
+    addr: SocketAddr,
+    acceptor: JoinHandle<()>,
+    core: JoinHandle<()>,
+}
+
+static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
+
+/// Start the service on `addr`, or return the address of the one already running.
+///
+/// Idempotent: the Android foreground service and the app both call this on startup, and a
+/// second call must not bind a second listener or start a second session.
+pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
+    let mut slot = RUNNING
+        .lock()
+        .map_err(|_| "service lock is poisoned".to_owned())?;
+    if let Some(running) = slot.as_ref() {
+        return Ok(running.addr);
+    }
+
+    let listener = TcpListener::bind(addr).map_err(|error| format!("bind {addr}: {error}"))?;
+    let bound = listener
+        .local_addr()
+        .map_err(|error| format!("local_addr: {error}"))?;
+
+    let (inbox, core_inbox) = mpsc::sync_channel(100);
+    let stop = Arc::new(AtomicBool::new(false));
+
+    let _timer = spawn_timer(inbox.clone());
+    let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone());
+    let core = thread::Builder::new()
+        .name("auuki-core".to_owned())
+        .spawn(move || run_core(core_inbox, None))
+        .map_err(|error| format!("spawn core: {error}"))?;
+
+    *slot = Some(Running {
+        inbox,
+        stop,
+        addr: bound,
+        acceptor,
+        core,
+    });
+    Ok(bound)
+}
+
+/// Stop the service and release its port. Idempotent; a no-op when nothing runs.
+pub fn stop() {
+    let running = RUNNING.lock().ok().and_then(|mut slot| slot.take());
+    let Some(running) = running else {
+        return;
+    };
+
+    running.stop.store(true, Ordering::SeqCst);
+    // The core drops every subscriber and returns; the timer then fails its next send.
+    let _ = running.inbox.send(CoreMsg::Shutdown);
+    // Wake the accept loop so it sees the flag and closes the listener.
+    let _ = TcpStream::connect_timeout(&running.addr, STOP_JOIN_TIMEOUT);
+    let _ = running.acceptor.join();
+    let _ = running.core.join();
+}
+
+/// True while a service is running in this process.
+pub fn is_running() -> bool {
+    RUNNING
+        .lock()
+        .map(|slot| slot.is_some())
+        .unwrap_or(false)
+}

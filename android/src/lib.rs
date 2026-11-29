@@ -3,14 +3,58 @@
 //! The view and state come from the same library as the desktop app. Rune's
 //! Kotlin host (RuneActivity/RuneView) owns the SurfaceView and drives this
 //! cdylib over JNI; see Rune's dev/ANDROID.md at the pinned rev.
+//!
+//! The same cdylib also hosts the persistent session service. `dev.rune.AuukiService`
+//! loads it, calls `nativeStart`, and the service core runs on its own threads while the
+//! view comes and goes.
 
-#![forbid(unsafe_code)]
+// JNI is the only unsafe surface, and it lives in `jni` below: two thin forwarders.
+#![deny(unsafe_code)]
 
-use auuki_ui::{view, State};
-use rune::{App, AppSpec};
+pub mod service;
 
-pub fn start() {
-    App::new(AppSpec::new("Auuki", (420.0, 900.0), State::default, view)).run();
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+mod jni {
+    //! Name-resolved JNI entry points for `dev.rune.AuukiService`.
+    //!
+    //! `rune::android_main!` would export `JNI_OnLoad`, but it only registers Rune's view
+    //! natives. This module exports the one loader and chains into Rune's, then leaves the two
+    //! service methods to JNI name mangling, so no second `RegisterNatives` pass is needed.
+
+    use std::ffi::c_void;
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn JNI_OnLoad(vm: *mut c_void, _reserved: *mut c_void) -> i32 {
+        // SAFETY: ART passes the live JavaVM for the library being loaded.
+        unsafe { rune::__android::jni_on_load(vm, crate::start) }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_dev_rune_AuukiService_nativeStart(
+        _env: *mut c_void,
+        _this: *mut c_void,
+    ) -> i32 {
+        match crate::service::start(crate::service::DEFAULT_ADDR) {
+            Ok(_) => 1,
+            Err(error) => {
+                eprintln!("auuki: service start failed: {error}");
+                0
+            }
+        }
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_dev_rune_AuukiService_nativeStop(
+        _env: *mut c_void,
+        _this: *mut c_void,
+    ) {
+        crate::service::stop();
+    }
 }
 
-rune::android_main!(start);
+use rune::App;
+
+pub fn start() {
+    App::new(auuki_ui::app_spec()).run();
+}

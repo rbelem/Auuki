@@ -8,7 +8,7 @@ use crate::design::{
 };
 use crate::icons;
 use crate::widgets;
-use crate::{Screen, State};
+use crate::State;
 use rune::{El, col, el, icon, row, text};
 
 struct Workout {
@@ -36,12 +36,12 @@ const WORKOUTS: &[Workout] = &[
     Workout { name: "Salad", kind: "HIIT", duration: "40 min", selected: false, description: None },
 ];
 
-pub fn view(_s: &State) -> El {
+pub fn view(s: &State) -> El {
     col()
         .w_full()
         .h_full()
         .child(page().grow(1.0).min_h(0.0))
-        .child(widgets::bottom_bar(Screen::Workouts))
+        .child(widgets::bottom_bar(s))
 }
 
 fn page() -> El {

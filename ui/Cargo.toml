@@ -17,7 +17,10 @@ path = "src/main.rs"
 [dependencies]
 rune.workspace = true
 serde.workspace = true
+serde_json = "1"
 auuki-protocol = { path = "../protocol" }
 
 [dev-dependencies]
-serde_json = "1"
+# The live test drives the real service core, so the wire agreement is proven, not mocked.
+# Only tests link it; the UI library never depends on the service.
+auuki-service = { path = "../service" }

@@ -1,15 +1,13 @@
 //! Integration tests over auuki-ui's public surface.
 //!
-//! These run with cargo test, no GPU and no window. They pin the parts a service
-//! or another client can observe: the clock formatter, the control-mode mapping,
-//! and the wire shapes of the protocol. The in-crate unit tests keep covering the
-//! private event application loop; these make sure the same contract is still
-//! reachable from outside the crate.
+//! These run with cargo test, no GPU, no window and no service. They pin the parts another
+//! client can observe: the clock formatter, the control-mode mapping, the wire shapes the UI
+//! writes, and the shared protocol re-export.
 
 use auuki_ui::clock;
 use auuki_ui::protocol::{
-    ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, Seq, ServiceEvent,
-    ServiceEventBody, SessionCommand, SessionSnapshot, Target, UiCommand, UiEvent, WorkoutState,
+    Command, ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, Seq,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, WorkoutState,
 };
 
 #[test]
@@ -46,39 +44,30 @@ fn every_target_supplies_the_matching_control_mode() {
 }
 
 #[test]
-fn ui_commands_keep_their_wire_shape_through_json() {
+fn commands_keep_their_wire_shape_through_json() {
     let commands = [
-        UiCommand::Attach,
-        UiCommand::Detach,
-        UiCommand::Resync { after: Seq(41) },
-        UiCommand::SendCommand(SessionCommand::SetTarget(Target::Erg { watts: 210 })),
-        UiCommand::SendCommand(SessionCommand::PauseRecording),
+        Command::Attach,
+        Command::Detach,
+        Command::Resync { after: Seq(41) },
+        Command::SendCommand(SessionCommand::SetTarget(Target::Erg { watts: 210 })),
+        Command::SendCommand(SessionCommand::PauseRecording),
     ];
     for command in commands {
         let json = serde_json::to_string(&command).expect("serialize command");
-        let back: UiCommand = serde_json::from_str(&json).expect("deserialize command");
+        let back: Command = serde_json::from_str(&json).expect("deserialize command");
         assert_eq!(back, command, "json was {json}");
     }
-
-    let resync = serde_json::to_value(UiCommand::Resync { after: Seq(9) }).unwrap();
-    assert_eq!(resync, serde_json::json!({ "resync": { "after": 9 } }));
-    let detach = serde_json::to_value(UiCommand::Detach).unwrap();
-    assert_eq!(detach, serde_json::json!("detach"));
 }
 
 #[test]
 fn service_events_keep_their_wire_shape_through_json() {
-    let event = UiEvent::ServiceEvent(ServiceEvent {
+    let event = ServiceEvent {
         seq: Seq(3),
         body: ServiceEventBody::Tick { elapsed_s: 1.5 },
-    });
+    };
     let json = serde_json::to_string(&event).expect("serialize event");
-    let back: UiEvent = serde_json::from_str(&json).expect("deserialize event");
+    let back: ServiceEvent = serde_json::from_str(&json).expect("deserialize event");
     assert_eq!(back, event, "json was {json}");
-    assert_eq!(
-        serde_json::to_value(UiEvent::Detached).unwrap(),
-        serde_json::json!("detached")
-    );
 }
 
 #[test]

@@ -8,7 +8,18 @@
         android:minSdkVersion="26"
         android:targetSdkVersion="35" />
 
+    <!-- The UI and the session service talk over loopback in the same process. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- A running ride is a foreground service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <!-- API 33+: the ongoing-ride notification needs the runtime permission to be visible. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Trainer link lands with the BLE slice; the connected-device service type needs them. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <application
+        android:name="dev.rune.AuukiApplication"
         android:label="Auuki"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
@@ -25,6 +36,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name="dev.rune.AuukiService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="false" />
         <provider
             android:name="dev.rune.RuneClipboardProvider"
             android:authorities="dev.rune.hello.rune.clipboard"

@@ -5,7 +5,8 @@
 
 use std::net::TcpListener;
 use std::path::PathBuf;
-use std::sync::mpsc;
+use std::sync::atomic::AtomicBool;
+use std::sync::{mpsc, Arc};
 
 use auuki_service::service::{run_core, spawn_acceptor, CoreMsg};
 use auuki_service::timer::spawn_timer;
@@ -35,7 +36,8 @@ fn main() {
 
     let (inbox, core) = mpsc::sync_channel::<CoreMsg>(100);
     let _timer = spawn_timer(inbox.clone());
-    let _acceptor = spawn_acceptor(listener, inbox.clone());
+    // The standalone binary lives until it is killed, so its acceptor never stops.
+    let _acceptor = spawn_acceptor(listener, inbox.clone(), Arc::new(AtomicBool::new(false)));
     drop(inbox);
 
     run_core(core, state_path);

@@ -1,15 +1,16 @@
-//! Auuki's UI: a thin Rune client over the service protocol in [`protocol`].
+//! Auuki's UI: a thin Rune client over the shared protocol in [`protocol`].
 //!
 //! It owns no session state. The view draws the last [`SessionSnapshot`] the service pushed,
-//! and controls queue [`UiCommand`]s into `State::outbox` until the transport lands. That is
+//! and controls queue [`Command`]s in `State::outbox` until [`Transport`] drains them. That is
 //! the whole contract: kill this process at any frame and the service keeps running.
 //!
 //! The visible app is three screens, matching the mobile web app at auuki.com: Home, Settings
 //! and Workouts. Which one is showing is the only view-local state machine: [`Screen`] plus
 //! the pure [`tab_transition`] reducer. Every other value is read from the service snapshot.
 //!
-//! `cargo run -p auuki-ui` opens the window. `--snap`/`--tree` are Rune's own flags
-//! (see ui/README.md), so a headless check is one command:
+//! `cargo run -p auuki-ui` opens the window and attaches to `auuki-service` on
+//! [`transport::SERVICE_ADDR`]. `--snap`/`--tree` are Rune's own flags (see ui/README.md), so
+//! a headless check is one command:
 //!
 //! ```sh
 //! cargo run -p auuki-ui -- --snap target/snap/home.png --tree target/snap/home.json --scene home
@@ -17,7 +18,11 @@
 
 #![forbid(unsafe_code)]
 
-pub mod protocol;
+// One wire definition for both sides. The UI compiles against the shared crate, so a shape
+// change is a compile error on both sides instead of a silent mismatch.
+pub use auuki_protocol as protocol;
+
+pub mod transport;
 
 mod chart;
 mod design;
@@ -27,11 +32,21 @@ mod settings;
 mod widgets;
 mod workouts;
 
+use std::net::SocketAddr;
+
 use protocol::{
-    ControlState, DeviceState, DeviceStatus, RecordingState, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, SessionSnapshot, Target, UiCommand, UiEvent, WorkoutState,
+    Command, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand,
+    SessionSnapshot,
 };
-use rune::{Cx, El, col};
+use rune::{AppSpec, Cx, El, Tx, Waker, col};
+use transport::{Incoming, Transport};
+
+/// How many commands may wait for a live connection. A stuck service must not grow this
+/// without bound; the oldest command is dropped first because newer targets supersede it.
+const OUTBOX_LIMIT: usize = 64;
+
+/// Seconds between reconnect attempts after a failure.
+const RETRY_AFTER: f64 = 1.0;
 
 /// The three top-level screens. `Default` is the screen the app opens on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,57 +91,295 @@ pub(crate) fn select_tab(s: &mut State, next: Screen) {
     s.screen = screen;
 }
 
-#[derive(Default)]
 pub struct State {
     /// The service's last word. `Default` is the detached view.
     session: SessionSnapshot,
+    /// True once the connected service has answered. Cleared by any transport failure.
     attached: bool,
     /// `seq` of the last event applied, for gap detection.
     last_seq: Option<Seq>,
-    /// Set when an event arrived out of order; cleared by the next snapshot.
+    /// Set when a gap or a disconnect makes the view possibly stale. Cleared by a snapshot.
     needs_resync: bool,
-    /// Commands waiting for a transport. Nothing drains this yet.
-    outbox: Vec<UiCommand>,
+    /// A resync is in flight; do not send another until a snapshot answers it.
+    resync_in_flight: bool,
+    /// The last transport failure, kept for the status line and for tests.
+    last_error: Option<RpcError>,
+    /// Earliest time (seconds since app start) for the next reconnect attempt.
+    next_retry_at: f64,
+    /// Commands waiting for a transport.
+    outbox: Vec<Command>,
     /// The visible screen. View-local; the service never sees it.
     screen: Screen,
+    /// The live connection, when one is up.
+    link: Option<Transport>,
+    /// Rune's waker, so the reader thread can request a frame.
+    waker: Option<Waker>,
+    /// The service address. Desktop and Android both use loopback.
+    addr: SocketAddr,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self {
+            session: SessionSnapshot::default(),
+            attached: false,
+            last_seq: None,
+            needs_resync: false,
+            resync_in_flight: false,
+            last_error: None,
+            next_retry_at: 0.0,
+            outbox: Vec::new(),
+            screen: Screen::Home,
+            link: None,
+            waker: None,
+            addr: transport::SERVICE_ADDR,
+        }
+    }
 }
 
 impl State {
     pub(crate) fn send(&mut self, command: SessionCommand) {
-        self.outbox.push(UiCommand::SendCommand(command));
+        if self.outbox.len() >= OUTBOX_LIMIT {
+            self.outbox.remove(0);
+        }
+        self.outbox.push(Command::SendCommand(command));
+    }
+
+    /// True once the service answered on the current connection.
+    pub fn attached(&self) -> bool {
+        self.attached
+    }
+
+    /// The service's last word. Read-only: the UI never writes it.
+    pub fn session(&self) -> &SessionSnapshot {
+        &self.session
+    }
+
+    /// True when the view may be stale and a resync was requested.
+    pub fn needs_resync(&self) -> bool {
+        self.needs_resync
+    }
+
+    /// The last transport failure, if any.
+    pub fn last_error(&self) -> Option<&RpcError> {
+        self.last_error.as_ref()
+    }
+
+    /// Point this client at `addr` and attach now. Used by the host and by tests; `pump` retries
+    /// the same address after a failure.
+    pub fn attach_to(&mut self, addr: SocketAddr) {
+        self.addr = addr;
+        if self.waker.is_none() {
+            self.waker = Some(std::sync::Arc::new(|| {}));
+        }
+        self.connect(0.0);
+    }
+
+    /// Drain the transport, recover from a gap, and flush queued commands. Returns true when
+    /// anything changed, which asks Rune for a new frame.
+    pub fn pump(&mut self, now: f64) -> bool {
+        let mut changed = false;
+
+        if self.link.is_none() && self.waker.is_some() && now >= self.next_retry_at {
+            self.connect(now);
+            changed |= self.link.is_some();
+        }
+
+        let mut link = self.link.take();
+        let mut dead = false;
+        let mut detached = false;
+
+        if let Some(transport) = link.as_mut() {
+            while let Some(incoming) = transport.next() {
+                changed = true;
+                match incoming {
+                    Incoming::Event(event) => self.apply(event),
+                    Incoming::Detached => {
+                        detached = true;
+                        break;
+                    }
+                    Incoming::Failed(error) => {
+                        self.fail(error, now);
+                        dead = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if dead {
+            link = None;
+        }
+        if detached {
+            // The socket is still usable: forget the sequence and let the resync below ask
+            // for a fresh snapshot.
+            self.detach();
+        }
+
+        // A gap or a reconnect was observed: ask for a snapshot once. The service answers
+        // Resync with a full snapshot, which clears the flag.
+        if self.needs_resync && !self.resync_in_flight {
+            let result = match link.as_mut() {
+                Some(transport) => transport.send(&resync_command(self.last_seq)),
+                None => Ok(()),
+            };
+            match result {
+                Ok(()) => {
+                    self.resync_in_flight = link.is_some();
+                    changed |= link.is_some();
+                }
+                Err(error) => {
+                    self.fail(error, now);
+                    link = None;
+                    changed = true;
+                }
+            }
+        }
+
+        // Hand the service everything the rider asked for, oldest first.
+        while !self.outbox.is_empty() {
+            let command = self.outbox[0].clone();
+            let Some(transport) = link.as_mut() else {
+                break;
+            };
+            match transport.send(&command) {
+                Ok(()) => {
+                    self.outbox.remove(0);
+                    changed = true;
+                }
+                Err(error) => {
+                    self.fail(error, now);
+                    link = None;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+
+        self.link = link;
+        changed
+    }
+
+    fn connect(&mut self, now: f64) {
+        let Some(waker) = self.waker.clone() else {
+            return;
+        };
+        let mut transport = match Transport::connect(self.addr, waker) {
+            Ok(transport) => transport,
+            Err(error) => {
+                self.fail(error, now);
+                return;
+            }
+        };
+        // A fresh client attaches; a client that lost events resyncs, which also answers with
+        // a snapshot.
+        let command = if self.needs_resync {
+            resync_command(self.last_seq)
+        } else {
+            Command::Attach
+        };
+        match transport.send(&command) {
+            Ok(()) => {
+                self.link = Some(transport);
+                self.resync_in_flight = true;
+            }
+            Err(error) => self.fail(error, now),
+        }
+    }
+
+    /// The one place a connection failure is recorded. The service may have restarted, so the
+    /// sequence is dropped too; the next snapshot re-establishes it.
+    fn fail(&mut self, error: RpcError, now: f64) {
+        self.detach();
+        self.last_error = Some(error);
+        self.next_retry_at = now + RETRY_AFTER;
+    }
+
+    /// Forget the subscription but keep the socket. A detached view must resync before it can
+    /// trust another event, and a restarted service numbers its events from one again.
+    fn detach(&mut self) {
+        self.attached = false;
+        self.resync_in_flight = false;
+        self.needs_resync = true;
+        self.last_seq = None;
     }
 
     /// Applies one service event. Stale (replayed) events are dropped; a gap raises the
     /// resync flag rather than letting the view drift.
-    fn apply(&mut self, event: UiEvent) {
-        match event {
-            UiEvent::Detached => self.attached = false,
-            UiEvent::ServiceEvent(event) => {
-                if let Some(last) = self.last_seq {
-                    if event.seq <= last {
-                        return;
-                    }
-                    if event.seq.0 != last.0 + 1 {
-                        self.needs_resync = true;
-                    }
-                }
-                self.last_seq = Some(event.seq);
-                self.attached = true;
-                match event.body {
-                    ServiceEventBody::Snapshot(snapshot) => {
-                        self.session = snapshot;
-                        self.needs_resync = false;
-                    }
-                    ServiceEventBody::Recording(state) => self.session.recording = state,
-                    ServiceEventBody::Workout(state) => self.session.workout = state,
-                    ServiceEventBody::Device(state) => self.session.device = state,
-                    ServiceEventBody::Control(state) => self.session.control = state,
-                    ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
-                }
+    fn apply(&mut self, event: ServiceEvent) {
+        if let Some(last) = self.last_seq {
+            if event.seq <= last {
+                return;
             }
+            if event.seq.0 != last.0 + 1 {
+                self.needs_resync = true;
+            }
+        }
+        self.last_seq = Some(event.seq);
+        self.attached = true;
+        self.last_error = None;
+        match event.body {
+            ServiceEventBody::Snapshot(snapshot) => {
+                self.session = snapshot;
+                self.needs_resync = false;
+                self.resync_in_flight = false;
+            }
+            ServiceEventBody::Recording(state) => self.session.recording = state,
+            ServiceEventBody::Workout(state) => self.session.workout = state,
+            ServiceEventBody::Device(state) => self.session.device = state,
+            ServiceEventBody::Control(state) => self.session.control = state,
+            ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
         }
     }
 }
+
+/// A resync request. The sequence is a hint; the service answers with a full snapshot either
+/// way.
+fn resync_command(last: Option<Seq>) -> Command {
+    Command::Resync {
+        after: last.unwrap_or_default(),
+    }
+}
+
+/// Called once by Rune before the first frame. Keeps the waker and attaches unless this is a
+/// headless render, which must not depend on a live service.
+pub fn setup(s: &mut State, waker: Waker) {
+    s.waker = Some(waker);
+    if !headless() {
+        s.connect(0.0);
+    }
+}
+
+/// Rune's per-frame hook: drain events, recover a gap, flush the outbox.
+pub fn poll(s: &mut State, now: f64, _tx: &mut Tx) -> bool {
+    s.pump(now)
+}
+
+/// `--snap`, `--tree` and `--script` render a scene with no service running, so snapshots stay
+/// deterministic.
+fn headless() -> bool {
+    std::env::args().any(|arg| {
+        arg.starts_with("--snap") || arg.starts_with("--tree") || arg.starts_with("--script")
+    })
+}
+
+/// The one `AppSpec` both hosts run: desktop `main` and the Android cdylib.
+pub fn app_spec() -> AppSpec<State> {
+    AppSpec {
+        scenes: SCENES,
+        setup: Some(setup),
+        poll: Some(poll),
+        ..AppSpec::new("Auuki", (420.0, 900.0), State::default, view)
+    }
+}
+
+pub const SCENES: &[(&str, fn(&mut State))] = &[
+    ("home", home_scene),
+    ("settings", settings_scene),
+    ("workouts", workouts_scene),
+    ("attached", attached),
+    ("paused", paused),
+    ("desynced", desynced),
+];
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     // Android's edge-to-edge host reports system bars and cutouts here. Pad the
@@ -164,10 +417,11 @@ pub fn workouts_scene(s: &mut State) {
     s.screen = Screen::Workouts;
 }
 
-/// `--scene attached`: the shape of a live ride, for snapshots. It arrives through
-/// [`State::apply`] like a real service event, so the scene exercises the subscribe path.
+/// The shape of a live ride, delivered through [`State::apply`] like a real service event, so
+/// the scene exercises the subscribe path without a socket.
 pub fn attached(s: &mut State) {
-    s.apply(UiEvent::ServiceEvent(ServiceEvent {
+    use protocol::{ControlState, DeviceState, DeviceStatus, Target, WorkoutState};
+    s.apply(ServiceEvent {
         seq: Seq(1),
         body: ServiceEventBody::Snapshot(SessionSnapshot {
             device: DeviceState {
@@ -181,7 +435,7 @@ pub fn attached(s: &mut State) {
             },
             elapsed_s: 754.0,
         }),
-    }));
+    });
 }
 
 /// `--scene paused`: mid-workout pause.
@@ -202,94 +456,4 @@ pub fn clock(seconds: f64) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use protocol::ServiceEvent;
-
-    fn event(seq: u64, body: ServiceEventBody) -> UiEvent {
-        UiEvent::ServiceEvent(ServiceEvent {
-            seq: Seq(seq),
-            body,
-        })
-    }
-
-    #[test]
-    fn a_snapshot_replaces_the_view_and_clears_the_resync_flag() {
-        let mut s = State::default();
-        s.apply(event(1, ServiceEventBody::Tick { elapsed_s: 5.0 }));
-        s.needs_resync = true;
-        s.apply(event(
-            2,
-            ServiceEventBody::Snapshot(SessionSnapshot {
-                recording: RecordingState::Started,
-                elapsed_s: 9.0,
-                ..SessionSnapshot::default()
-            }),
-        ));
-        assert_eq!(s.session.recording, RecordingState::Started);
-        assert_eq!(s.session.elapsed_s, 9.0);
-        assert!(!s.needs_resync);
-        assert!(s.attached);
-        assert_eq!(s.last_seq, Some(Seq(2)));
-    }
-
-    #[test]
-    fn a_gap_is_flagged_and_a_stale_event_is_dropped() {
-        let mut s = State::default();
-        s.apply(event(1, ServiceEventBody::Tick { elapsed_s: 1.0 }));
-        s.apply(event(4, ServiceEventBody::Tick { elapsed_s: 4.0 }));
-        assert!(s.needs_resync);
-        s.apply(event(2, ServiceEventBody::Tick { elapsed_s: 2.0 }));
-        assert_eq!(
-            s.session.elapsed_s, 4.0,
-            "a replayed event must not move the view back"
-        );
-    }
-
-    #[test]
-    fn commands_queue_in_the_outbox() {
-        let mut s = State::default();
-        s.send(SessionCommand::StartRecording);
-        assert_eq!(
-            s.outbox,
-            vec![UiCommand::SendCommand(SessionCommand::StartRecording)]
-        );
-        s.apply(UiEvent::Detached);
-        assert!(!s.attached);
-    }
-
-    #[test]
-    fn the_clock_pads_minutes_and_seconds() {
-        assert_eq!(clock(0.0), "00:00");
-        assert_eq!(clock(754.9), "12:34");
-        assert_eq!(clock(-3.0), "00:00");
-    }
-
-    #[test]
-    fn selecting_a_new_tab_moves_the_screen_and_emits_one_effect() {
-        assert_eq!(
-            tab_transition(Screen::Home, TabEvent::Select(Screen::Workouts)),
-            (
-                Screen::Workouts,
-                vec![TabEffect::Show(Screen::Workouts)]
-            )
-        );
-    }
-
-    #[test]
-    fn selecting_the_current_tab_is_a_no_op() {
-        assert_eq!(
-            tab_transition(Screen::Settings, TabEvent::Select(Screen::Settings)),
-            (Screen::Settings, Vec::new())
-        );
-    }
-
-    #[test]
-    fn select_tab_applies_the_transition_to_state() {
-        let mut s = State::default();
-        select_tab(&mut s, Screen::Settings);
-        assert_eq!(s.screen, Screen::Settings);
-        select_tab(&mut s, Screen::Workouts);
-        assert_eq!(s.screen, Screen::Workouts);
-    }
-}
+mod tests;

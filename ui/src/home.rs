@@ -1,5 +1,10 @@
 //! Home screen: connection header, ten metric tiles, the empty instant graph, the workout
 //! chart, the mode selector and the target stepper.
+//!
+//! Every value the protocol carries (elapsed time, target, device status) comes from the
+//! service snapshot. The rest of the metrics have no protocol field yet, so they show `--` while
+//! attached and the design's sample values while detached. Buttons queue [`SessionCommand`]s
+//! through [`State::send`]; nothing here changes session state directly.
 
 use crate::chart;
 use crate::design::{
@@ -7,57 +12,93 @@ use crate::design::{
     TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE, GRAY,
 };
 use crate::icons;
+use crate::protocol::{ControlMode, DeviceStatus, SessionCommand, Target};
 use crate::widgets;
-use crate::{Screen, State};
+use crate::{clock, State};
 use rune::{Align, El, col, el, icon, row, text};
 
-pub fn view(_s: &State) -> El {
+/// The ERG target used when the service has none (detached, or a sim/resistance target set).
+const DEFAULT_WATTS: u16 = 180;
+/// One stepper press.
+const WATTS_STEP: u16 = 5;
+
+pub fn view(s: &State) -> El {
     col()
         .w_full()
         .h_full()
-        .child(header())
-        .child(tiles().grow(2.5).min_h(0.0))
+        .child(header(s))
+        .child(tiles(s).grow(2.5).min_h(0.0))
         .child(graph_card("Graph", el().w_full().grow(1.0)).grow(1.0).min_h(0.0))
         .child(graph_card("Dijon", chart::chart(420.0, 1.0, true)).grow(1.0).min_h(0.0))
-        .child(targets())
-        .child(widgets::bottom_bar(Screen::Home))
+        .child(targets(s))
+        .child(widgets::bottom_bar(s))
 }
 
-fn header() -> El {
+fn header(s: &State) -> El {
+    let command = match s.session.device.status {
+        DeviceStatus::Connected | DeviceStatus::Connecting => SessionCommand::DisconnectDevice,
+        DeviceStatus::Disconnected | DeviceStatus::Disconnecting => SessionCommand::ConnectDevice,
+    };
     row()
         .w_full()
         .h(50.0)
         .fill(CHROME)
         .justify_evenly()
         .items_center()
-        .child(widgets::connection_switch("CONTROLLABLE"))
+        .child(
+            widgets::connection_switch("CONTROLLABLE")
+                .key("connect-controllable")
+                .role("button")
+                .label("Trainer connection")
+                .focusable(true)
+                .on_press(move |s: &mut State| s.send(command.clone())),
+        )
         .child(widgets::connection_switch("HRM"))
 }
 
-fn tiles() -> El {
+fn tiles(s: &State) -> El {
+    let attached = s.attached();
+    let target = match target_watts(s) {
+        Some(watts) => watts.to_string(),
+        None => placeholder(attached, "181"),
+    };
     col()
         .w_full()
         .h_full()
         .child(metric_row(&[
-            ("POWER", "179"),
-            ("INTERVAL TIME", "05:48"),
-            ("HEART RATE", "115"),
+            ("POWER", placeholder(attached, "179")),
+            ("INTERVAL TIME", placeholder(attached, "05:48")),
+            ("HEART RATE", placeholder(attached, "115")),
         ]))
         .child(metric_row(&[
-            ("TARGET", "181"),
-            ("ELAPSED TIME", "00:44:12"),
-            ("CADENCE", "82"),
+            ("TARGET", target),
+            ("ELAPSED TIME", clock(s.session.elapsed_s)),
+            ("CADENCE", placeholder(attached, "82")),
         ]))
         .child(small_row(&[
-            ("SPEED", "18.8"),
-            ("DISTANCE", "13.78"),
-            ("SLOPE", "2.1"),
-            ("POWER LAP", "190"),
+            ("SPEED", placeholder(attached, "18.8")),
+            ("DISTANCE", placeholder(attached, "13.78")),
+            ("SLOPE", placeholder(attached, "2.1")),
+            ("POWER LAP", placeholder(attached, "190")),
         ]))
         .child(switch_row())
 }
 
-fn metric_row(items: &[(&'static str, &'static str)]) -> El {
+/// A metric the service reports, or a placeholder: the design's sample value while detached,
+/// `--` while attached to a service that has no value yet.
+fn placeholder(attached: bool, demo: &'static str) -> String {
+    if attached { "--".to_owned() } else { demo.to_owned() }
+}
+
+/// The ERG watts the rider asked for, when the active target is a power target.
+fn target_watts(s: &State) -> Option<u16> {
+    match s.session.control.target {
+        Some(Target::Erg { watts }) => Some(watts),
+        _ => None,
+    }
+}
+
+fn metric_row(items: &[(&'static str, String)]) -> El {
     let mut r = row().w_full().grow(1.0).min_h(0.0);
     for (label, value) in items {
         r = r.child(
@@ -68,13 +109,13 @@ fn metric_row(items: &[(&'static str, &'static str)]) -> El {
                 .justify_center()
                 .gap(4.0)
                 .child(text(*label).font(TILE_LABEL).color(WHITE))
-                .child(text(*value).font(TILE_VALUE).color(WHITE)),
+                .child(text(value.clone()).font(TILE_VALUE).color(WHITE)),
         );
     }
     r
 }
 
-fn small_row(items: &[(&'static str, &'static str)]) -> El {
+fn small_row(items: &[(&'static str, String)]) -> El {
     let mut r = row().w_full().grow(1.0).min_h(0.0);
     for (label, value) in items {
         r = r.child(
@@ -85,7 +126,7 @@ fn small_row(items: &[(&'static str, &'static str)]) -> El {
                 .justify_center()
                 .gap(4.0)
                 .child(text(*label).font(TILE_LABEL).color(WHITE))
-                .child(text(*value).font(TILE_VALUE_SMALL).color(WHITE)),
+                .child(text(value.clone()).font(TILE_VALUE_SMALL).color(WHITE)),
         );
     }
     r
@@ -129,28 +170,50 @@ fn graph_card(heading: &'static str, body: El) -> El {
         .child(col().w_full().grow(1.0).min_h(0.0).child(body))
 }
 
-fn targets() -> El {
+fn targets(s: &State) -> El {
     col()
         .w_full()
         .h(98.0)
         .pt(8.0)
         .gap(8.0)
         .items_center()
-        .child(mode_row())
-        .child(stepper())
+        .child(mode_row(s))
+        .child(stepper(s))
         .child(icon(&icons::LOCK_OPEN, 24.0).absolute(360.0, 8.0).color(WHITE))
 }
 
-fn mode_row() -> El {
+fn mode_row(s: &State) -> El {
+    let active = s.session.control.mode().unwrap_or(ControlMode::Erg);
+    let watts = target_watts(s).unwrap_or(DEFAULT_WATTS);
     row()
         .w(300.0)
         .h(30.0)
-        .child(mode_cell("mode-erg", "ERG", true))
-        .child(mode_cell("mode-resistance", "RESISTANCE", false))
-        .child(mode_cell("mode-slope", "SLOPE", false))
+        .child(mode_cell(
+            "mode-erg",
+            "ERG",
+            active == ControlMode::Erg,
+            SessionCommand::SetTarget(Target::Erg { watts }),
+        ))
+        .child(mode_cell(
+            "mode-resistance",
+            "RESISTANCE",
+            active == ControlMode::Resistance,
+            SessionCommand::SetTarget(Target::Resistance { level: 0 }),
+        ))
+        .child(mode_cell(
+            "mode-slope",
+            "SLOPE",
+            active == ControlMode::Sim,
+            SessionCommand::SetTarget(Target::Sim { grade_pct: 0.0 }),
+        ))
 }
 
-fn mode_cell(key: &'static str, label: &'static str, active: bool) -> El {
+fn mode_cell(
+    key: &'static str,
+    label: &'static str,
+    active: bool,
+    command: SessionCommand,
+) -> El {
     let (font, tint) = if active {
         (MODE_ACTIVE, WHITE)
     } else {
@@ -163,10 +226,12 @@ fn mode_cell(key: &'static str, label: &'static str, active: bool) -> El {
         .grow(1.0)
         .h_full()
         .center()
+        .on_press(move |s: &mut State| s.send(command.clone()))
         .child(text(label).font(font).color(tint).align(Align::Center))
 }
 
-fn stepper() -> El {
+fn stepper(s: &State) -> El {
+    let watts = target_watts(s).unwrap_or(DEFAULT_WATTS);
     row()
         .w(300.0)
         .h(30.0)
@@ -183,6 +248,10 @@ fn stepper() -> El {
                 .border(1.0, BORDER)
                 .border_layout()
                 .center()
+                .on_press(move |s: &mut State| {
+                    let next = target_watts(s).unwrap_or(DEFAULT_WATTS).saturating_sub(WATTS_STEP);
+                    s.send(SessionCommand::SetTarget(Target::Erg { watts: next }));
+                })
                 .child(text("-").font(STEPPER_BUTTON).color(WHITE)),
         )
         .child(
@@ -194,7 +263,7 @@ fn stepper() -> El {
                 .border(1.0, BORDER)
                 .border_layout()
                 .center()
-                .child(text("181").font(STEPPER_VALUE).color(BLACK)),
+                .child(text(watts.to_string()).font(STEPPER_VALUE).color(BLACK)),
         )
         .child(
             row()
@@ -209,6 +278,10 @@ fn stepper() -> El {
                 .border(1.0, BORDER)
                 .border_layout()
                 .center()
+                .on_press(move |s: &mut State| {
+                    let next = target_watts(s).unwrap_or(DEFAULT_WATTS).saturating_add(WATTS_STEP);
+                    s.send(SessionCommand::SetTarget(Target::Erg { watts: next }));
+                })
                 .child(text("+").font(STEPPER_BUTTON).color(WHITE)),
         )
 }
