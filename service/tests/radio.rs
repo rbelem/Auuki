@@ -87,6 +87,7 @@ fn watts(value: i16) -> Option<PowerSample> {
         cadence_rpm: Some(88.0),
         speed_kph: None,
         heart_rate_bpm: None,
+        rr_interval_s: Default::default(),
     })
 }
 

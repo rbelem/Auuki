@@ -187,6 +187,7 @@ impl BtleplugTrainer {
                     cadence_rpm: Some(f64::from(data.cadence_rpm)),
                     speed_kph: None,
                     heart_rate_bpm: None,
+                    rr_interval_s: Default::default(),
                 }),
                 FecMessage::CommandStatus(_) => None,
             });

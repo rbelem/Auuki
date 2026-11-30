@@ -212,7 +212,8 @@ impl Core {
         if let Some(metrics) = self.metrics.as_mut() {
             metrics.elapsed_s = self.elapsed_s;
         }
-        let sample = sample(&self.session, self.metrics);
+        let rr_interval_s = self.rr_interval_s();
+        let sample = sample(&self.session, self.metrics, &rr_interval_s);
         if let Some(ride) = self.ride.as_mut() {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);

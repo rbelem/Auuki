@@ -45,7 +45,7 @@ impl Core {
         let reading = match role {
             DeviceRole::HeartRate => sample.heart_rate_bpm.map(|bpm| SensorReading::HeartRate {
                 bpm: u32::from(bpm),
-                rr_interval_s: Vec::new(),
+                rr_interval_s: sample.rr_interval_s.as_slice().to_vec(),
             }),
             DeviceRole::SpeedCadence => match (sample.cadence_rpm, sample.speed_kph) {
                 (Some(cadence_rpm), Some(speed_kph)) => Some(SensorReading::SpeedCadence {
@@ -64,6 +64,18 @@ impl Core {
             self.refresh_metrics();
         }
     }
+
+    /// The R-R intervals the heart-rate link last reported, in seconds.
+    ///
+    /// The next recorded sample writes them, the way the PWA's `db.rrInterval`
+    /// did: the series is the strap's latest report, not an accumulator.
+    pub(super) fn rr_interval_s(&self) -> Vec<f64> {
+        match self.readings.get(&DeviceRole::HeartRate) {
+            Some(SensorReading::HeartRate { rr_interval_s, .. }) => rr_interval_s.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Rebuild the live sample from what actually reported. Values no sensor owns
     /// (distance, slope) carry over from the previous sample.
     fn refresh_metrics(&mut self) {

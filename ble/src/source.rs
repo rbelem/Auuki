@@ -58,14 +58,51 @@ pub struct PowerSample {
     pub cadence_rpm: Option<f64>,
     pub speed_kph: Option<f64>,
     pub heart_rate_bpm: Option<u16>,
+    /// R-R intervals that arrived with the beats, in seconds.
+    pub rr_interval_s: RrIntervals,
+}
+
+/// The R-R intervals one heart-rate notification carried, in seconds.
+///
+/// Fixed capacity is what keeps [`PowerSample`] `Copy`: the 1 Hz sampler and the
+/// trainer path hold samples by value. Five is what a FIT hrv record can hold for
+/// one second, so a frame with more beats than that drops the extras it could not
+/// record anyway instead of growing the sample.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct RrIntervals {
+    seconds: [f64; Self::CAPACITY],
+    len: u8,
+}
+
+impl RrIntervals {
+    pub const CAPACITY: usize = 5;
+
+    pub fn from_seconds(seconds: impl IntoIterator<Item = f64>) -> Self {
+        let mut intervals = Self::default();
+        for seconds in seconds.into_iter().take(Self::CAPACITY) {
+            intervals.seconds[usize::from(intervals.len)] = seconds;
+            intervals.len += 1;
+        }
+        intervals
+    }
+
+    pub fn as_slice(&self) -> &[f64] {
+        &self.seconds[..usize::from(self.len)]
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
 }
 
 impl From<crate::hrs::HeartRateMeasurement> for PowerSample {
     /// A strap carries beats only. Power stays zero so the session's auto-pause path
-    /// is unaffected; the service reads [`PowerSample::heart_rate_bpm`].
+    /// is unaffected; the service reads [`PowerSample::heart_rate_bpm`] and
+    /// [`PowerSample::rr_interval_s`].
     fn from(measurement: crate::hrs::HeartRateMeasurement) -> Self {
         Self {
             heart_rate_bpm: Some(measurement.heart_rate),
+            rr_interval_s: RrIntervals::from_seconds(measurement.rr_interval_s),
             ..Self::default()
         }
     }
@@ -257,6 +294,7 @@ mod tests {
             cadence_rpm: Some(85.0),
             speed_kph: Some(24.0),
             heart_rate_bpm: None,
+            rr_interval_s: Default::default(),
         });
         assert_eq!(sampler.emit(t0).map(|s| s.watts), Some(120));
         sampler.observe(PowerSample {
@@ -279,6 +317,32 @@ mod tests {
         assert_eq!(sample.watts, 0, "a strap carries no power");
         assert_eq!(sample.cadence_rpm, None);
         assert_eq!(sample.speed_kph, None);
+        assert!(
+            sample.rr_interval_s.is_empty(),
+            "the frame carried no intervals"
+        );
+    }
+
+    #[test]
+    fn a_heart_rate_measurement_keeps_the_rr_intervals_it_decoded() {
+        // The three-interval golden frame from `hrs`: 882, 906 and 1173 ticks.
+        let measurement = crate::hrs::decode(&[0b00010000, 103, 114, 3, 138, 3, 149, 4])
+            .expect("the golden frame decodes");
+        let sample = PowerSample::from(measurement);
+
+        assert_eq!(sample.heart_rate_bpm, Some(103));
+        assert_eq!(
+            sample.rr_interval_s.as_slice(),
+            &[882.0 / 1024.0, 906.0 / 1024.0, 1173.0 / 1024.0],
+            "the RR series must survive the heart-rate boundary"
+        );
+    }
+
+    #[test]
+    fn an_rr_series_larger_than_a_fit_record_holds_is_truncated() {
+        let intervals = RrIntervals::from_seconds([1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+
+        assert_eq!(intervals.as_slice(), &[1.0, 2.0, 3.0, 4.0, 5.0]);
     }
 
     fn sample_watts(source: &mut impl PowerSource) -> Option<i16> {

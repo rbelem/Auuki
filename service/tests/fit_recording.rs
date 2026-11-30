@@ -12,12 +12,15 @@ use std::sync::Arc;
 use std::thread;
 
 use auuki_fit::{decode, verify};
-use auuki_protocol::{Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
+use auuki_protocol::{
+    Command, DeviceRole, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent,
+};
 use auuki_service::service::{run_core_with, CoreMsg, Paths};
 
 const GLOBAL_RECORD: u16 = 20;
 const GLOBAL_SESSION: u16 = 18;
 const GLOBAL_LAP: u16 = 19;
+const GLOBAL_HRV: u16 = 132;
 
 fn scratch_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("auuki-fit-{}-{name}", std::process::id()));
@@ -132,6 +135,106 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
     assert!(bodies
         .iter()
         .any(|body| matches!(body, ServiceEventBody::Recording(RecordingState::Stopped))));
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A strap's beats reach the file as hrv records, not just as a heart-rate number.
+#[test]
+fn heart_rate_rr_intervals_are_written_to_the_hrv_record() {
+    let dir = scratch_dir("rr");
+    let path = dir.join("rr.fit");
+
+    let (inbox, core) = mpsc::sync_channel(0);
+    let core_path = path.clone();
+    thread::spawn(move || {
+        run_core_with(
+            core,
+            Paths {
+                state: None,
+                fit: Some(core_path),
+            },
+            None,
+        )
+    });
+
+    let (tx, _events) = mpsc::channel::<UiEvent>();
+    inbox
+        .send(CoreMsg::Connected {
+            id: 1,
+            tx,
+            attached: Arc::new(AtomicBool::new(false)),
+        })
+        .expect("connect");
+    let command = |session: SessionCommand| CoreMsg::Client {
+        id: 1,
+        command: Command::SendCommand(session),
+    };
+
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("attach");
+    inbox
+        .send(command(SessionCommand::StartRecording))
+        .expect("start");
+
+    // The three-interval golden frame from `hrs`: 882, 906 and 1173 ticks. They are
+    // 861.3, 884.8 and 1145.5 ms, which the file carries rounded to whole ms.
+    let golden = [0b0001_0000, 103, 114, 3, 138, 3, 149, 4];
+    let measurement = auuki_ble::hrs::decode(&golden).expect("the golden frame decodes");
+    inbox.send(CoreMsg::PowerSample(200)).expect("power");
+    inbox
+        .send(CoreMsg::SensorSample {
+            role: DeviceRole::HeartRate,
+            sample: auuki_ble::PowerSample::from(measurement),
+        })
+        .expect("strap");
+    for tick in 1..=3 {
+        inbox.send(CoreMsg::Tick { tick }).expect("tick");
+    }
+    inbox
+        .send(command(SessionCommand::StopRecording))
+        .expect("stop");
+    inbox.send(CoreMsg::Tick { tick: 4 }).expect("barrier");
+
+    let bytes = std::fs::read(&path).expect("the core wrote the activity");
+    auuki_fit::verify(&bytes).expect("header crc, data size and file crc are valid");
+    let file = decode(&bytes).expect("the file decodes");
+
+    let records: Vec<_> = file
+        .records
+        .iter()
+        .filter(|record| record.global == GLOBAL_RECORD)
+        .collect();
+    assert_eq!(records.len(), 3, "one record per tick");
+    assert!(
+        records
+            .iter()
+            .all(|record| record.raw(3) == Some(&[103u8][..])),
+        "the strap's beats reach the record"
+    );
+
+    let hrv: Vec<_> = file
+        .records
+        .iter()
+        .filter(|record| record.global == GLOBAL_HRV)
+        .collect();
+    assert_eq!(
+        hrv.len(),
+        3,
+        "every record with intervals gets an hrv message"
+    );
+    // Field 0 is the five-slot uint16 time array: 861, 885 and 1146 ms little-endian,
+    // then the 0xFFFF invalid padding the FIT profile asks for.
+    let expected = [0x5D, 0x03, 0x75, 0x03, 0x7A, 0x04, 0xFF, 0xFF, 0xFF, 0xFF];
+    assert!(
+        hrv.iter()
+            .all(|record| record.raw(0) == Some(expected.as_slice())),
+        "the RR series survived from the notification to the file"
+    );
 
     std::fs::remove_dir_all(&dir).ok();
 }

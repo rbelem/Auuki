@@ -61,6 +61,7 @@ impl IndoorBikeData {
             speed_kph: self.speed_kph,
             // A trainer that proxies a strap reports beats here, not on an HRS link.
             heart_rate_bpm: self.heart_rate_bpm.map(u16::from),
+            rr_interval_s: Default::default(),
         })
     }
 }

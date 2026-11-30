@@ -42,6 +42,7 @@ impl CpsMeasurement {
             cadence_rpm: None,
             speed_kph: None,
             heart_rate_bpm: None,
+            rr_interval_s: Default::default(),
         }
     }
 }
