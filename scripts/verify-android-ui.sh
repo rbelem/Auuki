@@ -34,7 +34,10 @@
 #   VERIFY_ABI=arm64-v8a       ABI passed to the APK build (arm64-v8a or x86_64)
 #   VERIFY_DEVICE_SERIAL=...   adb serial to use for the optional device step
 #   VERIFY_DEVICE=basic         check pid, foreground service and a Rune tick on device
+#   VERIFY_DEVICE=hrm           basic checks, then tap the HRM switch and assert a live
+#                               heart rate (needs an unlocked device and a heart-rate strap)
 #   VERIFY_DEVICE=1             install and launch the APK on the attached device
+#   VERIFY_HRM_TIMEOUT=90       seconds to wait for CONNECTED and a heart-rate value
 #
 # Exit status: 0 when every step passed or was legitimately skipped, 1 when any
 # step failed. Missing SDK/NDK is a skip with a printed reason, never a pass.
@@ -352,9 +355,229 @@ for scene in "${scenes[@]}"; do
     fi
 done
 
+# --- HRM device assertion ---------------------------------------------------
+# `uiautomator dump` reads the accessibility tree Rune exposes to Android: the
+# same labels, roles, keys and bounds as a headless --tree dump, in device
+# pixels. The HRM switch is the node labelled "Heart rate monitor connection";
+# after a tap its status word must read CONNECTED and the HEART RATE tile below
+# it must show a bpm instead of the `--` placeholder.
+hrm_device_check() {
+    local serial="$1"
+    local tree="$snap_dir/android-hrm.xml"
+    local timeout="${VERIFY_HRM_TIMEOUT:-90}"
+    local stay_on detail status
+
+    if ! command -v python3 >/dev/null 2>&1; then
+        record_fail "device hrm: python3 is not on PATH"
+        return
+    fi
+
+    # Samsung Freecess kills the app when the screen sleeps mid-check. Keep the
+    # screen on only for the duration, then restore the user's setting.
+    stay_on="$(adb -s "$serial" shell settings get global stay_on_while_plugged_in 2>/dev/null | tr -d '\r')"
+    case "$stay_on" in
+        "" | null) stay_on=0 ;;
+    esac
+    adb -s "$serial" shell svc power stayon true >/dev/null 2>&1 || true
+    adb -s "$serial" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+
+    detail="$(python3 - "$serial" "$tree" "$timeout" <<'PY'
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+serial, tree_path, timeout = sys.argv[1], sys.argv[2], float(sys.argv[3])
+remote = "/sdcard/auuki-window.xml"
+
+
+def adb(*args):
+    return subprocess.run(
+        ["adb", "-s", serial, *args], capture_output=True, text=True, timeout=30
+    )
+
+
+def parse(xml):
+    root = ET.fromstring(xml)
+    nodes = []
+    for node in root.iter("node"):
+        text = " ".join((node.get("text") or "").split())
+        desc = " ".join((node.get("content-desc") or "").split())
+        match = re.fullmatch(
+            r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds") or ""
+        )
+        nodes.append(
+            {
+                "text": text,
+                "desc": desc,
+                "rect": tuple(map(int, match.groups())) if match else None,
+                "clickable": node.get("clickable") == "true",
+            }
+        )
+    return nodes
+
+
+def dump():
+    result = adb("shell", "uiautomator", "dump", remote)
+    if result.returncode != 0:
+        raise RuntimeError(
+            result.stderr.strip() or result.stdout.strip() or "uiautomator dump failed"
+        )
+    result = adb("exec-out", "cat", remote)
+    if result.returncode != 0 or not result.stdout.strip():
+        raise RuntimeError("could not read the uiautomator dump")
+    with open(tree_path, "w", encoding="utf-8") as handle:
+        handle.write(result.stdout)
+    return parse(result.stdout)
+
+
+def label(node):
+    return (node["desc"] or node["text"]).casefold()
+
+
+def inside(node, x, y):
+    rect = node["rect"]
+    return bool(rect) and rect[0] <= x <= rect[2] and rect[1] <= y <= rect[3]
+
+
+def hrm_switch(nodes):
+    for node in nodes:
+        if "heart rate monitor connection" in label(node):
+            return node
+    # Fallback: the clickable row that contains the HRM label text.
+    for text_node in nodes:
+        if label(text_node) != "hrm" or not text_node["rect"]:
+            continue
+        rect = text_node["rect"]
+        x, y = (rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2
+        candidates = [node for node in nodes if node["clickable"] and inside(node, x, y)]
+        if candidates:
+            return min(
+                candidates,
+                key=lambda node: (node["rect"][2] - node["rect"][0])
+                * (node["rect"][3] - node["rect"][1]),
+            )
+    # Last resort: a build that exposes only the label still taps the row.
+    for text_node in nodes:
+        if label(text_node) == "hrm" and text_node["rect"]:
+            return text_node
+    return None
+
+
+def tap(node):
+    if not node["rect"]:
+        return False
+    rect = node["rect"]
+    x, y = (rect[0] + rect[2]) // 2, (rect[1] + rect[3]) // 2
+    return adb("shell", "input", "tap", str(x), str(y)).returncode == 0
+
+
+def connected(nodes):
+    return any(
+        re.search(r"(?:^|\s)connected(?:\s|$)", label(node)) for node in nodes
+    )
+
+
+def heart_rate(nodes):
+    tile = next(
+        (node for node in nodes if label(node) == "heart rate" and node["rect"]), None
+    )
+    if tile is None:
+        return None
+    left, _, right, bottom = tile["rect"]
+    values = []
+    for node in nodes:
+        value = label(node)
+        if not re.fullmatch(r"\d{1,3}", value) or not node["rect"]:
+            continue
+        rect = node["rect"]
+        x = (rect[0] + rect[2]) // 2
+        # The value sits directly below its label in the same tile column.
+        if left <= x <= right and rect[1] >= bottom - 2:
+            values.append((rect[1], int(value)))
+    return min(values)[1] if values else None
+
+
+def wait_for(predicate, seconds):
+    deadline = time.monotonic() + seconds
+    last = None
+    while time.monotonic() < deadline:
+        time.sleep(1.0)
+        try:
+            last = dump()
+        except Exception:
+            continue
+        if predicate(last):
+            return True, last
+    return False, last
+
+
+def describe(nodes):
+    if nodes is None:
+        return "no tree"
+    return "connected=%s heart_rate=%s" % (connected(nodes), heart_rate(nodes))
+
+
+def main():
+    try:
+        nodes = dump()
+    except Exception as error:
+        print("could not dump the accessibility tree: %s" % error)
+        return 1
+    switch = hrm_switch(nodes)
+    if switch is None:
+        print("HRM switch is not in the accessibility tree")
+        return 1
+
+    # The switch toggles. A link that is already up is tapped off first, so the
+    # final tap is always the connect action the ticket wants to verify.
+    if connected(nodes):
+        if not tap(switch):
+            print("could not tap the HRM switch")
+            return 1
+        off, nodes = wait_for(lambda tree: not connected(tree), max(10, timeout / 4))
+        if not off:
+            print("HRM link stayed connected after a tap (%s)" % describe(nodes))
+            return 1
+        switch = hrm_switch(nodes) or switch
+
+    if not tap(switch):
+        print("could not tap the HRM switch")
+        return 1
+
+    ok, nodes = wait_for(
+        lambda tree: connected(tree) and heart_rate(tree) is not None, timeout
+    )
+    if not ok:
+        print("no live heart rate after %ds (%s)" % (timeout, describe(nodes)))
+        return 1
+
+    bpm = heart_rate(nodes)
+    if not 20 <= bpm <= 250:
+        print("heart rate out of range: %d bpm" % bpm)
+        return 1
+    print("switch reached CONNECTED, heart rate %d bpm" % bpm)
+    return 0
+
+
+sys.exit(main())
+PY
+)" && status=0 || status=$?
+
+    adb -s "$serial" shell settings put global stay_on_while_plugged_in "$stay_on" >/dev/null 2>&1 || true
+
+    if [ "$status" -eq 0 ]; then
+        record_pass "device hrm ($serial): $detail"
+    else
+        record_fail "device hrm ($serial): ${detail:-assertion failed}"
+    fi
+}
+
 # --- 7. optional device install and launch ----------------------------------
 echo
-if [ "${VERIFY_DEVICE:-0}" = "basic" ]; then
+device_mode="${VERIFY_DEVICE:-0}"
+if [ "$device_mode" = "basic" ] || [ "$device_mode" = "hrm" ]; then
     echo "== 7/7 basic device check (no install)"
     if ! command -v adb >/dev/null 2>&1; then
         record_fail "device basic: adb is not on PATH"
@@ -363,6 +586,13 @@ if [ "${VERIFY_DEVICE:-0}" = "basic" ]; then
         if [ -z "$serial" ]; then
             record_fail "device basic: no adb device attached"
         else
+            if [ "$device_mode" = "hrm" ]; then
+                # A sleeping screen is a killed app on Samsung. Wake it and bring the
+                # activity back before asserting, instead of failing on a dead process.
+                adb -s "$serial" shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+                adb -s "$serial" shell am start -W -n dev.rune.hello/dev.rune.RuneActivity >/dev/null 2>&1 || true
+                sleep 2
+            fi
             pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r')"
             svc="$(adb -s "$serial" shell dumpsys activity services dev.rune.hello 2>/dev/null)"
             tick="$(adb -s "$serial" logcat -d -t 500 2>/dev/null | grep 'I Rune.*tick=' | tail -n 1)"
@@ -372,6 +602,9 @@ if [ "${VERIFY_DEVICE:-0}" = "basic" ]; then
             [ -n "$tick" ] || reasons="$reasons no-tick"
             if [ -z "$reasons" ]; then
                 record_pass "device basic ($serial): pid=$pid, foreground service, $tick"
+                if [ "$device_mode" = "hrm" ]; then
+                    hrm_device_check "$serial"
+                fi
             else
                 record_fail "device basic ($serial):$reasons"
             fi
