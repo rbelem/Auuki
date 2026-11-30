@@ -105,11 +105,23 @@ impl SyncState {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
     ConnectRequested(Service),
+    /// Credentials were recovered from protected storage at startup. No network call is
+    /// needed, and no token crosses this event: only the non-secret account label.
+    Restored {
+        service: Service,
+        account: String,
+    },
     ConnectSucceeded {
         service: Service,
         account: String,
     },
     ConnectFailed {
+        service: Service,
+        error: SyncError,
+    },
+    /// A live connection lost its credentials, such as a rejected refresh. Unlike a failed
+    /// first connect this arrives from `Connected`, and any in-flight upload fails with it.
+    AuthFailed {
         service: Service,
         error: SyncError,
     },
@@ -126,9 +138,30 @@ pub enum Event {
         service: Service,
         error: SyncError,
     },
+    /// The provider accepted the FIT and is processing it asynchronously. The id is what
+    /// the shell polls.
+    UploadSubmitted {
+        service: Service,
+        upload_id: u64,
+    },
+    /// The backoff delay elapsed. Retry the queued upload while it stays `Loading`; unlike
+    /// `UploadRequested`, this exists because the slot is already Loading.
+    UploadRetry {
+        service: Service,
+        fit_path: PathBuf,
+    },
+    /// A poll found the upload still processing. The machine decides whether to poll again
+    /// or give up; the shell only reports the observation.
+    UploadProcessing {
+        service: Service,
+        upload_id: u64,
+        attempt: u32,
+    },
     UploadRateLimited {
         service: Service,
         retry_after_s: Option<u64>,
+        /// The queued upload. Backoff retries this path, so the entry survives the delay.
+        fit_path: PathBuf,
     },
 }
 
@@ -142,15 +175,27 @@ pub enum Effect {
     Disconnect(Service),
     /// Reread the FIT at this path at request time and upload it.
     UploadFit { service: Service, fit_path: PathBuf },
+    /// Poll this asynchronous upload. The shell reports the result as `UploadSucceeded`,
+    /// `UploadFailed`, or `UploadProcessing` for the next attempt.
+    PollUpload {
+        service: Service,
+        upload_id: u64,
+        attempt: u32,
+    },
     /// Retry the same queued upload after the delay. The upload stays `Loading`.
     BackOff {
         service: Service,
         retry_after_s: u64,
+        fit_path: PathBuf,
     },
 }
 
 /// Default wait when a 429 came without `Retry-After`.
 pub const DEFAULT_BACKOFF_S: u64 = 30;
+
+/// How many times one upload is polled before it counts as failed. Strava processes a FIT in
+/// seconds; ten polls cover a slow queue without polling forever.
+pub const MAX_UPLOAD_POLLS: u32 = 10;
 
 /// Pure reducer: `transition(state, event) -> (state, effects)`.
 pub fn transition(state: SyncState, event: Event) -> (SyncState, Vec<Effect>) {
@@ -177,6 +222,15 @@ pub fn transition(state: SyncState, event: Event) -> (SyncState, Vec<Effect>) {
             }
         }
 
+        Event::Restored { service, account } => {
+            let service = *service;
+            let slot = next.slot_mut(service);
+            if matches!(slot.auth, AuthState::Disconnected) {
+                slot.auth = AuthState::Connected;
+                slot.account = Some(account.clone());
+            }
+        }
+
         Event::ConnectSucceeded { service, account } => {
             let service = *service;
             let slot = next.slot_mut(service);
@@ -192,6 +246,19 @@ pub fn transition(state: SyncState, event: Event) -> (SyncState, Vec<Effect>) {
             if matches!(slot.auth, AuthState::Connecting) {
                 slot.auth = AuthState::Failed(error.clone());
                 slot.account = None;
+            }
+        }
+
+        Event::AuthFailed { service, error } => {
+            let service = *service;
+            let slot = next.slot_mut(service);
+            if matches!(slot.auth, AuthState::Connected | AuthState::Connecting) {
+                slot.auth = AuthState::Failed(error.clone());
+                slot.account = None;
+                if slot.upload == UploadState::Loading {
+                    slot.upload = UploadState::Fail;
+                    slot.remote_id = None;
+                }
             }
         }
 
@@ -239,9 +306,54 @@ pub fn transition(state: SyncState, event: Event) -> (SyncState, Vec<Effect>) {
             }
         }
 
+        Event::UploadRetry { service, fit_path } => {
+            let service = *service;
+            let slot = next.slot_mut(service);
+            if matches!(slot.auth, AuthState::Connected) && slot.upload == UploadState::Loading {
+                effects.push(Effect::UploadFit {
+                    service,
+                    fit_path: fit_path.clone(),
+                });
+            }
+        }
+
+        Event::UploadSubmitted { service, upload_id } => {
+            let service = *service;
+            let slot = next.slot_mut(service);
+            if slot.upload == UploadState::Loading {
+                effects.push(Effect::PollUpload {
+                    service,
+                    upload_id: *upload_id,
+                    attempt: 1,
+                });
+            }
+        }
+
+        Event::UploadProcessing {
+            service,
+            upload_id,
+            attempt,
+        } => {
+            let service = *service;
+            let slot = next.slot_mut(service);
+            if slot.upload == UploadState::Loading {
+                if *attempt >= MAX_UPLOAD_POLLS {
+                    slot.upload = UploadState::Fail;
+                    slot.remote_id = None;
+                } else {
+                    effects.push(Effect::PollUpload {
+                        service,
+                        upload_id: *upload_id,
+                        attempt: attempt.saturating_add(1),
+                    });
+                }
+            }
+        }
+
         Event::UploadRateLimited {
             service,
             retry_after_s,
+            fit_path,
         } => {
             let service = *service;
             let slot = next.slot_mut(service);
@@ -250,6 +362,7 @@ pub fn transition(state: SyncState, event: Event) -> (SyncState, Vec<Effect>) {
                 effects.push(Effect::BackOff {
                     service,
                     retry_after_s: retry_after_s.unwrap_or(DEFAULT_BACKOFF_S),
+                    fit_path: fit_path.clone(),
                 });
             }
         }

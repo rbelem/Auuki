@@ -4,8 +4,9 @@ mod common;
 
 use auuki_service::sync::http::{HttpResponse, Method};
 use auuki_service::sync::strava::{
-    oauth_transition, parse_upload, OAuthConfig, OAuthEffect, OAuthEvent, OAuthState, PkcePair,
-    StravaClient, StravaUploadStatus, TokenBundle, AUTHORIZE_URL, REQUIRED_SCOPES, UPLOAD_URL,
+    oauth_transition, parse_tokens, parse_upload, OAuthConfig, OAuthEffect, OAuthEvent, OAuthState,
+    PkcePair, StravaClient, StravaOAuth, StravaOAuthSettings, StravaUploadStatus, TokenBundle,
+    AUTHORIZE_URL, REQUIRED_SCOPES, TOKEN_URL, UPLOAD_URL,
 };
 use auuki_service::sync::SyncError;
 use common::{contains, ScratchFile, ScriptedTransport};
@@ -13,6 +14,7 @@ use common::{contains, ScratchFile, ScriptedTransport};
 const PROCESSING: &str = include_str!("fixtures/sync/strava_upload_processing.json");
 const READY: &str = include_str!("fixtures/sync/strava_upload_ready.json");
 const FAILED: &str = include_str!("fixtures/sync/strava_upload_failed.json");
+const TOKEN: &str = include_str!("fixtures/sync/strava_token_response.json");
 
 fn config() -> OAuthConfig {
     OAuthConfig::new("12345", "auuki://oauth")
@@ -113,6 +115,7 @@ fn an_exchange_stores_tokens_behind_a_redacted_debug() {
         access_token: "access-secret".to_owned(),
         refresh_token: Some("refresh-secret".to_owned()),
         expires_at: Some(1_800_000_000),
+        account: Some("Rider One".to_owned()),
     };
     let exchanging = oauth_transition(
         authorizing(),
@@ -230,4 +233,104 @@ fn debug_redacts_the_access_token_everywhere() {
     let debug = format!("{:?}", seen.last_request());
     assert!(!debug.contains("token-secret"));
     assert!(debug.contains("<redacted>"));
+}
+
+fn oauth_settings() -> StravaOAuthSettings {
+    StravaOAuthSettings::new(config(), "client-secret")
+}
+
+#[test]
+fn token_exchange_posts_the_code_and_pkce_verifier() {
+    let transport = ScriptedTransport::new(vec![HttpResponse::new(200, TOKEN.as_bytes().to_vec())]);
+    let seen = transport.clone();
+    let client = StravaOAuth::new(transport, oauth_settings());
+
+    let tokens = client
+        .exchange_code("code-1", "verifier-abc")
+        .expect("exchange");
+
+    assert_eq!(tokens.access_token, "access-secret");
+    assert_eq!(tokens.refresh_token.as_deref(), Some("refresh-secret"));
+    assert_eq!(tokens.expires_at, Some(1_800_000_000));
+    assert_eq!(tokens.account.as_deref(), Some("Rider One"));
+    assert!(!format!("{tokens:?}").contains("access-secret"));
+    assert!(!format!("{client:?}").contains("client-secret"));
+
+    let request = seen.last_request();
+    assert_eq!(request.method, Method::Post);
+    assert_eq!(request.url, TOKEN_URL);
+    assert_eq!(
+        request.header_value("content-type"),
+        Some("application/x-www-form-urlencoded")
+    );
+    assert!(contains(&request.body, b"grant_type=authorization_code"));
+    assert!(contains(&request.body, b"code=code-1"));
+    assert!(contains(&request.body, b"code_verifier=verifier-abc"));
+    assert!(contains(&request.body, b"client_id=12345"));
+}
+
+#[test]
+fn refresh_posts_the_stored_refresh_token() {
+    let transport = ScriptedTransport::new(vec![HttpResponse::new(200, TOKEN.as_bytes().to_vec())]);
+    let seen = transport.clone();
+    let client = StravaOAuth::new(transport, oauth_settings());
+
+    let tokens = client.refresh("refresh-secret").expect("refresh");
+
+    assert_eq!(tokens.access_token, "access-secret");
+    let request = seen.last_request();
+    assert_eq!(request.url, TOKEN_URL);
+    assert!(contains(&request.body, b"grant_type=refresh_token"));
+    assert!(contains(&request.body, b"refresh_token=refresh-secret"));
+}
+
+#[test]
+fn token_response_without_an_athlete_has_no_account_label() {
+    let body = br#"{"access_token":"a","expires_at":1800000000}"#;
+    let tokens = parse_tokens(body).expect("tokens");
+
+    assert_eq!(tokens.account, None);
+    assert_eq!(tokens.refresh_token, None);
+}
+
+#[test]
+fn a_refresh_machine_persists_the_new_bundle() {
+    let (refreshing, effects) =
+        oauth_transition(OAuthState::Connected, OAuthEvent::RefreshRequested);
+    assert_eq!(refreshing, OAuthState::Refreshing);
+    assert_eq!(effects, vec![OAuthEffect::RefreshTokens]);
+
+    let tokens = TokenBundle {
+        access_token: "new-access".to_owned(),
+        refresh_token: Some("new-refresh".to_owned()),
+        expires_at: Some(1_800_100_000),
+        account: Some("Rider One".to_owned()),
+    };
+    let (connected, effects) = oauth_transition(refreshing, OAuthEvent::Refreshed { tokens });
+    assert_eq!(connected, OAuthState::Connected);
+    assert!(matches!(
+        effects.as_slice(),
+        [OAuthEffect::PersistTokens(_)]
+    ));
+}
+
+#[test]
+fn a_restored_bundle_is_connected_without_opening_a_browser() {
+    let (state, effects) = oauth_transition(OAuthState::Disconnected, OAuthEvent::Restored);
+
+    assert_eq!(state, OAuthState::Connected);
+    assert!(effects.is_empty());
+}
+
+#[test]
+fn a_refresh_failure_is_recorded_not_retried_forever() {
+    let (failed, effects) = oauth_transition(
+        OAuthState::Refreshing,
+        OAuthEvent::RefreshFailed {
+            error: SyncError::Unauthorized,
+        },
+    );
+
+    assert_eq!(failed, OAuthState::Failed(SyncError::Unauthorized));
+    assert!(effects.is_empty());
 }
