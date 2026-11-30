@@ -173,6 +173,8 @@ fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
     assert_eq!(connected.devices[0].status, DeviceStatus::Connected);
     assert_eq!(connected.devices[0].name.as_deref(), Some(NAME));
 
+    // The link's beats are stored as a HeartRate SensorReading, then projected
+    // into metrics by resolve() — the tagged union end to end.
     let ServiceEventBody::Metrics(metrics) = harness.next().body else {
         panic!("the strap's first beat becomes a metric");
     };

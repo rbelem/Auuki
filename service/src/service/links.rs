@@ -15,42 +15,59 @@ use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody};
 use super::Core;
 
 impl Core {
-    /// A trainer sample is also a Controllable reading, so the metric merge sees the
+    /// A trainer tick is held as its own reading, so the metric merge sees the
     /// trainer's power, and its heart rate and cadence when FTMS carries them. The
     /// session reducer still owns auto-pause and auto-start.
     pub(super) fn trainer_power(&mut self, power: i32) {
-        let reading = self
-            .readings
-            .entry(DeviceRole::Controllable)
-            .or_insert(SensorReading {
-                role: DeviceRole::Controllable,
-                ..SensorReading::default()
-            });
-        reading.power_watts = Some(power);
+        match self.readings.entry(DeviceRole::Controllable) {
+            std::collections::hash_map::Entry::Occupied(mut entry) => {
+                if let SensorReading::Trainer { power_watts, .. } = entry.get_mut() {
+                    *power_watts = Some(power);
+                }
+            }
+            std::collections::hash_map::Entry::Vacant(entry) => {
+                entry.insert(SensorReading::Trainer {
+                    power_watts: Some(power),
+                    cadence_rpm: None,
+                    speed_kph: None,
+                    heart_rate_bpm: None,
+                });
+            }
+        }
         self.refresh_metrics();
     }
 
-    /// Record one role's report and republish the merged sample. Watts are stored
-    /// for every role; `resolve` ignores a field the role is not ranked for, which is
-    /// how a strap's 0 W stays out of the power tile.
+    /// Record one role link's report. Only a role with a codec can produce a
+    /// reading; an unimplemented role is ignored rather than fabricated as a
+    /// trainer value. A missing measurement leaves the value absent so a silent
+    /// higher-priority link cannot hide a live lower-priority one.
     pub(super) fn sensor_sample(&mut self, role: DeviceRole, sample: PowerSample) {
-        self.readings.insert(
-            role,
-            SensorReading {
-                role,
-                power_watts: Some(i32::from(sample.watts)),
-                cadence_rpm: sample.cadence_rpm.map(whole_rpm),
-                speed_kph: sample.speed_kph,
-                heart_rate_bpm: sample.heart_rate_bpm.map(u32::from),
+        let reading = match role {
+            DeviceRole::HeartRate => sample.heart_rate_bpm.map(|bpm| SensorReading::HeartRate {
+                bpm: u32::from(bpm),
+                rr_interval_s: Vec::new(),
+            }),
+            DeviceRole::SpeedCadence => match (sample.cadence_rpm, sample.speed_kph) {
+                (Some(cadence_rpm), Some(speed_kph)) => Some(SensorReading::SpeedCadence {
+                    cadence_rpm: whole_rpm(cadence_rpm),
+                    speed_kph,
+                }),
+                _ => None,
             },
-        );
-        self.refresh_metrics();
+            DeviceRole::PowerMeter => Some(SensorReading::Power {
+                watts: i32::from(sample.watts),
+            }),
+            _ => None,
+        };
+        if let Some(reading) = reading {
+            self.readings.insert(role, reading);
+            self.refresh_metrics();
+        }
     }
-
     /// Rebuild the live sample from what actually reported. Values no sensor owns
     /// (distance, slope) carry over from the previous sample.
     fn refresh_metrics(&mut self) {
-        let readings: Vec<SensorReading> = self.readings.values().copied().collect();
+        let readings: Vec<SensorReading> = self.readings.values().cloned().collect();
         let previous = self.metrics.unwrap_or_default();
         let mut metrics = resolve(&readings);
         metrics.distance_km = previous.distance_km;
