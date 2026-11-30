@@ -34,6 +34,10 @@ One second of ride data: power plus any companion metrics that arrived with it. 
 
 The current set of ride numbers shown to the rider, resolved from whichever role links and trainer readings are live. Metrics are a projection for display and recording, not a connection.
 
+## Activity
+
+The finished FIT file of a stopped ride. The activity belongs to the service, which writes it under private storage; a client only copies its bytes to a destination the rider chooses.
+
 ---
 
 Terms added during the native-migration grill. Add a term only when the group has agreed on its meaning; do not use this file as a spec or scratch pad.

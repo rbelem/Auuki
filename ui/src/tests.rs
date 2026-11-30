@@ -9,6 +9,8 @@ use protocol::{
     UiEvent,
 };
 
+mod ride_controls;
+
 fn event(seq: u64, body: ServiceEventBody) -> ServiceEvent {
     ServiceEvent {
         seq: Seq(seq),
@@ -482,6 +484,7 @@ fn wait_until(s: &mut State, done: impl Fn(&State) -> bool) -> bool {
     }
     false
 }
+
 #[test]
 fn the_small_stat_pager_cycles_through_four_stats_and_wraps() {
     let mut s = State::default();

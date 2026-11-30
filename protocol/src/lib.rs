@@ -20,6 +20,7 @@
 
 use std::error::Error;
 use std::fmt;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -166,6 +167,11 @@ pub struct SessionSnapshot {
     pub elapsed_s: f64,
     /// The last metrics sample, or `None` before the service has one.
     pub metrics: Option<Metrics>,
+    /// The finished FIT file from the last stopped ride, when the service wrote one.
+    /// The path is private to the app: a client copies the bytes to an export target
+    /// and never displays or logs it.
+    #[serde(default)]
+    pub activity: Option<PathBuf>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".

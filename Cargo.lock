@@ -461,6 +461,7 @@ dependencies = [
 name = "auuki-ui"
 version = "0.0.0"
 dependencies = [
+ "auuki-fit",
  "auuki-protocol",
  "auuki-service",
  "rune",

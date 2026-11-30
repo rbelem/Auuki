@@ -134,6 +134,23 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
         .iter()
         .any(|body| matches!(body, ServiceEventBody::Recording(RecordingState::Stopped))));
 
+    // The snapshot after the stop carries the finished file and a zeroed clock, so an
+    // attached client can offer to export it without guessing a path.
+    let stopped = bodies
+        .iter()
+        .rev()
+        .find_map(|body| match body {
+            ServiceEventBody::Snapshot(snapshot)
+                if snapshot.recording == RecordingState::Stopped =>
+            {
+                Some(snapshot)
+            }
+            _ => None,
+        })
+        .expect("the stop publishes a stopped snapshot");
+    assert_eq!(stopped.elapsed_s, 0.0);
+    assert_eq!(stopped.activity.as_deref(), Some(path.as_path()));
+
     std::fs::remove_dir_all(&dir).ok();
 }
 

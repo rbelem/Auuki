@@ -129,20 +129,26 @@ fn a_ride_started_and_stopped_writes_a_fit_file_at_the_host_destination() {
         &Command::SendCommand(SessionCommand::StopRecording),
     )
     .expect("stop");
-    // The core writes the file before it publishes the stopped state, so this is the barrier.
-    loop {
+    // The core writes the file before it publishes the stopped snapshot, so this is the
+    // barrier. The snapshot also carries the finished path the rider exports from.
+    let stopped = loop {
         match read_frame::<UiEvent>(&mut client).expect("event") {
             UiEvent::ServiceEvent(event) => {
-                if matches!(
-                    event.body,
-                    ServiceEventBody::Recording(RecordingState::Stopped)
-                ) {
-                    break;
+                if let ServiceEventBody::Snapshot(snapshot) = event.body
+                    && snapshot.recording == RecordingState::Stopped
+                {
+                    break snapshot;
                 }
             }
             UiEvent::Detached => panic!("service detached before the stop"),
         }
-    }
+    };
+    assert_eq!(stopped.elapsed_s, 0.0, "the stopped clock is 00:00");
+    assert_eq!(
+        stopped.activity.as_deref(),
+        Some(fit.as_path()),
+        "the snapshot names the activity the host wrote"
+    );
 
     service::stop();
     let bytes = std::fs::read(&fit).expect("the service wrote the activity");

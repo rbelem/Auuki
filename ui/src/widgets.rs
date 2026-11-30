@@ -1,33 +1,70 @@
 //! Shared chrome: the fixed bottom strip, page tab headers, connection switches and the
 //! small controls the screens repeat.
 
-use crate::design::{BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE};
+use crate::design::{
+    BORDER, BOTTOM_NAME, CHROME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE,
+};
+use crate::export::{self, SaveStatus};
 use crate::icons;
 use crate::protocol::{RecordingState, SessionCommand};
 use crate::{Screen, State, select_tab};
 use rune::{Color, El, Icon, col, el, icon, row, text};
 
-/// The 100 pt bar pinned to the bottom of every screen: workout name, play control and the
-/// three navigation tabs.
+/// The two-step stop control's view-local prompt. `Idle` offers Stop; `Confirm` asks
+/// before the ride is finalised.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum StopPrompt {
+    #[default]
+    Idle,
+    Confirm,
+}
+
+/// What the rider did to the stop control.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StopAction {
+    Ask,
+    Cancel,
+    Confirm,
+}
+
+/// The stop confirmation reducer. It is view-local: the service keeps owning the
+/// recording, so confirming only queues the command. A `Stopped` snapshot or recording
+/// event closes the prompt; the UI never writes `session.recording` itself.
+pub(crate) fn stop_prompt_transition(
+    prompt: StopPrompt,
+    action: StopAction,
+    recording: RecordingState,
+) -> (StopPrompt, Option<SessionCommand>) {
+    if recording == RecordingState::Stopped {
+        return (StopPrompt::Idle, None);
+    }
+    match (prompt, action) {
+        (StopPrompt::Confirm, StopAction::Cancel) => (StopPrompt::Idle, None),
+        (StopPrompt::Confirm, StopAction::Confirm) => {
+            (StopPrompt::Idle, Some(SessionCommand::StopRecording))
+        }
+        (StopPrompt::Confirm, StopAction::Ask) => (StopPrompt::Confirm, None),
+        (StopPrompt::Idle, StopAction::Ask) => (StopPrompt::Confirm, None),
+        (StopPrompt::Idle, StopAction::Cancel | StopAction::Confirm) => (StopPrompt::Idle, None),
+    }
+}
+
+/// The 100 pt bar pinned to the bottom of every screen: ride name or save status, the
+/// play control, the Stop or Save control and the three navigation tabs.
 pub fn bottom_bar(s: &State) -> El {
     let screen = s.screen;
+    let actions = if s.stop_prompt == StopPrompt::Confirm {
+        stop_confirmation()
+    } else {
+        ride_actions(s)
+    };
     col()
         .w_full()
         .h(100.0)
         .fill(crate::design::BG)
         .border_sides([1.0, 0.0, 0.0, 0.0], BORDER)
         .border_layout()
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .items_center()
-                .justify_between()
-                .pl(10.0)
-                .pr(12.0)
-                .child(text("DIJON").font(BOTTOM_NAME).color(WHITE))
-                .child(play_button(s)),
-        )
+        .child(actions)
         .child(
             row()
                 .w_full()
@@ -54,6 +91,128 @@ pub fn bottom_bar(s: &State) -> El {
                     Screen::Workouts,
                 )),
         )
+}
+
+/// The ride name, or the last save result, followed by the controls that apply to the
+/// service's current recording state.
+fn ride_actions(s: &State) -> El {
+    let mut controls = row().items_center().gap(8.0).child(play_button(s));
+    if s.session.recording != RecordingState::Stopped {
+        controls = controls.child(stop_button());
+    } else if s.session.activity.is_some() {
+        controls = controls.child(save_button());
+    }
+    row()
+        .w_full()
+        .grow(1.0)
+        .items_center()
+        .justify_between()
+        .pl(10.0)
+        .pr(12.0)
+        .child(
+            text(save_status_text(s))
+                .key("save-status")
+                .font(BOTTOM_NAME)
+                .color(save_status_color(s)),
+        )
+        .child(controls)
+}
+
+/// The word on the left of the action row. A finished activity's save result replaces the
+/// workout name; the private activity path is never part of it.
+pub(crate) fn save_status_text(s: &State) -> &'static str {
+    match s.save_status {
+        SaveStatus::Idle => "DIJON",
+        SaveStatus::Saved => "SAVED",
+        SaveStatus::Failed => "SAVE FAILED",
+    }
+}
+
+fn save_status_color(s: &State) -> Color {
+    match s.save_status {
+        SaveStatus::Failed => RED,
+        SaveStatus::Idle | SaveStatus::Saved => WHITE,
+    }
+}
+
+/// Stop is visible only while a recording is running or paused.
+fn stop_button() -> El {
+    icon(&icons::STOP, 24.0)
+        .key("ride-stop")
+        .role("button")
+        .label("Stop ride")
+        .focusable(true)
+        .color(WHITE)
+        .on_press(|s: &mut State| s.ride_stop(StopAction::Ask))
+}
+
+/// The confirmation row replaces the action row until the rider answers.
+fn stop_confirmation() -> El {
+    row()
+        .w_full()
+        .grow(1.0)
+        .items_center()
+        .justify_between()
+        .pl(10.0)
+        .pr(12.0)
+        .child(text("STOP RIDE?").font(BOTTOM_NAME).color(WHITE))
+        .child(
+            row()
+                .items_center()
+                .gap(10.0)
+                .child(text_button(
+                    "ride-stop-cancel",
+                    "Cancel stop",
+                    "CANCEL",
+                    |s: &mut State| s.ride_stop(StopAction::Cancel),
+                ))
+                .child(text_button(
+                    "ride-stop-confirm",
+                    "Confirm stop",
+                    "STOP",
+                    |s: &mut State| s.ride_stop(StopAction::Confirm),
+                )),
+        )
+}
+
+/// A stopped ride with a written FIT exposes the host's save dialog.
+fn save_button() -> El {
+    row()
+        .key("save-fit")
+        .role("button")
+        .label("Save FIT")
+        .focusable(true)
+        .h(32.0)
+        .px(10.0)
+        .radius(3.0)
+        .fill(CHROME)
+        .border(1.0, BORDER)
+        .border_layout()
+        .center()
+        .on_press_tx(export::request_save)
+        .child(text("SAVE").font(NAV_LABEL).color(WHITE))
+}
+
+fn text_button(
+    key: &'static str,
+    label: &'static str,
+    caption: &'static str,
+    on_press: fn(&mut State),
+) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .h(30.0)
+        .px(10.0)
+        .radius(3.0)
+        .fill(CHROME)
+        .border(1.0, BORDER)
+        .border_layout()
+        .center()
+        .on_press(on_press)
+        .child(text(caption).font(NAV_LABEL).color(WHITE))
 }
 
 fn nav_button(
