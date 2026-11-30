@@ -45,6 +45,30 @@ impl HttpTransport for ScriptedTransport {
     }
 }
 
+/// A scratch directory for credential and upload tests. Removed on drop.
+pub struct ScratchDir {
+    pub path: std::path::PathBuf,
+}
+
+impl ScratchDir {
+    pub fn new(tag: &str) -> Self {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("clock")
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("auuki-sync-{tag}-{}-{nanos}", std::process::id()));
+        std::fs::create_dir_all(&path).expect("scratch dir");
+        Self { path }
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
 /// A scratch file for upload tests. Removed on drop.
 pub struct ScratchFile {
     pub path: std::path::PathBuf,

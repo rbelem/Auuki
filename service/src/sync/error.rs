@@ -46,6 +46,24 @@ pub enum SyncError {
     },
     /// The OAuth redirect carried a state value that does not match the request.
     OAuthStateMismatch,
+    /// Strava accepted the file but its processing job reported an error.
+    UploadProcessing {
+        message: String,
+    },
+    /// The upload poll loop exhausted its attempts before a terminal status.
+    ProcessingTimeout,
+    /// OS entropy was unavailable while generating a PKCE verifier or state.
+    Entropy {
+        message: String,
+    },
+    /// A required OAuth setting (client id, secret or redirect URI) is missing.
+    Configuration {
+        message: String,
+    },
+    /// Protected credential storage failed. The message names a path, never a secret.
+    Credential {
+        message: String,
+    },
     /// The event is not legal in the current state.
     InvalidState,
 }
@@ -67,6 +85,13 @@ impl fmt::Display for SyncError {
                 write!(f, "read FIT {}: {message}", path.display())
             }
             SyncError::OAuthStateMismatch => write!(f, "oauth state did not match the request"),
+            SyncError::UploadProcessing { message } => {
+                write!(f, "upload processing failed: {message}")
+            }
+            SyncError::ProcessingTimeout => write!(f, "upload did not finish processing in time"),
+            SyncError::Entropy { message } => write!(f, "OS entropy unavailable: {message}"),
+            SyncError::Configuration { message } => write!(f, "sync configuration: {message}"),
+            SyncError::Credential { message } => write!(f, "credential storage: {message}"),
             SyncError::InvalidState => write!(f, "transition is not legal in this state"),
         }
     }

@@ -1,19 +1,15 @@
-//! Strava scaffold: the OAuth state machine and the upload object.
+//! Strava OAuth, token refresh and the asynchronous upload object.
 //!
-//! The slice deliberately stops short of two pieces that need platform work:
+//! The machine owns the parts that must not be retried on a guess:
 //!
-//! * **PKCE generation.** The machine accepts a verifier/challenge pair and validates the
-//!   returned `state`; producing an S256 challenge needs a SHA-256 implementation and a
-//!   platform browser handoff, which is follow-up work. [OAuthEffect::OpenAuthorization]
-//!   carries the URL the shell opens.
-//! * **Token exchange and refresh.** [OAuthEffect::ExchangeCode] hands the code and verifier
-//!   to the shell; the token endpoint response becomes [OAuthEvent::Exchanged]. Refreshing an
-//!   expired token and persisting the bundle in platform-protected storage are follow-up.
-//!
-//! The upload path is implemented against the same HTTP seam as Intervals.icu, but Strava
-//! uploads are asynchronous: `submit_upload` returns a processing object, and the caller must
-//! poll `poll_upload` until [StravaUploadStatus::Ready] or [StravaUploadStatus::Failed].
-//! Wiring that polling loop into the sync state machine is follow-up.
+//! * **PKCE and state.** [crate::sync::pkce] produces the verifier/challenge pair and the CSRF
+//!   state; the machine accepts them and refuses a redirect whose state does not match.
+//! * **Token exchange and refresh.** [StravaOAuth] turns an authorization code plus verifier
+//!   into a [TokenBundle], and turns a refresh token into a fresh bundle. The shell persists
+//!   the bundle through [crate::sync::credentials].
+//! * **Asynchronous upload.** Strava answers a submit with a processing object. The caller
+//!   polls until [StravaUploadStatus::Ready] or [StravaUploadStatus::Failed]; the sync machine
+//!   owns that loop (see crate::sync::state), this module only speaks to the endpoint.
 //!
 //! Scopes are `activity:write` and `activity:read_all`. The PWA only requested
 //! `activity:write`, which is why it could never download a completed ride.
@@ -21,7 +17,7 @@
 use std::fmt;
 use std::path::Path;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::sync::error::SyncError;
 use crate::sync::http::{
@@ -29,7 +25,10 @@ use crate::sync::http::{
     HttpTransport, MultipartPart,
 };
 
+pub use crate::sync::pkce::PkcePair;
+
 pub const AUTHORIZE_URL: &str = "https://www.strava.com/oauth/authorize";
+pub const TOKEN_URL: &str = "https://www.strava.com/oauth/token";
 pub const UPLOAD_URL: &str = "https://www.strava.com/api/v3/uploads";
 pub const REQUIRED_SCOPES: [&str; 2] = ["activity:write", "activity:read_all"];
 const MULTIPART_BOUNDARY: &str = "auuki-strava-boundary-k3Jd8QpLmN0r";
@@ -50,28 +49,17 @@ impl OAuthConfig {
     }
 }
 
-/// A code verifier and its S256 challenge, produced by the platform shell.
-#[derive(Clone, PartialEq, Eq)]
-pub struct PkcePair {
-    pub verifier: String,
-    pub challenge: String,
-}
-
-impl fmt::Debug for PkcePair {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PkcePair")
-            .field("verifier", &"<redacted>")
-            .field("challenge", &self.challenge)
-            .finish()
-    }
-}
-
-/// The tokens an exchange returns. Debug never prints them.
-#[derive(Clone, PartialEq, Eq)]
+/// The tokens an exchange or refresh returns. Debug never prints them.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TokenBundle {
     pub access_token: String,
+    #[serde(default)]
     pub refresh_token: Option<String>,
+    #[serde(default)]
     pub expires_at: Option<u64>,
+    /// A non-secret label for the connected athlete, when the response carried one.
+    #[serde(default)]
+    pub account: Option<String>,
 }
 
 impl fmt::Debug for TokenBundle {
@@ -80,6 +68,7 @@ impl fmt::Debug for TokenBundle {
             .field("access_token", &"<redacted>")
             .field("refresh_token", &"<redacted>")
             .field("expires_at", &self.expires_at)
+            .field("account", &self.account)
             .finish()
     }
 }
@@ -98,6 +87,7 @@ pub enum OAuthState {
     Exchanging {
         verifier: String,
     },
+    Refreshing,
     Connected,
     Failed(SyncError),
 }
@@ -119,6 +109,16 @@ pub enum OAuthEvent {
     ExchangeFailed {
         error: SyncError,
     },
+    /// A stored bundle was found on startup, before any token is used.
+    Restored,
+    /// The access token is missing or expired; the shell reloads the refresh token.
+    RefreshRequested,
+    Refreshed {
+        tokens: TokenBundle,
+    },
+    RefreshFailed {
+        error: SyncError,
+    },
     Disconnect,
 }
 
@@ -129,6 +129,9 @@ pub enum OAuthEffect {
     OpenAuthorization { url: String },
     /// POST the code and verifier to Strava's token endpoint.
     ExchangeCode { code: String, verifier: String },
+    /// POST the stored refresh token to Strava's token endpoint. The token is loaded from
+    /// protected storage, not carried in this effect.
+    RefreshTokens,
     /// Persist the bundle in platform-protected storage.
     PersistTokens(TokenBundle),
     /// Drop the stored bundle.
@@ -147,6 +150,7 @@ impl fmt::Debug for OAuthEffect {
                 .field("code", &"<redacted>")
                 .field("verifier", &"<redacted>")
                 .finish(),
+            OAuthEffect::RefreshTokens => f.write_str("RefreshTokens"),
             OAuthEffect::PersistTokens(tokens) => {
                 f.debug_tuple("PersistTokens").field(tokens).finish()
             }
@@ -222,6 +226,34 @@ pub fn oauth_transition(state: OAuthState, event: OAuthEvent) -> (OAuthState, Ve
             _ => state,
         },
 
+        // A bundle was loaded from protected storage. Nothing to send; the shell can now
+        // refresh it or use its access token.
+        OAuthEvent::Restored => match state {
+            OAuthState::Disconnected => OAuthState::Connected,
+            _ => state,
+        },
+
+        OAuthEvent::RefreshRequested => match state {
+            OAuthState::Connected => {
+                effects.push(OAuthEffect::RefreshTokens);
+                OAuthState::Refreshing
+            }
+            _ => state,
+        },
+
+        OAuthEvent::Refreshed { tokens } => match state {
+            OAuthState::Refreshing => {
+                effects.push(OAuthEffect::PersistTokens(tokens));
+                OAuthState::Connected
+            }
+            _ => state,
+        },
+
+        OAuthEvent::RefreshFailed { error } => match state {
+            OAuthState::Refreshing => OAuthState::Failed(error),
+            _ => state,
+        },
+
         OAuthEvent::Disconnect => {
             if matches!(state, OAuthState::Disconnected) {
                 state
@@ -233,6 +265,146 @@ pub fn oauth_transition(state: OAuthState, event: OAuthEvent) -> (OAuthState, Ve
     };
 
     (next, effects)
+}
+
+/// The parts of a Strava app registration the token endpoint needs. The client secret is
+/// redacted in Debug: it is a credential even when the mobile app ships it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct StravaOAuthSettings {
+    pub config: OAuthConfig,
+    pub client_secret: String,
+}
+
+impl StravaOAuthSettings {
+    pub fn new(config: OAuthConfig, client_secret: impl Into<String>) -> Self {
+        Self {
+            config,
+            client_secret: client_secret.into(),
+        }
+    }
+}
+
+impl fmt::Debug for StravaOAuthSettings {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StravaOAuthSettings")
+            .field("config", &self.config)
+            .field("client_secret", &"<redacted>")
+            .finish()
+    }
+}
+
+/// Calls Strava's token endpoint. One instance per exchange or refresh; the access token it
+/// returns goes straight to protected storage through the shell.
+pub struct StravaOAuth<T> {
+    transport: T,
+    settings: StravaOAuthSettings,
+}
+
+impl<T> StravaOAuth<T> {
+    pub fn new(transport: T, settings: StravaOAuthSettings) -> Self {
+        Self {
+            transport,
+            settings,
+        }
+    }
+}
+
+impl<T: HttpTransport> StravaOAuth<T> {
+    /// Exchange an authorization code plus the PKCE verifier for a token bundle.
+    pub fn exchange_code(&self, code: &str, verifier: &str) -> Result<TokenBundle, SyncError> {
+        let pairs = [
+            ("client_id", self.settings.config.client_id.as_str()),
+            ("client_secret", self.settings.client_secret.as_str()),
+            ("code", code),
+            ("grant_type", "authorization_code"),
+            ("code_verifier", verifier),
+        ];
+        self.post_form(&pairs)
+    }
+
+    /// Exchange a stored refresh token for a fresh bundle.
+    pub fn refresh(&self, refresh_token: &str) -> Result<TokenBundle, SyncError> {
+        let pairs = [
+            ("client_id", self.settings.config.client_id.as_str()),
+            ("client_secret", self.settings.client_secret.as_str()),
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+        ];
+        self.post_form(&pairs)
+    }
+
+    fn post_form(&self, pairs: &[(&str, &str)]) -> Result<TokenBundle, SyncError> {
+        let body = form_body(pairs);
+        let request = HttpRequest::post(TOKEN_URL)
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .body(body);
+        let response = self.transport.send(request)?;
+        check_status(&response)?;
+        parse_tokens(&response.body)
+    }
+}
+
+impl<T> fmt::Debug for StravaOAuth<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StravaOAuth")
+            .field("settings", &self.settings)
+            .finish()
+    }
+}
+
+#[derive(Deserialize)]
+struct RawTokenResponse {
+    access_token: String,
+    #[serde(default)]
+    refresh_token: Option<String>,
+    #[serde(default)]
+    expires_at: Option<u64>,
+    #[serde(default)]
+    athlete: Option<RawAthlete>,
+}
+
+#[derive(Deserialize)]
+struct RawAthlete {
+    #[serde(default)]
+    id: Option<u64>,
+    #[serde(default)]
+    firstname: Option<String>,
+    #[serde(default)]
+    lastname: Option<String>,
+}
+
+/// Parse the token endpoint's response into the bundle the store persists.
+pub fn parse_tokens(bytes: &[u8]) -> Result<TokenBundle, SyncError> {
+    let raw: RawTokenResponse = parse_json(bytes)?;
+    let account = raw.athlete.and_then(|athlete| {
+        let name = [athlete.firstname, athlete.lastname]
+            .into_iter()
+            .flatten()
+            .map(|part| part.trim().to_owned())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if !name.is_empty() {
+            Some(name)
+        } else {
+            athlete.id.map(|id| id.to_string())
+        }
+    });
+    Ok(TokenBundle {
+        access_token: raw.access_token,
+        refresh_token: raw.refresh_token,
+        expires_at: raw.expires_at,
+        account,
+    })
+}
+
+fn form_body(pairs: &[(&str, &str)]) -> Vec<u8> {
+    pairs
+        .iter()
+        .map(|(name, value)| format!("{}={}", encode_component(name), encode_component(value)))
+        .collect::<Vec<_>>()
+        .join("&")
+        .into_bytes()
 }
 
 /// The asynchronous upload object Strava returns from `POST /uploads` and `GET /uploads/{id}`.

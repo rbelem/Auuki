@@ -1,0 +1,12 @@
+{
+  "token_type": "Bearer",
+  "expires_at": 1800000000,
+  "expires_in": 21600,
+  "refresh_token": "refresh-secret",
+  "access_token": "access-secret",
+  "athlete": {
+    "id": 42,
+    "firstname": "Rider",
+    "lastname": "One"
+  }
+}

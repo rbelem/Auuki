@@ -158,6 +158,14 @@ pub trait HttpTransport {
     fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError>;
 }
 
+/// A borrowed transport is a transport. One shell can own the client and hand each provider a
+/// reference, so a provider never takes ownership of the connection.
+impl<T: HttpTransport + ?Sized> HttpTransport for &T {
+    fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+        (**self).send(request)
+    }
+}
+
 /// Turn a response into a typed error when it is not a success.
 pub fn check_status(response: &HttpResponse) -> Result<(), SyncError> {
     match response.status {

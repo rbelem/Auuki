@@ -171,6 +171,7 @@ fn a_rate_limit_backs_off_without_dropping_the_queue() {
         Event::UploadRateLimited {
             service: Service::IntervalsIcu,
             retry_after_s: Some(12),
+            fit_path: PathBuf::from("/rides/today.fit"),
         },
     );
 
@@ -183,6 +184,7 @@ fn a_rate_limit_backs_off_without_dropping_the_queue() {
         vec![Effect::BackOff {
             service: Service::IntervalsIcu,
             retry_after_s: 12,
+            fit_path: PathBuf::from("/rides/today.fit"),
         }]
     );
 }
@@ -194,6 +196,7 @@ fn a_rate_limit_without_a_header_uses_the_default_backoff() {
         Event::UploadRateLimited {
             service: Service::Strava,
             retry_after_s: None,
+            fit_path: PathBuf::from("/rides/today.fit"),
         },
     );
 
@@ -203,6 +206,7 @@ fn a_rate_limit_without_a_header_uses_the_default_backoff() {
         vec![Effect::BackOff {
             service: Service::Strava,
             retry_after_s: auuki_service::sync::state::DEFAULT_BACKOFF_S,
+            fit_path: PathBuf::from("/rides/today.fit"),
         }]
     );
 }
@@ -292,6 +296,10 @@ fn no_event_breaks_an_invariant_from_any_reachable_state() {
                 service,
                 error: SyncError::Unauthorized,
             },
+            Event::AuthFailed {
+                service,
+                error: SyncError::Unauthorized,
+            },
             Event::DisconnectRequested(service),
             Event::UploadRequested {
                 service,
@@ -308,6 +316,20 @@ fn no_event_breaks_an_invariant_from_any_reachable_state() {
             Event::UploadRateLimited {
                 service,
                 retry_after_s: Some(5),
+                fit_path: PathBuf::from("/rides/today.fit"),
+            },
+            Event::UploadRetry {
+                service,
+                fit_path: PathBuf::from("/rides/today.fit"),
+            },
+            Event::UploadSubmitted {
+                service,
+                upload_id: 7,
+            },
+            Event::UploadProcessing {
+                service,
+                upload_id: 7,
+                attempt: 1,
             },
         ]);
     }
@@ -322,4 +344,131 @@ fn no_event_breaks_an_invariant_from_any_reachable_state() {
             );
         }
     }
+}
+
+#[test]
+fn a_submitted_strava_upload_starts_the_poll_loop() {
+    let (state, effects) = transition(
+        loading(Service::Strava),
+        Event::UploadSubmitted {
+            service: Service::Strava,
+            upload_id: 16_486_788,
+        },
+    );
+
+    assert_eq!(state.slot(Service::Strava).upload, UploadState::Loading);
+    assert_eq!(
+        effects,
+        vec![Effect::PollUpload {
+            service: Service::Strava,
+            upload_id: 16_486_788,
+            attempt: 1,
+        }]
+    );
+}
+
+#[test]
+fn a_processing_poll_increments_the_attempt() {
+    let (state, effects) = transition(
+        loading(Service::Strava),
+        Event::UploadProcessing {
+            service: Service::Strava,
+            upload_id: 16_486_788,
+            attempt: 1,
+        },
+    );
+
+    assert_eq!(state.slot(Service::Strava).upload, UploadState::Loading);
+    assert_eq!(
+        effects,
+        vec![Effect::PollUpload {
+            service: Service::Strava,
+            upload_id: 16_486_788,
+            attempt: 2,
+        }]
+    );
+}
+
+#[test]
+fn the_poll_loop_ends_in_a_terminal_state() {
+    let (failed, effects) = transition(
+        loading(Service::Strava),
+        Event::UploadProcessing {
+            service: Service::Strava,
+            upload_id: 16_486_788,
+            attempt: auuki_service::sync::state::MAX_UPLOAD_POLLS,
+        },
+    );
+    assert_eq!(failed.slot(Service::Strava).upload, UploadState::Fail);
+    assert!(effects.is_empty());
+
+    let (succeeded, effects) = transition(
+        loading(Service::Strava),
+        Event::UploadSucceeded {
+            service: Service::Strava,
+            remote_id: "987654321".to_owned(),
+        },
+    );
+    assert_eq!(succeeded.slot(Service::Strava).upload, UploadState::Success);
+    assert_eq!(
+        succeeded.slot(Service::Strava).remote_id.as_deref(),
+        Some("987654321")
+    );
+    assert!(effects.is_empty());
+}
+
+#[test]
+fn restored_credentials_mark_the_service_connected_without_a_network_call() {
+    let (state, effects) = transition(
+        SyncState::new(),
+        Event::Restored {
+            service: Service::Strava,
+            account: "Rider One".to_owned(),
+        },
+    );
+
+    assert_eq!(state.slot(Service::Strava).auth, AuthState::Connected);
+    assert_eq!(
+        state.slot(Service::Strava).account.as_deref(),
+        Some("Rider One")
+    );
+    assert!(effects.is_empty());
+}
+
+#[test]
+fn a_backoff_retry_keeps_the_slot_loading_and_rereads_the_path() {
+    let path = PathBuf::from("/rides/today.fit");
+    let (state, effects) = transition(
+        loading(Service::Strava),
+        Event::UploadRetry {
+            service: Service::Strava,
+            fit_path: path.clone(),
+        },
+    );
+
+    assert_eq!(state.slot(Service::Strava).upload, UploadState::Loading);
+    assert_eq!(
+        effects,
+        vec![Effect::UploadFit {
+            service: Service::Strava,
+            fit_path: path,
+        }]
+    );
+}
+
+#[test]
+fn a_rejected_refresh_fails_the_connection_and_the_in_flight_upload() {
+    let (state, effects) = transition(
+        loading(Service::Strava),
+        Event::AuthFailed {
+            service: Service::Strava,
+            error: SyncError::Unauthorized,
+        },
+    );
+
+    let slot = state.slot(Service::Strava);
+    assert_eq!(slot.auth, AuthState::Failed(SyncError::Unauthorized));
+    assert_eq!(slot.upload, UploadState::Fail);
+    assert_eq!(slot.account, None);
+    assert!(effects.is_empty());
 }
