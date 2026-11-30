@@ -55,6 +55,12 @@ pub(crate) fn request_save(s: &mut State, tx: &mut Tx) {
     let Some(source) = s.session().activity.clone() else {
         return;
     };
+    request_save_from(s, tx, source);
+}
+
+/// Save one activity's private FIT file through the host's save dialog. The history list
+/// uses this for a ride that is no longer the last finished one.
+pub(crate) fn request_save_from(s: &mut State, tx: &mut Tx, source: std::path::PathBuf) {
     s.save_status = SaveStatus::Idle;
     tx.pick_save_file(save_options(), move |s: &mut State, answer, _tx| {
         s.save_status = save_answer(&source, answer);

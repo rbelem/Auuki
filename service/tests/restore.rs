@@ -236,6 +236,7 @@ impl CoreHarness {
                     fit,
                     credentials: None,
                     workouts: None,
+                    activities: None,
                 },
                 None,
                 None,

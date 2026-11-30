@@ -99,6 +99,8 @@ impl Core {
             workouts: self.workouts.wire(),
             timeline: self.timeline_wire(),
             series: self.series.points().to_vec(),
+            history: self.history.history(),
+            planned: self.planned.clone(),
         }
     }
 

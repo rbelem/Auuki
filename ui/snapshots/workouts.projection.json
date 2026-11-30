@@ -34,13 +34,318 @@
       "role": "label"
     },
     {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-planned-refresh",
+      "name": "Refresh planned workouts",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "planned-i9001",
+      "name": "Select planned workout Sweet Spot 3x12",
+      "role": "button"
+    },
+    {
       "actions": ["scroll-into-view"],
-      "name": "You have no planned workouts for today.",
+      "name": "2026-11-30",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60 min",
       "role": "label"
     },
     {
       "actions": ["scroll-into-view"],
       "name": "ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "activity-activity-1",
+      "name": "Open activity Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "45:00",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "21.40 km",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "196 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "STARTED",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "2026-11-29 18:04",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "DURATION",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "45:00 (2700 s)",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "DISTANCE",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "21.40 km",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "AVG POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "196 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "MAX POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "412 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "AVG HR",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "141 bpm",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "MAX HR",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "172 bpm",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LAPS",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-lap-activity-1-0",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LAP 1",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "15:00",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "190 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "380 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "138 bpm",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-lap-activity-1-1",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LAP 2",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "15:00",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "202 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "412 W",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "144 bpm",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER ZONES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-0",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z1",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-1",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z2",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-2",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z3",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-3",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z4",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-4",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z5",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-5",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z6",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "activity-zone-activity-1-6",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "1m",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Z7",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "activity-export-activity-1",
+      "name": "Export ride Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "EXPORT",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "activity-delete-activity-1",
+      "name": "Delete ride Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "DELETE",
       "role": "label"
     },
     {
@@ -272,6 +577,31 @@
       "text": "PLANNED"
     },
     {
+      "key": "workouts-planned-refresh",
+      "label": "Refresh planned workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "planned-i9001",
+      "label": "Select planned workout Sweet Spot 3x12",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "Sweet Spot 3x12"
+    },
+    {
+      "role": "text",
+      "text": "2026-11-30"
+    },
+    {
+      "role": "text",
+      "text": "60 min"
+    },
+    {
       "role": "group"
     },
     {
@@ -285,7 +615,38 @@
     },
     {
       "role": "text",
-      "text": "You have no planned workouts for today."
+      "text": "ACTIVITIES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "activity-activity-1",
+      "label": "Open activity Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "Ride 2026-11-29 18:04"
+    },
+    {
+      "role": "text",
+      "text": "2026-11-29 18:04"
+    },
+    {
+      "role": "text",
+      "text": "45:00"
+    },
+    {
+      "role": "text",
+      "text": "21.40 km"
+    },
+    {
+      "role": "text",
+      "text": "196 W"
     },
     {
       "role": "group"
@@ -295,7 +656,271 @@
     },
     {
       "role": "text",
-      "text": "ACTIVITIES"
+      "text": "STARTED"
+    },
+    {
+      "role": "text",
+      "text": "2026-11-29 18:04"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "DURATION"
+    },
+    {
+      "role": "text",
+      "text": "45:00 (2700 s)"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "DISTANCE"
+    },
+    {
+      "role": "text",
+      "text": "21.40 km"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "AVG POWER"
+    },
+    {
+      "role": "text",
+      "text": "196 W"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "MAX POWER"
+    },
+    {
+      "role": "text",
+      "text": "412 W"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "AVG HR"
+    },
+    {
+      "role": "text",
+      "text": "141 bpm"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "MAX HR"
+    },
+    {
+      "role": "text",
+      "text": "172 bpm"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LAPS"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "activity-lap-activity-1-0",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LAP 1"
+    },
+    {
+      "role": "text",
+      "text": "15:00"
+    },
+    {
+      "role": "text",
+      "text": "190 W"
+    },
+    {
+      "role": "text",
+      "text": "380 W"
+    },
+    {
+      "role": "text",
+      "text": "138 bpm"
+    },
+    {
+      "key": "activity-lap-activity-1-1",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LAP 2"
+    },
+    {
+      "role": "text",
+      "text": "15:00"
+    },
+    {
+      "role": "text",
+      "text": "202 W"
+    },
+    {
+      "role": "text",
+      "text": "412 W"
+    },
+    {
+      "role": "text",
+      "text": "144 bpm"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "POWER ZONES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "activity-zone-activity-1-0",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z1"
+    },
+    {
+      "key": "activity-zone-activity-1-1",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z2"
+    },
+    {
+      "key": "activity-zone-activity-1-2",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z3"
+    },
+    {
+      "key": "activity-zone-activity-1-3",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z4"
+    },
+    {
+      "key": "activity-zone-activity-1-4",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z5"
+    },
+    {
+      "key": "activity-zone-activity-1-5",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z6"
+    },
+    {
+      "key": "activity-zone-activity-1-6",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "1m"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Z7"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "activity-export-activity-1",
+      "label": "Export ride Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "EXPORT"
+    },
+    {
+      "key": "activity-delete-activity-1",
+      "label": "Delete ride Ride 2026-11-29 18:04",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "DELETE"
     },
     {
       "role": "group"

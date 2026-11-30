@@ -24,6 +24,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub mod activity;
+pub mod planned;
 pub mod series;
 pub mod settings;
 pub mod sync;
@@ -39,6 +41,10 @@ pub use sync::{
     DownloadedActivity, ServiceSync, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
     SyncUploadState,
 };
+
+// Additive re-exports for the activity-history and planned-workout slices.
+pub use activity::{ActivityHistory, ActivitySummary, POWER_ZONE_COUNT};
+pub use planned::{PlannedWorkout, PlannedWorkouts};
 
 // Additive re-exports for the workout slice. No existing wire name changes.
 pub use workout::{
@@ -178,6 +184,11 @@ pub enum ServiceEventBody {
     /// The interval clock and coach text of the workout being ridden. Sent on start,
     /// on every interval boundary, on a text change and once per started second.
     WorkoutTimeline(WorkoutTimeline),
+    /// The planned workouts from the rider's Intervals.icu calendar. Sent whole, so a
+    /// view cannot show a half-updated list.
+    Planned(PlannedWorkouts),
+    /// The recorded-ride history after a stop, a delete, or a load. Sent whole.
+    Activities(ActivityHistory),
 }
 
 /// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may
@@ -294,6 +305,13 @@ pub struct SessionSnapshot {
     /// immediately from this; a live client appends as samples arrive.
     #[serde(default)]
     pub series: Vec<SeriesPoint>,
+    /// Recorded rides, newest first, with the summary and report data the list and the
+    /// RIDE REPORT tab draw.
+    #[serde(default)]
+    pub history: ActivityHistory,
+    /// The planned workouts around today, with the one selected event.
+    #[serde(default)]
+    pub planned: PlannedWorkouts,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".
@@ -473,6 +491,15 @@ pub enum SessionCommand {
     NextInterval,
     /// Select a library workout by id. The selection survives an attach.
     SelectWorkout {
+        id: String,
+    },
+    /// Select one planned workout and load its structured steps into the library as the
+    /// active workout. A planned event with no steps is rejected.
+    SelectPlanned {
+        id: String,
+    },
+    /// Delete a recorded ride: its FIT file and its history summary.
+    DeleteActivity {
         id: String,
     },
     /// Bring a ZWO document onto the device. The service parses it before it

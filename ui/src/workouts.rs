@@ -5,7 +5,7 @@
 //! directory is an honest empty state, and a malformed file stays a row with its
 //! error instead of hiding the valid ones.
 
-use rune::{El, FileDialogOptions, FileHandleResult, ScrollSpec, Tx, col, el, icon, row, text};
+use rune::{El, FileDialogOptions, FileHandleResult, ScrollSpec, Tx, col, el, row, text};
 
 use crate::State;
 use crate::design::{
@@ -13,11 +13,12 @@ use crate::design::{
     WORKOUT_DURATION, WORKOUT_NAME, WORKOUT_TYPE, YELLOW, ZONE_BLUE, ZONE_GRAY, ZONE_ORANGE,
     ZONE_RED,
 };
-use crate::icons;
 use crate::protocol::{PlanTarget, SessionCommand, WorkoutPlan, WorkoutSummary};
 use crate::widgets;
 
+pub(crate) mod activity;
 pub(crate) mod editor;
+mod planned;
 pub use editor::Editor;
 
 /// The three page tabs. Only the library and editor have content; the report is an
@@ -36,6 +37,10 @@ pub struct WorkoutsState {
     pub tab: WorkoutsTab,
     pub editor: editor::Editor,
     pub error: Option<String>,
+    /// The recorded-ride row the ACTIVITIES list expanded, if any.
+    pub expanded_activity: Option<String>,
+    /// The ride the RIDE REPORT tab draws.
+    pub report: Option<String>,
 }
 
 impl Default for WorkoutsState {
@@ -44,6 +49,8 @@ impl Default for WorkoutsState {
             tab: WorkoutsTab::Library,
             editor: editor::Editor::new(),
             error: None,
+            expanded_activity: None,
+            report: None,
         }
     }
 }
@@ -64,7 +71,7 @@ pub fn view(s: &State) -> El {
                 .child(match s.workouts.tab {
                     WorkoutsTab::Library => library(s),
                     WorkoutsTab::Editor => editor::view(s),
-                    WorkoutsTab::Report => report(),
+                    WorkoutsTab::Report => activity::report(s),
                 }),
         )
         .child(widgets::bottom_bar(s))
@@ -102,9 +109,10 @@ fn library(s: &State) -> El {
     let library = &s.session.workouts;
     let mut page = col()
         .w_full()
-        .child(planned())
+        .child(planned::view(s))
         .child(el().h(20.0))
         .child(section_header("ACTIVITIES"))
+        .child(activity::list(s))
         .child(el().h(20.0))
         .child(library_header());
     if let Some(error) = &s.workouts.error {
@@ -131,43 +139,6 @@ fn library(s: &State) -> El {
         page = page.child(workout_row(s, summary));
     }
     page
-}
-
-fn planned() -> El {
-    col()
-        .w_full()
-        .child(
-            row()
-                .w_full()
-                .h(58.0)
-                .items_center()
-                .justify_between()
-                .pl(10.0)
-                .border_sides([0.0, 0.0, 1.0, 0.0], BORDER)
-                .border_layout()
-                .child(text("PLANNED").font(SECTION_HEADING).color(GRAY))
-                .child(
-                    row()
-                        .items_center()
-                        .gap(15.0)
-                        .pr(34.0)
-                        .child(icon(&icons::INTERVALS, 24.0).color(WHITE))
-                        .child(el().size(10.0, 10.0).radius(5.0).fill(GRAY)),
-                ),
-        )
-        .child(
-            row()
-                .w_full()
-                .h(57.0)
-                .center()
-                .border_sides([0.0, 0.0, 1.0, 0.0], BORDER)
-                .border_layout()
-                .child(
-                    text("You have no planned workouts for today.")
-                        .font(PLANNED_MESSAGE)
-                        .color(WHITE),
-                ),
-        )
 }
 
 fn library_header() -> El {
@@ -397,16 +368,6 @@ fn empty_state(title: &'static str, message: &'static str) -> El {
         .gap(8.0)
         .child(text(title).font(SECTION_HEADING).color(WHITE))
         .child(text(message).font(PLANNED_MESSAGE).color(GRAY))
-}
-
-fn report() -> El {
-    col()
-        .w_full()
-        .child(section_header("RIDE REPORT"))
-        .child(empty_state(
-            "NO RIDE REPORT YET",
-            "Finish a recorded ride to build its report.",
-        ))
 }
 
 pub fn select_workout(s: &mut State, id: &str) {

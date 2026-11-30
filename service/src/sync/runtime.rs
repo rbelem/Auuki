@@ -14,13 +14,14 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 
-use auuki_protocol::SyncSnapshot;
+use auuki_protocol::{PlannedWorkouts, SyncSnapshot};
 
 use crate::service::CoreMsg;
 use crate::sync::callback::CallbackHandle;
 use crate::sync::credentials::{CredentialStore, FileCredentialStore};
 use crate::sync::error::SyncError;
 use crate::sync::http::HttpTransport;
+use crate::sync::intervals::{select_today, PlannedQuery};
 use crate::sync::platform::{SystemBrowser, ThreadSleeper};
 use crate::sync::shell::{Browser, Sleeper, SyncShell};
 use crate::sync::state::{AuthState, Service};
@@ -61,6 +62,8 @@ pub enum Request {
     },
     /// Upload the finished ride at this path to every connected service.
     Upload(PathBuf),
+    /// Fetch the Intervals.icu calendar around today.
+    RefreshPlanned,
     Shutdown,
 }
 
@@ -164,10 +167,22 @@ pub fn run_worker<T, C, B, S>(
     if publish(&shell, &updates).is_err() {
         return;
     }
+    // A restored Intervals.icu account has a calendar ready to read. The fetch runs before
+    // the request loop so the first attached view does not wait for a command.
+    if intervals_connected(&shell) {
+        refresh_planned(&shell, &updates);
+    }
 
     while let Ok(request) = inbox.recv() {
         let result = match request {
-            Request::Connect(service) => shell.connect(service),
+            Request::Connect(service) => {
+                let result = shell.connect(service);
+                if result.is_ok() && service == Service::IntervalsIcu && intervals_connected(&shell)
+                {
+                    refresh_planned(&shell, &updates);
+                }
+                result
+            }
             Request::Disconnect(service) => shell.disconnect(service),
             Request::StravaRedirect { code, state } => shell.strava_redirect(&code, &state),
             Request::StravaRejected { message } => {
@@ -175,6 +190,10 @@ pub fn run_worker<T, C, B, S>(
             }
             Request::Upload(path) => {
                 upload_connected(&mut shell, &path);
+                Ok(())
+            }
+            Request::RefreshPlanned => {
+                refresh_planned(&shell, &updates);
                 Ok(())
             }
             Request::Shutdown => break,
@@ -186,6 +205,45 @@ pub fn run_worker<T, C, B, S>(
             break;
         }
     }
+}
+
+/// True while the calendar can be read.
+fn intervals_connected<T, C, B, S>(shell: &SyncShell<T, C, B, S>) -> bool {
+    matches!(
+        shell.state().slot(Service::IntervalsIcu).auth,
+        AuthState::Connected
+    )
+}
+
+/// Fetch the calendar around today and hand the selected rows to the core. A failure is a
+/// value on the wire, never a silent empty calendar.
+fn refresh_planned<T, C, B, S>(shell: &SyncShell<T, C, B, S>, updates: &SyncSender<CoreMsg>)
+where
+    T: HttpTransport,
+    C: CredentialStore,
+    B: Browser,
+    S: Sleeper,
+{
+    let now = crate::state::unix_seconds();
+    let query = PlannedQuery {
+        oldest: Some(crate::history::civil_date(now - 86_400)),
+        newest: Some(crate::history::civil_date(now + 86_400)),
+    };
+    let planned = match shell.planned_workouts(&query) {
+        Ok(events) => {
+            let mut planned = PlannedWorkouts {
+                workouts: events.iter().map(|event| event.planned()).collect(),
+                ..PlannedWorkouts::default()
+            };
+            select_today(&mut planned, &crate::history::civil_date(now));
+            planned
+        }
+        Err(error) => PlannedWorkouts {
+            error: Some(format!("planned workouts unavailable: {error}")),
+            ..PlannedWorkouts::default()
+        },
+    };
+    let _ = updates.send(CoreMsg::Planned(planned));
 }
 
 /// Upload one finished ride to every connected service. A failure is already recorded in that
@@ -265,12 +323,16 @@ mod tests {
     }
 
     fn next_snapshot(updates: &Receiver<CoreMsg>) -> SyncSnapshot {
-        match updates
-            .recv_timeout(Duration::from_secs(2))
-            .expect("snapshot")
-        {
-            CoreMsg::SyncSnapshot(snapshot) => snapshot,
-            _ => panic!("expected a sync snapshot"),
+        // A calendar report from the startup fetch may arrive between sync snapshots.
+        loop {
+            match updates
+                .recv_timeout(Duration::from_secs(2))
+                .expect("snapshot")
+            {
+                CoreMsg::SyncSnapshot(snapshot) => return snapshot,
+                CoreMsg::Planned(_) => continue,
+                _ => panic!("expected a sync snapshot"),
+            }
         }
     }
 
@@ -294,6 +356,18 @@ mod tests {
         assert_eq!(restored.intervals_icu.auth, SyncAuthState::Connected);
         assert_eq!(restored.intervals_icu.account.as_deref(), Some("i42"));
 
+        // A restored Intervals.icu account fetches its calendar without a command.
+        match snapshots.recv_timeout(Duration::from_secs(2)) {
+            Ok(CoreMsg::Planned(planned)) => {
+                assert!(
+                    planned.workouts.is_empty(),
+                    "the recorded calendar is empty"
+                );
+                assert!(planned.error.is_none());
+            }
+            _ => panic!("the worker must report the startup calendar fetch"),
+        }
+
         requests
             .send(Request::Disconnect(Service::IntervalsIcu))
             .expect("disconnect");
@@ -301,14 +375,16 @@ mod tests {
         assert_eq!(disconnected.intervals_icu.auth, SyncAuthState::Disconnected);
 
         // No Strava settings: the connect fails as a value and reports Failed.
+        let before = transport.requests().len();
         requests
             .send(Request::Connect(Service::Strava))
             .expect("connect");
         let failed = next_snapshot(&snapshots);
         assert_eq!(failed.strava.auth, SyncAuthState::Failed);
-        assert!(
-            transport.requests().is_empty(),
-            "connect did not invent a request"
+        assert_eq!(
+            transport.requests().len(),
+            before,
+            "a failed connect did not invent a request"
         );
 
         requests.send(Request::Shutdown).expect("shutdown");

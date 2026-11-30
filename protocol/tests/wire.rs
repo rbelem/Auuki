@@ -112,6 +112,8 @@ fn every_event_body_round_trips() {
                 heart_rate_bpm: Some(140),
                 smo2_percent: Some(53.3),
             }],
+            history: Default::default(),
+            planned: Default::default(),
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),
@@ -186,6 +188,8 @@ fn every_event_body_round_trips() {
         ServiceEventBody::Error {
             message: "trainer cannot express resistance".to_owned(),
         },
+        ServiceEventBody::Planned(auuki_protocol::PlannedWorkouts::default()),
+        ServiceEventBody::Activities(auuki_protocol::ActivityHistory::default()),
     ];
     for (index, body) in bodies.into_iter().enumerate() {
         round_trip(UiEvent::ServiceEvent(ServiceEvent {

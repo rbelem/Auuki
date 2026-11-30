@@ -44,6 +44,7 @@ impl Harness {
                     fit: None,
                     credentials: None,
                     workouts: None,
+                    activities: None,
                 },
                 None,
                 None,

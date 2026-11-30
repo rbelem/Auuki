@@ -4,8 +4,9 @@
 
 use crate::protocol;
 use crate::protocol::{
-    DeviceRole, DeviceSlot, DeviceStatus, PlanInterval, PlanTarget, RecordingState, Seq,
-    SeriesPoint, ServiceEvent, ServiceEventBody, SessionSnapshot, Settings, WorkoutLibrary,
+    ActivityHistory, ActivitySummary, DeviceRole, DeviceSlot, DeviceStatus, LapSummary,
+    POWER_ZONE_COUNT, PlanInterval, PlanTarget, PlannedWorkout, PlannedWorkouts, RecordingState,
+    Seq, SeriesPoint, ServiceEvent, ServiceEventBody, SessionSnapshot, Settings, WorkoutLibrary,
     WorkoutMeta, WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
 };
 use crate::{Screen, State};
@@ -37,6 +38,73 @@ pub fn settings_scene(s: &mut State) {
 pub fn workouts_scene(s: &mut State) {
     s.screen = Screen::Workouts;
     s.session.workouts = workout_library();
+    s.session.planned = planned_fixture();
+    s.session.history = history_fixture();
+    s.workouts.expanded_activity = Some("activity-1".to_owned());
+    s.workouts.report = Some("activity-1".to_owned());
+}
+
+fn planned_fixture() -> PlannedWorkouts {
+    PlannedWorkouts {
+        loading: false,
+        error: None,
+        workouts: vec![PlannedWorkout {
+            id: "i9001".to_owned(),
+            date: "2026-11-30".to_owned(),
+            name: "Sweet Spot 3x12".to_owned(),
+            category: "WORKOUT".to_owned(),
+            duration_s: 3600.0,
+            plan: WorkoutPlan {
+                intervals: vec![plan_interval(1200.0, WorkoutStepKind::Steady, 88.0)],
+            },
+            selected: true,
+        }],
+        selected: Some("i9001".to_owned()),
+    }
+}
+
+fn history_fixture() -> ActivityHistory {
+    ActivityHistory {
+        activities: vec![ActivitySummary {
+            id: "activity-1".to_owned(),
+            name: "Ride 2026-11-29 18:04".to_owned(),
+            started_at: "2026-11-29 18:04".to_owned(),
+            started_unix: 1_800_000_000,
+            duration_s: 2700.0,
+            distance_m: 21_400.0,
+            average_power_watts: Some(196),
+            max_power_watts: Some(412),
+            average_heart_rate_bpm: Some(141),
+            max_heart_rate_bpm: Some(172),
+            laps: vec![
+                LapSummary {
+                    index: 0,
+                    elapsed_s: 900.0,
+                    power_avg_watts: Some(190),
+                    power_max_watts: Some(380),
+                    heart_rate_avg_bpm: Some(138),
+                    heart_rate_max_bpm: Some(160),
+                    cadence_avg_rpm: Some(88),
+                    cadence_max_rpm: Some(95),
+                },
+                LapSummary {
+                    index: 1,
+                    elapsed_s: 900.0,
+                    power_avg_watts: Some(202),
+                    power_max_watts: Some(412),
+                    heart_rate_avg_bpm: Some(144),
+                    heart_rate_max_bpm: Some(172),
+                    cadence_avg_rpm: Some(90),
+                    cadence_max_rpm: Some(98),
+                },
+            ],
+            power_zones_s: vec![60.0; POWER_ZONE_COUNT],
+            fit: Some(std::path::PathBuf::from(
+                "/data/user/0/dev.rune.hello/files/activity-1.fit",
+            )),
+        }],
+        error: None,
+    }
 }
 
 /// `--scene workouts_empty`: the honest empty state of a library with no files.
@@ -239,6 +307,8 @@ fn live_snapshot() -> SessionSnapshot {
         workouts: workout_library(),
         timeline: Some(live_timeline()),
         series: live_series(),
+        history: ActivityHistory::default(),
+        planned: PlannedWorkouts::default(),
     }
 }
 

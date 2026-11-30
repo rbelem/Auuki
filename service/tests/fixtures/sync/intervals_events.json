@@ -1,0 +1,48 @@
+[
+  {
+    "id": "i9001",
+    "start_date_local": "2026-11-30T00:00:00",
+    "name": "Sweet Spot 3x12",
+    "category": "WORKOUT",
+    "type": "Ride",
+    "moving_time": 3600,
+    "workout_doc": {
+      "steps": [
+        {
+          "duration": 300,
+          "power": { "value": 55, "units": "%ftp" },
+          "text": "Warm up"
+        },
+        {
+          "duration": 720,
+          "power": { "value": 88, "units": "%ftp" },
+          "text": "Sweet spot"
+        },
+        {
+          "duration": 300,
+          "power": { "value": 50, "units": "%ftp" },
+          "text": "Cool down"
+        }
+      ]
+    }
+  },
+  {
+    "id": "i9002",
+    "start_date_local": "2026-11-30T18:00:00",
+    "name": "Recovery Spin",
+    "category": "WORKOUT",
+    "type": "Ride",
+    "moving_time": 1800,
+    "workout_doc": {
+      "steps": [{ "duration": 1800, "power": { "value": 55, "units": "%ftp" } }]
+    }
+  },
+  {
+    "id": "i9003",
+    "start_date_local": "2026-12-02T09:00:00",
+    "name": "VO2 Blocks",
+    "category": "WORKOUT",
+    "type": "Ride",
+    "duration": 2400
+  }
+]

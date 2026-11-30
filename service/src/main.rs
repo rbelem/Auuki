@@ -2,8 +2,9 @@
 //!
 //! Usage: auuki-service [port]
 //! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
-//!      AUUKI_FIT_PATH=<file> receives the finished activity (default
-//!      auuki-activity.fit in the working directory).
+//!      AUUKI_FIT_PATH=<file> names the activity directory and its default FIT
+//!      name (default auuki-activity.fit in the working directory). Each finished
+//!      ride is written beside it under its own name, indexed in activities.json.
 //!      AUUKI_CREDENTIALS_DIR=<dir> holds protected sync credentials (default
 //!      $XDG_DATA_HOME/auuki/credentials, or ~/.local/share/auuki/credentials).
 //!      AUUKI_WORKOUTS_DIR=<dir> holds the .zwo workout library (default
@@ -85,13 +86,20 @@ fn main() {
             std::process::exit(2);
         })
         .unwrap_or(DEFAULT_PORT);
+    let fit = Some(
+        std::env::var_os("AUUKI_FIT_PATH")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
+    );
+    // Finished rides live beside the configured FIT path, each under its own name.
+    let activities = fit
+        .as_ref()
+        .and_then(|path| path.parent())
+        .map(PathBuf::from);
     let paths = Paths {
         state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
-        fit: Some(
-            std::env::var_os("AUUKI_FIT_PATH")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
-        ),
+        fit,
+        activities,
         // The service always owns sync; only a test core passes `None`.
         credentials: Some(
             std::env::var_os("AUUKI_CREDENTIALS_DIR")
