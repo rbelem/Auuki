@@ -63,10 +63,12 @@ pub struct PowerSample {
 
 /// One 1 Hz report from one role link, tagged with the role that produced it.
 ///
-/// A variant exists only for a role this crate has a codec for, so a recognised
-/// role that cannot be decoded has no way to produce a reading. The trainer
-/// channel keeps its own [`PowerSample`]; [`SensorReading::Trainer`] is how its
-/// companion metrics join the merge without pretending to be a role link.
+/// A variant exists only for a measurement role this crate has a codec for, so a
+/// recognised role that cannot be decoded has no way to produce a reading. A
+/// controller role (OpenBikeControl, Race Controller) has a codec but produces
+/// [`LinkEvent::Control`] instead, because its input is a command, not a number.
+/// The trainer channel keeps its own [`PowerSample`]; [`SensorReading::Trainer`]
+/// is how its companion metrics join the merge without pretending to be a role link.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SensorReading {
     /// The trainer channel. FTMS frames may carry power plus companion metrics.
@@ -87,6 +89,35 @@ pub enum SensorReading {
     },
     /// A standalone power meter role link.
     Power { watts: i32 },
+    /// A Moxy muscle-oxygen role link. SmO2 is a percentage; total haemoglobin is
+    /// the companion value the PWA graphs next to it.
+    SmO2 {
+        sensor_count: u16,
+        current_percent: f64,
+        previous_percent: f64,
+        total_hemoglobin_gdl: f64,
+    },
+    /// A CORE body-temperature role link, in Celsius. Skin temperature is absent
+    /// when the frame does not carry it.
+    CoreTemp { core_c: f64, skin_c: Option<f64> },
+}
+
+/// What a role link produced. Most roles produce a reading; a controller produces
+/// button input, which becomes a session command only once the service knows the
+/// current mode and watch status.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LinkEvent {
+    Reading(SensorReading),
+    Control(ControlMessage),
+}
+
+/// Button input from a controller role link.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ControlMessage {
+    /// OpenBikeControl button reports in frame order.
+    Buttons(Vec<crate::ButtonMessage>),
+    /// One Race Controller measurement.
+    RaceController(crate::RaceControllerMessage),
 }
 
 impl SensorReading {
@@ -97,6 +128,28 @@ impl SensorReading {
             Self::HeartRate { .. } => DeviceRole::HeartRate,
             Self::SpeedCadence { .. } => DeviceRole::SpeedCadence,
             Self::Power { .. } => DeviceRole::PowerMeter,
+            Self::SmO2 { .. } => DeviceRole::SmO2,
+            Self::CoreTemp { .. } => DeviceRole::CoreTemp,
+        }
+    }
+}
+
+impl From<crate::moxy::Smo2Measurement> for SensorReading {
+    fn from(measurement: crate::moxy::Smo2Measurement) -> Self {
+        Self::SmO2 {
+            sensor_count: measurement.sensor_count,
+            current_percent: measurement.current_percent,
+            previous_percent: measurement.previous_percent,
+            total_hemoglobin_gdl: measurement.total_hemoglobin_gdl,
+        }
+    }
+}
+
+impl From<crate::core_temp::CoreTempMeasurement> for SensorReading {
+    fn from(measurement: crate::core_temp::CoreTempMeasurement) -> Self {
+        Self::CoreTemp {
+            core_c: measurement.core_c,
+            skin_c: measurement.skin_c,
         }
     }
 }

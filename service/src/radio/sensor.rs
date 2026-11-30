@@ -5,8 +5,8 @@
 //! read-only stream with no reconnect: when it drops, the core says so and the rider
 //! chooses. The two shapes do not share a thread.
 //!
-//! `auuki_ble::SensorRadio` holds N links and its `poll_samples` returns a flat list
-//! without the link each sample came from. One worker per link keeps the attribution
+//! `auuki_ble::SensorRadio` holds N links and its `poll_events` returns a flat list
+//! without the link each event came from. One worker per link keeps the attribution
 //! exact: every batch a worker polls belongs to the one role it connected. A
 //! dispatcher owns the channel the core talks to and spawns or closes workers by id.
 
@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{SensorReading, SourceError};
+use auuki_ble::{LinkEvent, SourceError};
 use auuki_protocol::DeviceRole;
 
 use super::{RadioConfig, RadioRequest};
@@ -31,8 +31,9 @@ pub trait SensorLink: Send {
         role: DeviceRole,
         timeout: Duration,
     ) -> Result<String, SourceError>;
-    /// One reading per link that notified within `wait`.
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError>;
+    /// One event per link that notified within `wait`. Readings and controller
+    /// reports share the same stream because a role link carries exactly one.
+    fn poll_events(&mut self, wait: Duration) -> Result<Vec<LinkEvent>, SourceError>;
     /// Drop the link with `id`.
     fn close(&mut self, id: &str);
 }
@@ -177,10 +178,14 @@ impl Worker {
                 }
             }
 
-            match self.radio.poll_samples(self.config.poll_wait) {
-                Ok(readings) => {
-                    for reading in readings {
-                        if self.inbox.send(CoreMsg::SensorSample(reading)).is_err() {
+            match self.radio.poll_events(self.config.poll_wait) {
+                Ok(events) => {
+                    for event in events {
+                        let message = match event {
+                            LinkEvent::Reading(reading) => CoreMsg::SensorSample(reading),
+                            LinkEvent::Control(control) => CoreMsg::SensorControl(control),
+                        };
+                        if self.inbox.send(message).is_err() {
                             self.radio.close(&self.id);
                             return;
                         }

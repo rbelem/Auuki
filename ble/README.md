@@ -68,9 +68,20 @@ radio in the default build: `SimulatedPowerSource` is a labelled script, and
 - **CPS cadence.** Not derived. The JS needs `RevsOverTime` plus
   `RateAdjuster`; FTMS trainers send cadence directly, so the trainer path does
   not depend on it. Raw crank fields are exposed.
+- **Race Controller opcodes.** The PWA compares a one-character string against
+  numeric opcodes, so its decoder never matches. This port reads byte opcodes
+  0x07 (buttons) and 0x15 (idle), and keeps the PWA's zero-means-pressed offsets.
+- **OpenBikeControl mapping.** The decoder reports every button; only paddles,
+  difficulty, pause/resume, skip/lap, gear pick and mode change become session
+  commands. Menu, steering, brake and camera have no native ride action yet.
 
 ## Not ported yet
 
-Open Bike Control, Race Controller, SmO2, core temperature, heart-rate and
-battery decode, and the FTMS status characteristic. Setup plans mention battery
-and heart rate only so the disconnect order matches what was started.
+Battery-level decode and the FTMS status characteristic. Setup plans mention
+battery and heart rate only so the disconnect order matches what was started.
+
+OpenBikeControl button frames decode into pressed/released/value messages and
+the service maps the ride-relevant ones to target steps, pause/resume, mode
+changes and laps. The Race Controller's encrypted handshake is absent from the
+PWA reference, so its link decodes plaintext frames only; encrypted payloads
+report `Unknown` until a key exchange exists.

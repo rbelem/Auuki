@@ -22,3 +22,7 @@ Introduce a `SensorReading` enum: one tagged variant per role with a codec (`Hea
 - A role with no codec cannot produce a reading; this makes "recognized role" and "usable role" distinguishable in the type system.
 - The `Copy` constraint on `PowerSample` stays; `SensorReading` may own its RR-interval vector.
 - FIT recording gains an explicit RR-interval path from the heart-rate variant to `fit::Sample.hrv`.
+
+## Amendment (ticket #14)
+
+A controller role has a codec but no metric. OpenBikeControl and the Race Controller emit `LinkEvent::Control` (button reports) instead of `SensorReading`; the service turns those reports into session commands against the current target and watch status. Measurement roles keep the tagged-union path unchanged.

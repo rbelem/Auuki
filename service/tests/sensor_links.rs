@@ -11,7 +11,10 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{SensorReading, SourceError};
+use auuki_ble::{
+    ButtonAction, ButtonMessage, ButtonState, ControlMessage, LinkEvent, RaceControllerMessage,
+    SensorReading, SourceError,
+};
 use auuki_protocol::{
     Command, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody, SessionCommand, UiEvent,
 };
@@ -30,9 +33,27 @@ fn beats(bpm: u16) -> SensorReading {
     }
 }
 
+fn reading(reading: SensorReading) -> LinkEvent {
+    LinkEvent::Reading(reading)
+}
+
+fn control(control: ControlMessage) -> LinkEvent {
+    LinkEvent::Control(control)
+}
+
+fn press(action: ButtonAction) -> ControlMessage {
+    ControlMessage::Buttons(vec![ButtonMessage {
+        id: 0,
+        action,
+        kind: auuki_ble::ButtonKind::Digital,
+        state: ButtonState::Pressed,
+        value: None,
+    }])
+}
+
 /// One scripted link. An exhausted script is a quiet link, not a dropout.
 struct Scripted {
-    polls: Vec<SensorReading>,
+    events: Vec<LinkEvent>,
     role: DeviceRole,
     name: String,
     closes: Arc<AtomicUsize>,
@@ -51,15 +72,15 @@ impl SensorLink for Scripted {
         Ok(self.name.clone())
     }
 
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError> {
+    fn poll_events(&mut self, wait: Duration) -> Result<Vec<LinkEvent>, SourceError> {
         thread::sleep(wait);
         if self.closed {
             return Err(SourceError::LinkClosed);
         }
-        if self.polls.is_empty() {
+        if self.events.is_empty() {
             Ok(Vec::new())
         } else {
-            Ok(vec![self.polls.remove(0)])
+            Ok(vec![self.events.remove(0)])
         }
     }
 
@@ -81,16 +102,16 @@ impl Harness {
         closes: Arc<AtomicUsize>,
         role: DeviceRole,
         name: &str,
-        polls: Vec<SensorReading>,
+        events: Vec<LinkEvent>,
     ) -> Self {
         let name = name.to_owned();
         let (inbox, core) = mpsc::sync_channel(64);
         let sensors = spawn_sensor_radio(
             Box::new(move || -> Result<Box<dyn SensorLink>, SourceError> {
-                let polls = polls.clone();
+                let events = events.clone();
                 let name = name.clone();
                 Ok(Box::new(Scripted {
-                    polls,
+                    events,
                     role,
                     name,
                     closes: closes.clone(),
@@ -168,7 +189,7 @@ fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
         closes.clone(),
         DeviceRole::HeartRate,
         NAME,
-        vec![beats(142)],
+        vec![reading(beats(142))],
     );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {
@@ -245,7 +266,7 @@ fn a_cadence_only_link_reports_cadence_and_no_speed() {
         closes.clone(),
         DeviceRole::SpeedCadence,
         "Wahoo CADENCE",
-        vec![sample],
+        vec![reading(sample)],
     );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {
@@ -276,7 +297,7 @@ fn a_speed_cadence_link_reaches_cadence_and_speed_tiles() {
         closes.clone(),
         DeviceRole::SpeedCadence,
         "Wahoo CADENCE",
-        vec![sample],
+        vec![reading(sample)],
     );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {
@@ -292,4 +313,155 @@ fn a_speed_cadence_link_reaches_cadence_and_speed_tiles() {
     assert_eq!(metrics.cadence_rpm, Some(82));
     assert_eq!(metrics.speed_kph, Some(30.31));
     assert_eq!(metrics.heart_rate_bpm, None);
+}
+
+#[test]
+fn a_moxy_link_reaches_smo2_metrics() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let sample = SensorReading::SmO2 {
+        sensor_count: 1739,
+        current_percent: 53.3,
+        previous_percent: 53.4,
+        total_hemoglobin_gdl: 12.16,
+    };
+    let mut harness = Harness::start(closes, DeviceRole::SmO2, "MOXY 5", vec![reading(sample)]);
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::SmO2,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Metrics(metrics) = harness.next().body else {
+        panic!("a Moxy report becomes a metric");
+    };
+    assert_eq!(metrics.smo2_percent, Some(53.3));
+    assert_eq!(metrics.total_hemoglobin_gdl, Some(12.16));
+    assert_eq!(metrics.power_watts, None, "SmO2 is not a power source");
+}
+
+#[test]
+fn a_core_temperature_link_reaches_core_and_skin_metrics() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let sample = SensorReading::CoreTemp {
+        core_c: 38.12,
+        skin_c: Some(38.47),
+    };
+    let mut harness = Harness::start(
+        closes,
+        DeviceRole::CoreTemp,
+        "CORE 0A1B",
+        vec![reading(sample)],
+    );
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::CoreTemp,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Metrics(metrics) = harness.next().body else {
+        panic!("a CORE report becomes a metric");
+    };
+    assert_eq!(metrics.core_temp_c, Some(38.12));
+    assert_eq!(metrics.skin_temp_c, Some(38.47));
+}
+
+#[test]
+fn a_standalone_power_meter_reaches_power_metrics() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let mut harness = Harness::start(
+        closes,
+        DeviceRole::PowerMeter,
+        "ASSIOMA 221",
+        vec![reading(SensorReading::Power { watts: 248 })],
+    );
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::PowerMeter,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Metrics(metrics) = harness.next().body else {
+        panic!("a power meter report becomes a metric");
+    };
+    assert_eq!(metrics.power_watts, Some(248));
+}
+
+#[test]
+fn an_open_bike_control_paddle_steps_the_ride_target() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let mut harness = Harness::start(
+        closes,
+        DeviceRole::OpenBikeControl,
+        "Zwift Click",
+        vec![control(press(ButtonAction::ShiftUp))],
+    );
+
+    harness.send(SessionCommand::SetTarget(auuki_protocol::Target::Erg {
+        watts: 100,
+    }));
+    let ServiceEventBody::Control(initial) = harness.next().body else {
+        panic!("the rider's target is published first");
+    };
+    assert_eq!(
+        initial.target,
+        Some(auuki_protocol::Target::Erg { watts: 100 })
+    );
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::OpenBikeControl,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Control(stepped) = harness.next().body else {
+        panic!("a paddle press publishes a new target");
+    };
+    assert_eq!(
+        stepped.target,
+        Some(auuki_protocol::Target::Erg { watts: 110 }),
+        "the controller steps the target the rider had, not a number of its own"
+    );
+}
+
+#[test]
+fn a_race_controller_plus_button_steps_the_ride_target() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let mut harness = Harness::start(
+        closes,
+        DeviceRole::RaceController,
+        "RACE 01",
+        vec![control(ControlMessage::RaceController(
+            RaceControllerMessage::Buttons {
+                plus: true,
+                minus: false,
+            },
+        ))],
+    );
+
+    harness.send(SessionCommand::SetTarget(auuki_protocol::Target::Erg {
+        watts: 200,
+    }));
+    let _ = harness.next().body;
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::RaceController,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Control(stepped) = harness.next().body else {
+        panic!("a race controller button publishes a new target");
+    };
+    assert_eq!(
+        stepped.target,
+        Some(auuki_protocol::Target::Erg { watts: 210 })
+    );
 }

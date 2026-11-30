@@ -111,6 +111,7 @@ fn a_metrics_event_fills_the_home_tiles() {
             distance_km: Some(7.51),
             slope_pct: Some(3.5),
             elapsed_s: 120.0,
+            ..Metrics::default()
         }),
     ));
 

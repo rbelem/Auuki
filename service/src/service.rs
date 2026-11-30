@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 use auuki_fit as fit;
 
+use auuki_ble::ControlMessage;
+
 use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
@@ -60,6 +62,9 @@ pub enum CoreMsg {
     /// One 1 Hz report from a role link, tagged with the role that produced it.
     /// Merged with the other live readings by `metrics::resolve`.
     SensorSample(SensorReading),
+    /// Button input from a controller role link. The core still owns the mode and
+    /// watch status, so it turns this into session commands.
+    SensorControl(ControlMessage),
     /// A role link came up. `name` is what the device advertised.
     SensorConnected { id: String, name: String },
     /// A role link is down. The other links and the trainer stay as they were.
@@ -168,6 +173,7 @@ impl Core {
             }
             CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
             CoreMsg::SensorSample(reading) => self.sensor_sample(reading),
+            CoreMsg::SensorControl(control) => self.sensor_control(control),
             CoreMsg::SensorConnected { id, name } => self.link_connected(&id, name),
             CoreMsg::SensorDisconnected { id } => self.link_disconnected(&id),
             CoreMsg::Devices(devices) => {
@@ -262,6 +268,7 @@ impl Core {
             }
             SessionCommand::StartWorkout => self.step(Event::UiWorkoutStart),
             SessionCommand::FinishWorkout => self.step(Event::WorkoutDone),
+            SessionCommand::Lap => self.mark_lap(),
             // Device commands are hardware, not session state: the core records the
             // intent and the trainer thread does the work.
             SessionCommand::ConnectDevice => self.connect(RadioRequest::ConnectFirst),
@@ -352,6 +359,17 @@ impl Core {
         if let Some(activity) = finished {
             self.ride = None;
             self.write_fit(activity);
+        }
+    }
+
+    /// Mark a lap in the open recording. A button press is a rider action, so it
+    /// closes the current lap at the core's tick exactly as a UI lap would.
+    fn mark_lap(&mut self) {
+        let Some(at) = self.ride.as_ref().map(|ride| ride.at(self.last_tick)) else {
+            return;
+        };
+        if let Some(ride) = self.ride.as_mut() {
+            ride.recorder.apply(fit::Effect::Lap(at));
         }
     }
 

@@ -84,6 +84,11 @@ pub enum Command {
 pub use Command as UiCommand;
 
 /// Service to client. Every frame is one of these.
+///
+/// These are transient wire messages sent a few times a second, not values held
+/// in a collection, so the size difference between a full event and `Detached`
+/// is not worth an extra allocation per frame.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UiEvent {
@@ -101,6 +106,9 @@ pub struct ServiceEvent {
     pub body: ServiceEventBody,
 }
 
+// A snapshot carries the whole session while a tick carries a number. Both are
+// short-lived frames, so the same reasoning as `UiEvent` applies.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ServiceEventBody {
@@ -134,6 +142,14 @@ pub struct Metrics {
     pub cadence_rpm: Option<u32>,
     pub speed_kph: Option<f64>,
     pub heart_rate_bpm: Option<u32>,
+    /// Moxy muscle oxygen, percent.
+    pub smo2_percent: Option<f64>,
+    /// Moxy total haemoglobin, g/dl.
+    pub total_hemoglobin_gdl: Option<f64>,
+    /// CORE body temperature, Celsius.
+    pub core_temp_c: Option<f64>,
+    /// CORE skin temperature, Celsius, when the frame carried it.
+    pub skin_temp_c: Option<f64>,
     pub distance_km: Option<f64>,
     pub slope_pct: Option<f64>,
     pub elapsed_s: f64,
@@ -307,6 +323,8 @@ pub enum SessionCommand {
     StopRecording,
     StartWorkout,
     FinishWorkout,
+    /// Mark a lap in the open recording. Ignored when no recording is open.
+    Lap,
     /// Connect to the first trainer the adapter lists. Kept for the one-trainer setup; a
     /// chooser sends `ScanDevices` then `ConnectDeviceById`.
     ConnectDevice,
