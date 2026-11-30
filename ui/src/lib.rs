@@ -26,6 +26,7 @@ pub mod transport;
 
 mod chart;
 mod design;
+mod export;
 mod home;
 mod icons;
 mod settings;
@@ -117,6 +118,10 @@ pub struct State {
     pub(crate) small_stat: usize,
     /// Indices into each big tile's z-stack. View-local.
     pub(crate) tile_stack: [usize; 4],
+    /// The stop control's confirmation step. View-local; the service owns the recording.
+    pub(crate) stop_prompt: widgets::StopPrompt,
+    /// The last export result, shown next to the controls. View-local.
+    pub(crate) save_status: export::SaveStatus,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -143,6 +148,8 @@ impl Default for State {
             screen: Screen::Home,
             small_stat: 0,
             tile_stack: [0; 4],
+            stop_prompt: widgets::StopPrompt::Idle,
+            save_status: export::SaveStatus::Idle,
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -157,6 +164,18 @@ impl State {
             self.outbox.remove(0);
         }
         self.outbox.push(Command::SendCommand(command));
+    }
+
+    /// Drive the stop control's confirmation step. Confirming queues
+    /// `StopRecording`; cancelling sends nothing. The service's `Stopped` event is the
+    /// only thing that ends the recording in the view.
+    pub(crate) fn ride_stop(&mut self, action: widgets::StopAction) {
+        let (prompt, command) =
+            widgets::stop_prompt_transition(self.stop_prompt, action, self.session.recording);
+        self.stop_prompt = prompt;
+        if let Some(command) = command {
+            self.send(command);
+        }
     }
 
     /// True once the service answered on the current connection.
@@ -347,11 +366,24 @@ impl State {
         self.last_error = None;
         match event.body {
             ServiceEventBody::Snapshot(snapshot) => {
+                // A new activity starts a new save story; the old result no longer applies.
+                if snapshot.activity != self.session.activity {
+                    self.save_status = export::SaveStatus::Idle;
+                }
+                let stopped = snapshot.recording == RecordingState::Stopped;
                 self.session = snapshot;
+                if stopped {
+                    self.stop_prompt = widgets::StopPrompt::Idle;
+                }
                 self.needs_resync = false;
                 self.resync_in_flight = false;
             }
-            ServiceEventBody::Recording(state) => self.session.recording = state,
+            ServiceEventBody::Recording(state) => {
+                self.session.recording = state;
+                if state == RecordingState::Stopped {
+                    self.stop_prompt = widgets::StopPrompt::Idle;
+                }
+            }
             ServiceEventBody::Workout(state) => self.session.workout = state,
             ServiceEventBody::Device(state) => self.session.device = state,
             // What the last scan saw. The Home switch picks its candidate from here.
@@ -417,6 +449,7 @@ pub const SCENES: &[Scene] = &[
     ("workouts", workouts_scene),
     ("attached", attached),
     ("paused", paused),
+    ("finished", finished),
     ("desynced", desynced),
 ];
 
@@ -484,6 +517,7 @@ pub fn attached(s: &mut State) {
                 elapsed_s: 754.0,
                 ..Metrics::default()
             }),
+            activity: None,
         }),
     });
 }
@@ -492,6 +526,17 @@ pub fn attached(s: &mut State) {
 pub fn paused(s: &mut State) {
     attached(s);
     s.session.recording = RecordingState::Paused;
+}
+
+/// `--scene finished`: a stopped ride with a written activity ready to save. The absolute
+/// path is a fixture for the service's private file; the view must never render it.
+pub fn finished(s: &mut State) {
+    attached(s);
+    s.session.recording = RecordingState::Stopped;
+    s.session.elapsed_s = 0.0;
+    s.session.activity = Some(std::path::PathBuf::from(
+        "/data/user/0/dev.rune.hello/files/auuki-activity.fit",
+    ));
 }
 
 /// `--scene desynced`: after a missed event, what the resync banner looks like.

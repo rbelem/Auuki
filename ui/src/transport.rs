@@ -50,7 +50,10 @@ pub fn read_token(port: u16) -> Option<String> {
         .filter(|token| !token.is_empty())
 }
 
-/// One message from the reader thread.
+/// One message from the reader thread. These are transient frames delivered a few times
+/// a second, not values held in a collection, so the size difference between a full event
+/// and a failure is not worth an allocation per frame.
+#[allow(clippy::large_enum_variant)]
 pub enum Incoming {
     /// A decoded service event.
     Event(ServiceEvent),

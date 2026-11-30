@@ -13,7 +13,7 @@ devbox shell (or another environment with libxkbcommon, wayland and a Vulkan
 ICD). A mismatch prints a unified diff of the normalised JSON.
 
 Usage:
-    scripts/check_ui_golden.py                 # render 3 scenes, compare
+    scripts/check_ui_golden.py                 # render every scene, compare
     scripts/check_ui_golden.py --no-render     # compare existing target/snap
     scripts/check_ui_golden.py --update        # bless current renders as golden
     scripts/check_ui_golden.py --screen home   # one scene
@@ -31,7 +31,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = ROOT / "ui" / "snapshots"
 DEFAULT_SNAP_DIR = ROOT / "target" / "snap"
-SCREENS = ("home", "settings", "workouts")
+# The three screens plus the ride-control scenes. `attached` and `paused` pin the Stop
+# control's accessible name; `finished` pins the Save control and proves the private
+# activity path is never rendered.
+SCREENS = ("home", "settings", "workouts", "attached", "paused", "finished")
+
+# Accessible names each scene must expose, and names it must not. The golden diff already
+# catches a changed label; these make the action controls' presence explicit.
+PRESENT = {
+    "attached": ("Pause", "Stop ride"),
+    "paused": ("Resume", "Stop ride"),
+    "finished": ("Start", "Save FIT"),
+}
+ABSENT = {
+    "home": ("Stop ride", "Save FIT"),
+    "finished": ("Stop ride", "auuki-activity.fit", "/data/user"),
+}
 
 # Fields that legitimately change between machines or viewport sizes.
 IGNORED_KEYS = {
@@ -62,6 +77,32 @@ def normalize(node: object) -> object:
 
 def canonical(text: str) -> str:
     return json.dumps(normalize(json.loads(text)), indent=2, sort_keys=True)
+
+
+def strings(node: object, out: list[str]) -> None:
+    if isinstance(node, str):
+        out.append(node)
+    elif isinstance(node, dict):
+        for value in node.values():
+            strings(value, out)
+    elif isinstance(node, list):
+        for value in node:
+            strings(value, out)
+
+
+def control_problems(screen: str, text: str) -> list[str]:
+    """Return accessible names that are missing or should not be drawn."""
+    values = []
+    strings(json.loads(text), values)
+    haystack = "\n".join(values)
+    missing = [name for name in PRESENT.get(screen, ()) if name not in haystack]
+    forbidden = [name for name in ABSENT.get(screen, ()) if name in haystack]
+    problems = []
+    if missing:
+        problems.append("missing controls: " + ", ".join(missing))
+    if forbidden:
+        problems.append("unexpected controls: " + ", ".join(forbidden))
+    return problems
 
 
 def render(screen: str, tree_dir: Path, size: str) -> Path:
@@ -183,14 +224,17 @@ def main() -> int:
             failed += 1
             continue
 
+        problems = control_problems(screen, tree.read_text(encoding="utf-8"))
         diff = compare(screen, tree, golden)
-        if diff:
+        if diff or problems:
             print(
                 f"FAIL {screen}: tree differs from {golden.relative_to(ROOT)}",
                 file=sys.stderr,
             )
             for line in diff:
                 print(line, file=sys.stderr)
+            for problem in problems:
+                print(problem, file=sys.stderr)
             failed += 1
         else:
             print(f"OK   {screen}: tree matches {golden.relative_to(ROOT)}")

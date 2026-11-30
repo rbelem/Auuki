@@ -19,7 +19,8 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 | `src/chart.rs` | The Dijon workout chart, transcribed from the live web app's DOM |
 | `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
 | `src/icons.rs` | Icon catalogue copied from `src/index.html`'s SVG sprite |
-| `src/widgets.rs` | Fixed bottom bar, page tabs, connection switches, radios and toggles |
+| `src/widgets.rs` | Fixed bottom bar (play, Stop with confirmation, Save), page tabs, connection switches, radios and toggles |
+| `src/export.rs` | Copies the finished FIT to the host's save dialog; never renders or logs its path |
 | `src/transport.rs` | Length-prefixed JSON over loopback: reader thread, `Waker` wakeups, `RpcError` |
 | `src/tests.rs` | Unit tests, socket round trips and one live handshake with the real service |
 
@@ -91,24 +92,29 @@ cargo run -p auuki-ui -- --snap target/snap/workouts.png --tree target/snap/work
 ```
 
 The protocol scenes still exercise the subscribe path: `--scene attached`, `--scene paused`,
-`--scene desynced`.
+`--scene finished`, `--scene desynced`. `attached` and `paused` draw the Stop control;
+`finished` draws the Save control and proves the private activity path is never rendered.
 
 Useful flags: `--size 420x900`, `--scale 1` (default follows the host display, so a scale-2
 machine writes 840x1800), `--settle` (run pending layout passes first), `--at 0.5` (virtual
 time), `--theme light`.
 
 The tree JSON is the assertion surface: keys (`tab-home`, `tab-settings`, `tab-workouts`,
-`mode-erg`, `target-value`, `watch-start`, `workout-options`, ...), roles, labels and
+`mode-erg`, `target-value`, `watch-start`, `ride-stop`, `ride-stop-confirm`,
+`ride-stop-cancel`, `save-fit`, `save-status`, `workout-options`, ...), roles, labels and
 laid-out rects. A regressed view changes that file.
 
 ## Golden element trees
 
-Three trees are committed, one per screen:
+Six trees are committed: the three screens plus the ride-control scenes.
 
 ```
 ui/snapshots/home.json
 ui/snapshots/settings.json
 ui/snapshots/workouts.json
+ui/snapshots/attached.json
+ui/snapshots/paused.json
+ui/snapshots/finished.json
 ```
 
 `scripts/check_ui_golden.py` renders every scene at 420×900 and diffs the new tree against

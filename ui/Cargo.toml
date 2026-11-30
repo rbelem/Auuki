@@ -24,3 +24,5 @@ auuki-protocol = { path = "../protocol" }
 # The live test drives the real service core, so the wire agreement is proven, not mocked.
 # Only tests link it; the UI library never depends on the service.
 auuki-service = { path = "../service" }
+# Export tests build and re-verify a real FIT file; the UI itself never decodes one.
+auuki-fit = { path = "../fit" }

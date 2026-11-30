@@ -61,6 +61,7 @@ fn every_event_body_round_trips() {
             },
             elapsed_s: 754.0,
             metrics: None,
+            activity: None,
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),

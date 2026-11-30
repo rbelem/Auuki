@@ -111,6 +111,9 @@ struct Core {
     /// The last scan the adapter answered. Re-published to a client that asks while
     /// a link is up, because the adapter cannot scan and pump at the same time.
     devices: Vec<DeviceInfo>,
+    /// The FIT file from the last stop that finished a ride. Kept so a client that
+    /// attaches or resyncs after the stop can still offer to export it.
+    activity: Option<PathBuf>,
 }
 
 /// An open recording plus the clock its samples are stamped with.
@@ -153,6 +156,7 @@ impl Core {
             radio,
             readings: HashMap::new(),
             devices: Vec::new(),
+            activity: None,
         }
     }
 
@@ -254,10 +258,12 @@ impl Core {
             SessionCommand::PauseRecording => self.step(Event::UiWatchPause),
             SessionCommand::ResumeRecording => self.step(Event::UiWatchResume),
             SessionCommand::StopRecording => {
+                let was_recording = self.session.watch_status != WatchStatus::Stopped;
                 self.step(Event::UiWatchStop);
                 // The recording's clock ends with it. Publishing a snapshot is how a
-                // client learns the new elapsed time: Tick only fires while running.
-                if self.elapsed_s != 0.0 {
+                // client learns the new elapsed time and the finished activity's path:
+                // Tick only fires while running.
+                if was_recording {
                     self.elapsed_s = 0.0;
                     if let Some(metrics) = self.metrics.as_mut() {
                         metrics.elapsed_s = 0.0;
@@ -375,15 +381,19 @@ impl Core {
 
     /// Encode the finished activity and land it atomically, like persist().
     /// The path is optional, so a core with no destination still records.
-    fn write_fit(&self, activity: fit::Activity) {
-        let Some(path) = &self.fit_path else {
+    ///
+    /// The path is private to the app, so the failure branch never logs it: a
+    /// log line can outlive the process, and the rider cannot act on a path.
+    fn write_fit(&mut self, activity: fit::Activity) {
+        // A failed stop must not leave the previous activity looking finished.
+        self.activity = None;
+        let Some(path) = self.fit_path.clone() else {
             return;
         };
         let temp = path.with_extension("tmp");
-        if let Err(error) =
-            std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, path))
-        {
-            eprintln!("fit write failed for {}: {error}", path.display());
+        match std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, &path)) {
+            Ok(()) => self.activity = Some(path),
+            Err(error) => eprintln!("fit write failed: {error}"),
         }
     }
 
@@ -409,6 +419,7 @@ impl Core {
             control: self.control,
             elapsed_s: self.elapsed_s,
             metrics: self.metrics,
+            activity: self.activity.clone(),
         }
     }
 

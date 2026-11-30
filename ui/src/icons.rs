@@ -35,6 +35,12 @@ pub static PAUSE: Icon = Icon {
     body: r#"<path d="M0 0h24v24H0V0z" fill="none"/><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>"#,
 };
 
+pub static STOP: Icon = Icon {
+    name: "stop",
+    view: 24.0,
+    body: r#"<path d="M0 0h24v24H0V0z" fill="none"/><path d="M6 6h12v12H6z"/>"#,
+};
+
 pub static RADIO_OFF: Icon = Icon {
     name: "radio-off",
     view: 24.0,
