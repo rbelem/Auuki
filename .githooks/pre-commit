@@ -98,16 +98,19 @@ if [ -n "$js_files" ]; then
 fi
 
 # 7. Quint: typecheck models when one changes. Running the checker is CI's job.
+# The models use the `invariant` syntax from Quint 0.35, which is the version
+# verify:formal pins. Prefer npx so a stale devbox `quint` cannot reject a model
+# the real checker accepts.
 qnt_files="$(staged '*.qnt')"
 if [ -n "$qnt_files" ]; then
-    if have quint || have npx; then
+    if have npx; then
         for model in $qnt_files; do
-            if have quint; then
-                quint typecheck "$model" >/dev/null || fail "quint typecheck $model"
-            else
-                npx --yes @informalsystems/quint@0.35.0 typecheck "$model" >/dev/null \
-                    || fail "quint typecheck $model"
-            fi
+            npx --yes @informalsystems/quint@0.35.0 typecheck "$model" >/dev/null \
+                || fail "quint typecheck $model"
+        done
+    elif have quint; then
+        for model in $qnt_files; do
+            quint typecheck "$model" >/dev/null || fail "quint typecheck $model"
         done
     else
         skip 'quint (neither quint nor npx on PATH)'
