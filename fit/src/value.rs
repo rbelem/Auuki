@@ -77,6 +77,9 @@ impl Millis {
 pub enum BaseType {
     Enum = 0x00,
     U8 = 0x02,
+    /// A NUL-terminated UTF-8 string. Its size comes from [Field::bytes], not
+    /// from the base type.
+    String = 0x07,
     U16 = 0x84,
     U32 = 0x86,
     U32z = 0x8C,
@@ -91,7 +94,7 @@ impl BaseType {
 
     pub const fn size(self) -> usize {
         match self {
-            BaseType::Enum | BaseType::U8 => 1,
+            BaseType::Enum | BaseType::U8 | BaseType::String => 1,
             BaseType::U16 | BaseType::I16 => 2,
             BaseType::U32 | BaseType::U32z | BaseType::I32 => 4,
         }
@@ -101,6 +104,7 @@ impl BaseType {
         match code {
             0x00 => Some(BaseType::Enum),
             0x02 => Some(BaseType::U8),
+            0x07 => Some(BaseType::String),
             0x83 => Some(BaseType::I16),
             0x84 => Some(BaseType::U16),
             0x85 => Some(BaseType::I32),
@@ -115,6 +119,7 @@ impl BaseType {
     pub fn invalid_bytes(self) -> &'static [u8] {
         match self {
             BaseType::Enum | BaseType::U8 => &[0xFF],
+            BaseType::String => &[0x00],
             BaseType::U16 => &[0xFF, 0xFF],
             BaseType::U32 | BaseType::I32 => &[0xFF, 0xFF, 0xFF, 0xFF],
             BaseType::U32z => &[0x00, 0x00, 0x00, 0x00],
@@ -163,6 +168,9 @@ pub struct Field {
     pub number: u8,
     pub base: BaseType,
     pub slots: Vec<Option<Scalar>>,
+    /// Raw bytes for a string or byte field, whose size the base type cannot
+    /// express. When set, [Field::slots] is empty.
+    pub raw: Option<Vec<u8>>,
     /// A developer field is declared after the standard fields and carries a
     /// developer data index instead of a base type in its definition.
     pub developer: bool,
@@ -177,6 +185,7 @@ impl Field {
             number,
             base,
             slots: vec![value],
+            raw: None,
             developer: false,
         }
     }
@@ -186,6 +195,19 @@ impl Field {
             number,
             base,
             slots,
+            raw: None,
+            developer: false,
+        }
+    }
+
+    /// A field whose bytes are written as given: a FIT string (terminated with
+    /// NUL by the caller) or an opaque byte array.
+    pub fn bytes(number: u8, base: BaseType, bytes: Vec<u8>) -> Self {
+        Self {
+            number,
+            base,
+            slots: Vec::new(),
+            raw: Some(bytes),
             developer: false,
         }
     }
@@ -199,7 +221,10 @@ impl Field {
 
     /// Field size in bytes, as written into the definition message.
     pub fn size(&self) -> u8 {
-        (self.slots.len() * self.base.size()) as u8
+        match &self.raw {
+            Some(bytes) => bytes.len() as u8,
+            None => (self.slots.len() * self.base.size()) as u8,
+        }
     }
 }
 

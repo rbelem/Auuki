@@ -46,6 +46,12 @@ pub(crate) fn sample(
         distance: metrics.distance_km.map(|km| km * 1000.0),
         altitude: altitude_m,
         grade: grade_pct,
+        // Moxy and CORE readings pass through unchanged; a link that is not live
+        // leaves the field None, which the writer turns into the invalid sentinel.
+        smo2_percent: metrics.smo2_percent,
+        total_hemoglobin_gdl: metrics.total_hemoglobin_gdl,
+        core_temp_c: metrics.core_temp_c,
+        skin_temp_c: metrics.skin_temp_c,
         hrv: rr_interval_s.iter().filter_map(|s| rr_millis(*s)).collect(),
     }
 }

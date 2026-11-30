@@ -24,6 +24,15 @@ pub struct Sample {
     pub distance: Option<f64>,
     pub altitude: Option<f64>,
     pub grade: Option<f64>,
+    /// Moxy muscle oxygen saturation, percent.
+    pub smo2_percent: Option<f64>,
+    /// Moxy total haemoglobin, g/dL.
+    pub total_hemoglobin_gdl: Option<f64>,
+    /// CORE body temperature, Celsius.
+    pub core_temp_c: Option<f64>,
+    /// CORE skin temperature, Celsius. Written as a developer field because the
+    /// FIT profile has no standard record field for it.
+    pub skin_temp_c: Option<f64>,
     /// R-R intervals in milliseconds. Written as the hrv message's time array.
     pub hrv: Vec<u16>,
 }
@@ -354,6 +363,8 @@ impl Activity {
 
         writer.push(&messages::file_id(summary.end));
         writer.push(&messages::file_creator());
+        writer.push(&messages::developer_data_id());
+        writer.push(&messages::field_description());
         for sample in &self.samples {
             writer.push(&messages::record(sample));
             if let Some(hrv) = messages::hrv(sample) {

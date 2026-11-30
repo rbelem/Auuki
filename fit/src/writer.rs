@@ -98,6 +98,10 @@ impl FitWriter {
     fn write_data(&mut self, message: &DataMessage) {
         self.bytes.push(message.local & 0x0F);
         for field in &message.fields {
+            if let Some(raw) = &field.raw {
+                self.bytes.extend_from_slice(raw);
+                continue;
+            }
             for slot in &field.slots {
                 match slot {
                     Some(scalar) => scalar.append_to(&mut self.bytes),

@@ -50,6 +50,25 @@ impl DecodedRecord {
             .and_then(|f| self.data.get(f.offset..f.offset + f.size))
     }
 
+    /// Raw bytes of a developer field, which shares no numbering with the
+    /// standard fields.
+    pub fn developer_raw(&self, number: u8) -> Option<&[u8]> {
+        self.layout
+            .iter()
+            .find(|f| f.developer && f.number == number)
+            .and_then(|f| self.data.get(f.offset..f.offset + f.size))
+    }
+
+    /// A standard string field, decoded up to its NUL terminator.
+    pub fn string(&self, number: u8) -> Option<String> {
+        let raw = self.raw(number)?;
+        let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
+        std::str::from_utf8(&raw[..end])
+            .ok()
+            .map(str::to_owned)
+            .filter(|value| !value.is_empty())
+    }
+
     pub fn u16(&self, number: u8) -> Option<u16> {
         let raw = self.raw(number)?;
         Some(u16::from_le_bytes([*raw.first()?, *raw.get(1)?]))
