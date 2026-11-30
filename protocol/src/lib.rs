@@ -24,7 +24,13 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub mod settings;
 pub mod sync;
+
+pub use settings::{
+    FTP_MAX_WATTS, Settings, SettingsError, SettingsPatch, Theme, TileSelection, Units,
+    WEIGHT_MAX_KG, WEIGHT_MIN_KG,
+};
 
 // Additive re-exports for the cloud-sync slice. No existing wire name changes.
 pub use sync::{
@@ -129,6 +135,8 @@ pub enum ServiceEventBody {
     Metrics(Metrics),
     /// What the adapter saw on the last scan. An empty list is a real answer.
     Devices(Vec<DeviceInfo>),
+    /// The app settings document after a validated change.
+    Settings(Settings),
 }
 
 /// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may
@@ -172,6 +180,9 @@ pub struct SessionSnapshot {
     /// and never displays or logs it.
     #[serde(default)]
     pub activity: Option<PathBuf>,
+    /// The persisted app settings. Always present so a client has a full document to render.
+    #[serde(default)]
+    pub settings: Settings,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".
@@ -347,6 +358,9 @@ pub enum SessionCommand {
     /// Ask the adapter what it sees. The answer is `ServiceEventBody::Devices`.
     ScanDevices,
     SetTarget(Target),
+    /// Change the settings document. The service merges, validates and then publishes it;
+    /// an out-of-range patch is dropped and the previous document stays in force.
+    UpdateSettings(SettingsPatch),
 }
 
 /// Failure modes of the RPC layer.

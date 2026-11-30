@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
+use auuki_domain::physics::Model;
 use auuki_fit as fit;
 
 use auuki_ble::ControlMessage;
@@ -19,9 +20,11 @@ use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, Metrics, RpcError, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings, SettingsPatch,
+    UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
+use crate::settings as settings_doc;
 use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
 
 mod links;
@@ -103,6 +106,12 @@ struct Core {
     last_tick: u64,
     fit_path: Option<PathBuf>,
     state_path: Option<PathBuf>,
+    /// The rider's settings document, and the file it is rewritten to.
+    settings: Settings,
+    settings_path: Option<PathBuf>,
+    /// The resistance model built from the document's mass. Used for a Sim target when no
+    /// speed sensor supplies a speed.
+    physics: Model,
     /// The trainer and role-link threads, or `None` in a build without a radio.
     radio: Option<Radios>,
     /// The last report from each role link, keyed by role. Replaced on every report
@@ -137,10 +146,17 @@ impl Ride {
 
 impl Core {
     fn new(paths: Paths, radio: Option<Radios>) -> Self {
-        let session = match paths.state.as_deref() {
+        let mut session = match paths.state.as_deref() {
             Some(path) => load_session(path),
             None => Session::new(),
         };
+        let settings_path = paths.state.as_deref().map(settings_doc::path_beside);
+        let settings = settings_path
+            .as_deref()
+            .map(settings_doc::load)
+            .unwrap_or_default();
+        settings_doc::apply_to_session(&mut session, &settings);
+        let physics = settings_doc::physics_model(&settings);
         Self {
             session,
             device: DeviceState::default(),
@@ -153,6 +169,9 @@ impl Core {
             last_tick: 0,
             fit_path: paths.fit,
             state_path: paths.state,
+            settings,
+            settings_path,
+            physics,
             radio,
             readings: HashMap::new(),
             devices: Vec::new(),
@@ -291,6 +310,37 @@ impl Core {
                 };
                 self.publish(ServiceEventBody::Control(self.control));
             }
+            SessionCommand::UpdateSettings(patch) => self.update_settings(patch),
+        }
+    }
+
+    /// Merge a patch over the current document, validate the result, then replace it. An
+    /// invalid patch is logged and dropped whole, so the previous document stays in force.
+    /// The reducer's two switches follow the document, and the physics model follows its mass.
+    fn update_settings(&mut self, patch: SettingsPatch) {
+        let next = patch.apply(&self.settings);
+        if let Err(error) = next.validate() {
+            eprintln!("settings patch rejected: {error}");
+            return;
+        }
+        if next == self.settings {
+            return;
+        }
+        self.settings = next;
+        settings_doc::apply_to_session(&mut self.session, &self.settings);
+        self.physics = settings_doc::physics_model(&self.settings);
+        self.persist_settings();
+        // The reducer's flags changed, so the persisted session must agree with them.
+        self.persist();
+        self.publish(ServiceEventBody::Settings(self.settings.clone()));
+    }
+
+    fn persist_settings(&self) {
+        let Some(path) = &self.settings_path else {
+            return;
+        };
+        if let Err(error) = settings_doc::persist(path, &self.settings) {
+            eprintln!("persist settings failed: {error}");
         }
     }
 
@@ -420,6 +470,7 @@ impl Core {
             elapsed_s: self.elapsed_s,
             metrics: self.metrics,
             activity: self.activity.clone(),
+            settings: self.settings.clone(),
         }
     }
 

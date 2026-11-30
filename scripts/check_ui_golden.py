@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Render each UI scene headlessly and diff its element tree against a golden.
 
-A golden tree is the full Rune --tree dump committed under ui/snapshots/. The
-check asserts that a screen still draws the same structure, labels, keys and
-non-geometry styling. Two kinds of field are ignored on both sides:
+Six scenes are covered: the three screens plus attached, paused and desynced, so
+the connection states are asserted as well as the layouts. A golden tree is the
+full Rune --tree dump committed under ui/snapshots/. The check asserts that a
+screen still draws the same structure, labels, keys and non-geometry styling.
+Two kinds of field are ignored on both sides:
 
   * geometry (rect, bounds) moves whenever the viewport or a measured run does
   * clocks (t, anim_t, animating, loopPhase, time_scale) are run-time state
@@ -31,10 +33,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = ROOT / "ui" / "snapshots"
 DEFAULT_SNAP_DIR = ROOT / "target" / "snap"
-# The three screens plus the ride-control scenes. `attached` and `paused` pin the Stop
-# control's accessible name; `finished` pins the Save control and proves the private
-# activity path is never rendered.
-SCREENS = ("home", "settings", "workouts", "attached", "paused", "finished")
+# Every scene: the three screens, the connection states, and the ride-control scenes.
+# `attached` and `paused` pin the Stop control's accessible name; `finished` pins the
+# Save control and proves the private activity path is never rendered; `desynced` pins
+# the resync banner.
+SCREENS = (
+    "home",
+    "settings",
+    "workouts",
+    "attached",
+    "paused",
+    "desynced",
+    "finished",
+)
 
 # Accessible names each scene must expose, and names it must not. The golden diff already
 # catches a changed label; these make the action controls' presence explicit.
@@ -42,6 +53,7 @@ PRESENT = {
     "attached": ("Pause", "Stop ride"),
     "paused": ("Resume", "Stop ride"),
     "finished": ("Start", "Save FIT"),
+    "desynced": ("OUT OF SYNC", "Retry connection"),
 }
 ABSENT = {
     "home": ("Stop ride", "Save FIT"),

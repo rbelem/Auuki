@@ -12,6 +12,7 @@ sha2 = "0.10"
 getrandom = "0.4"
 auuki-protocol = { path = "../protocol" }
 auuki-fit = { path = "../fit" }
+auuki-domain = { path = "../domain" }
 # The trainer seam (Radio, PowerSample, SourceError). auuki-ble's default build
 # needs no Bluetooth stack: only its radio feature does, and that is behind this
 # crate's radio feature.

@@ -10,19 +10,20 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 
 ## Layout
 
-| File | Holds |
-|---|---|
-| `src/lib.rs` | `State`, the `Screen` state machine and `tab_transition`, `view` dispatch, scenes |
-| `src/home.rs` | Home: connection header, ten metric tiles, instant/workout graphs, mode selector, target stepper |
-| `src/settings.rs` | Settings: FTP/weight dials, unit switches, BLE device cards |
-| `src/workouts.rs` | Workouts: page tabs, planned/activities/library sections, workout rows |
-| `src/chart.rs` | The Dijon workout chart, transcribed from the live web app's DOM |
-| `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
-| `src/icons.rs` | Icon catalogue copied from `src/index.html`'s SVG sprite |
-| `src/widgets.rs` | Fixed bottom bar (play, Stop with confirmation, Save), page tabs, connection switches, radios and toggles |
-| `src/export.rs` | Copies the finished FIT to the host's save dialog; never renders or logs its path |
-| `src/transport.rs` | Length-prefixed JSON over loopback: reader thread, `Waker` wakeups, `RpcError` |
-| `src/tests.rs` | Unit tests, socket round trips and one live handshake with the real service |
+| File               | Holds                                                                                                      |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `src/lib.rs`       | `State`, the `Screen` state machine and `tab_transition`, `view` dispatch, scenes                          |
+| `src/home.rs`      | Home: truthful connection header and status strip, ten metric tiles, graphs, mode selector, target stepper |
+| `src/settings.rs`  | Settings: editable FTP/weight dials, units/theme/volume/auto controls                                      |
+| `src/devices.rs`   | Live device cards, scan results and the role chooser                                                       |
+| `src/workouts.rs`  | Workouts: page tabs, planned/activities/library sections, workout rows                                     |
+| `src/chart.rs`     | The Dijon workout chart, transcribed from the live web app's DOM                                           |
+| `src/design.rs`    | Palette and type scale copied from `src/css/flux.css`                                                      |
+| `src/icons.rs`     | Icon catalogue copied from `src/index.html`'s SVG sprite                                                   |
+| `src/widgets.rs`   | Fixed bottom bar (play, Stop with confirmation, Save), page tabs, connection switches, radios and toggles  |
+| `src/export.rs`    | Copies the finished FIT to the host's save dialog; never renders or logs its path                          |
+| `src/transport.rs` | Length-prefixed JSON over loopback: reader thread, `Waker` wakeups, `RpcError`                             |
+| `src/tests.rs`     | Unit tests, socket round trips and one live handshake with the real service                                |
 
 The wire types live in the `protocol/` crate, shared with `auuki-service`. `lib.rs` re-exports
 the crate as `auuki_ui::protocol`; change the protocol there, never in a copy here.
@@ -72,6 +73,7 @@ match the first.
    `scripts/check_rune_pins.py` is Rune's own script, copied verbatim at the pinned rev. It
    verifies one URL and rev on every Rune line, that the patch list matches Rune's, and that
    `Cargo.lock` resolves every Rune source to one commit.
+
 4. Run a build so `Cargo.lock` moves to the new rev, and watch for
    `Patch ... was not used in the crate graph` warnings. Each one is a wrong URL, a wrong rev,
    or a patch Rune no longer needs.
@@ -106,7 +108,7 @@ laid-out rects. A regressed view changes that file.
 
 ## Golden element trees
 
-Six trees are committed: the three screens plus the ride-control scenes.
+Seven trees are committed: the three screens plus the ride-control and connection-state scenes.
 
 ```
 ui/snapshots/home.json
@@ -114,6 +116,7 @@ ui/snapshots/settings.json
 ui/snapshots/workouts.json
 ui/snapshots/attached.json
 ui/snapshots/paused.json
+ui/snapshots/desynced.json
 ui/snapshots/finished.json
 ```
 

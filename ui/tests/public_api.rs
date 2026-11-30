@@ -7,7 +7,8 @@
 use auuki_ui::clock;
 use auuki_ui::protocol::{
     Command, ControlMode, ControlState, DeviceState, DeviceStatus, RecordingState, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target, WorkoutState,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings, Target,
+    WorkoutState,
 };
 
 #[test]
@@ -83,6 +84,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
         elapsed_s: 754.0,
         metrics: None,
         activity: None,
+        settings: Settings::default(),
     };
     let json = serde_json::to_string(&snapshot).expect("serialize snapshot");
     let back: SessionSnapshot = serde_json::from_str(&json).expect("deserialize snapshot");
@@ -101,4 +103,5 @@ fn the_default_snapshot_is_the_detached_idle_view() {
     assert_eq!(snapshot.activity, None);
     assert_eq!(snapshot.control.target, None);
     assert_eq!(snapshot.control.mode(), None);
+    assert_eq!(snapshot.settings, Settings::default());
 }

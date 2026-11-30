@@ -2,24 +2,24 @@
 
 Research date: 2026-11-30. Sources cloned read-only:
 
-| Repo | Rev | Clone |
-| --- | --- | --- |
-| `anomalyco/opencode-rune` | `0dd456c5` | `ghq` |
-| `anomalyco/hex` | `921d05d0` | `ghq` |
-| `anomalyco/crypt` (Inbox) | `d512a217` | `ghq` |
-| `anomalyco/rune` | `64e3882` (r575) | `/tmp/opencode/research/rune` |
+| Repo                      | Rev              | Clone                         |
+| ------------------------- | ---------------- | ----------------------------- |
+| `anomalyco/opencode-rune` | `0dd456c5`       | `ghq`                         |
+| `anomalyco/hex`           | `921d05d0`       | `ghq`                         |
+| `anomalyco/crypt` (Inbox) | `d512a217`       | `ghq`                         |
+| `anomalyco/rune`          | `64e3882` (r575) | `/tmp/opencode/research/rune` |
 
 The same toolkit, three opposite strategies.
 
 ## Three strategies
 
-| | **opencode-rune** | **hex** | **crypt / Inbox** |
-|---|---|---|---|
-| Automated tests | **none, by policy** (arch-check rule 7 rejects `#[test]`, `tests.rs`, `tests/`) | ~283 `#[test]` in `src/rune_ui` | 216 `#[test]` (logic) + `tools/tear` |
-| UI assertions | none; human/agent reads `--tree` | in-process `Runtime<Ui>` + `rt.elements()` + AccessKit | out-of-process JSON tree replay |
-| Pixels | non-empty PNG smoke only | 232 tolerant goldens (12/255, <=0.2% bad) | **no** pixel tests |
-| Fixtures | `fixture.json`, scenes, 111 stories | `SCENES`, `Service::Fixture` | 119 scenes over the real `Event` enum |
-| CI | guardrails + package + smoke | fmt/clippy on PR; goldens on the Linux workflow | check/clippy/full tests on 3 OSes |
+|                 | **opencode-rune**                                                               | **hex**                                                | **crypt / Inbox**                     |
+| --------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------- |
+| Automated tests | **none, by policy** (arch-check rule 7 rejects `#[test]`, `tests.rs`, `tests/`) | ~283 `#[test]` in `src/rune_ui`                        | 216 `#[test]` (logic) + `tools/tear`  |
+| UI assertions   | none; human/agent reads `--tree`                                                | in-process `Runtime<Ui>` + `rt.elements()` + AccessKit | out-of-process JSON tree replay       |
+| Pixels          | non-empty PNG smoke only                                                        | 232 tolerant goldens (12/255, <=0.2% bad)              | **no** pixel tests                    |
+| Fixtures        | `fixture.json`, scenes, 111 stories                                             | `SCENES`, `Service::Fixture`                           | 119 scenes over the real `Event` enum |
+| CI              | guardrails + package + smoke                                                    | fmt/clippy on PR; goldens on the Linux workflow        | check/clippy/full tests on 3 OSes     |
 
 **hex tests the renderer and the pixels. crypt tests the state machine and the tree. opencode-rune tests neither and says so.**
 
@@ -27,21 +27,21 @@ The same toolkit, three opposite strategies.
 
 All three rely on the same flags, which Auuki already uses in part:
 
-| Flag | What it does |
-| --- | --- |
-| `--snap <png>` | offscreen render with the real renderer on a virtual clock |
-| `--tree <json>` | presentation + accessibility tree: `key/path/role/rect/label/text/name/value/action` |
-| `--script <json>` | replay key/coordinate input |
-| `--at <time>` | render at a fixed virtual clock instant |
-| `--settle` | advance the virtual clock until animations stop |
-| `--video`, `--trace`, `--crop`, `--html` | motion evidence and contact sheets |
+| Flag                                     | What it does                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ |
+| `--snap <png>`                           | offscreen render with the real renderer on a virtual clock                           |
+| `--tree <json>`                          | presentation + accessibility tree: `key/path/role/rect/label/text/name/value/action` |
+| `--script <json>`                        | replay key/coordinate input                                                          |
+| `--at <time>`                            | render at a fixed virtual clock instant                                              |
+| `--settle`                               | advance the virtual clock until animations stop                                      |
+| `--video`, `--trace`, `--crop`, `--html` | motion evidence and contact sheets                                                   |
 
 Determinism rules that matter: `RUNE_SYSTEM_FONTS=off` for identical text metrics, a fixed `now`, and Mesa lavapipe (`VK_ICD_FILENAMES=.../lvp_icd.json`) for headless GPU.
 
 ## Patterns worth adopting in Auuki, in order
 
 1. **Golden a projection, not the whole tree.** Snapshot `key/role/label/text/name/value/level` per element. Full documents churn on every Rune rev; a projection stays stable and still catches dead controls.
-2. **Scene coverage gate.** Every scene in `SCENES` must have a golden. Auuki goldens only `home/settings/workouts`; `attached/paused/desynced` are unasserted.
+2. **Scene coverage gate.** Every scene in `SCENES` must have a golden. Auuki now goldens `home/settings/workouts` and `attached/paused/desynced`.
 3. **Tree health assertions.** Duplicate keys, empty `warnings`, visible nodes off-screen. This is how hex catches structural regressions without pixels.
 4. **`--settle` + `RUNE_SYSTEM_FONTS=off`** on every snapshot run.
 5. **`check_screen_not_black` on every snap**, not only Android. A blank render currently passes.
@@ -59,8 +59,8 @@ Determinism rules that matter: `RUNE_SYSTEM_FONTS=off` for identical text metric
 
 ## Auuki gaps this audit exposed
 
-- Only three scenes are golden-checked; `desynced` renders identically to `attached`, so the golden cannot catch it.
-- No tree assertion exists for interactive controls, which is why dead buttons (SET dials, 3-dot menus, toggles) survive.
+- Six scenes are golden-checked; `desynced` now differs from `attached` in the status strip, so the golden catches a regression there.
+- Tree assertions cover screen structure, but no assertion yet drives an interactive control (SET dials, 3-dot menus, toggles) through a scripted press.
 - No accessibility-name assertion.
 - `check_screen_not_black` runs only in the Android device path.
 

@@ -5,8 +5,7 @@
 
 use super::*;
 use protocol::{
-    DeviceInfo, DeviceRole, DeviceSlot, DeviceStatus, Metrics, ServiceEvent, ServiceEventBody,
-    UiEvent,
+    DeviceRole, DeviceSlot, DeviceStatus, Metrics, ServiceEvent, ServiceEventBody, UiEvent,
 };
 
 mod ride_controls;
@@ -99,8 +98,8 @@ fn a_metrics_event_fills_the_home_tiles() {
     let mut s = State::default();
     assert_eq!(
         crate::home::power_text(&s),
-        "179",
-        "detached keeps the design's sample value"
+        "--",
+        "detached shows no sample ride"
     );
 
     s.apply(event(
@@ -153,50 +152,31 @@ fn heart_rate_slot(id: &str, status: DeviceStatus) -> DeviceSlot {
 }
 
 #[test]
-fn the_hrm_switch_scans_when_no_device_is_listed() {
-    let s = State::default();
+fn the_hrm_switch_opens_the_chooser_and_scans() {
+    let mut s = State::default();
+    s.open_chooser(Some(DeviceRole::HeartRate));
+    assert_eq!(s.screen, Screen::Settings, "the chooser lives on Settings");
     assert_eq!(
-        crate::home::hrm_command(&s),
-        SessionCommand::ScanDevices,
-        "an empty candidate list asks the adapter again"
+        s.chooser,
+        crate::devices::Chooser::Role(DeviceRole::HeartRate)
+    );
+    assert!(s.scanning, "an explicit scanning state is visible");
+    assert_eq!(
+        s.outbox,
+        vec![Command::SendCommand(SessionCommand::ScanDevices)],
+        "opening the chooser asks the adapter"
     );
 }
 
 #[test]
-fn the_hrm_switch_connects_the_first_listed_heart_rate_monitor() {
-    let s = State {
-        devices: vec![
-            DeviceInfo {
-                id: "AA:01".to_owned(),
-                name: "KICKR CORE".to_owned(),
-                role: DeviceRole::Controllable,
-            },
-            DeviceInfo {
-                id: "AA:02".to_owned(),
-                name: "POLAR H10".to_owned(),
-                role: DeviceRole::HeartRate,
-            },
-        ],
+fn a_devices_answer_clears_the_scanning_state_even_when_empty() {
+    let mut s = State {
+        scanning: true,
         ..State::default()
     };
-    assert_eq!(
-        crate::home::hrm_command(&s),
-        SessionCommand::ConnectDeviceWithRole {
-            id: "AA:02".to_owned(),
-            role: DeviceRole::HeartRate,
-        },
-        "the trainer in the same scan must not be picked"
-    );
-}
-
-#[test]
-fn the_hrm_switch_disconnects_a_connected_heart_rate_monitor() {
-    let mut s = State::default();
-    s.session.device.devices = vec![heart_rate_slot("AA:02", DeviceStatus::Connected)];
-    assert_eq!(
-        crate::home::hrm_command(&s),
-        SessionCommand::DisconnectDeviceById("AA:02".to_owned())
-    );
+    s.apply(event(1, ServiceEventBody::Devices(Vec::new())));
+    assert!(!s.scanning);
+    assert!(s.devices.is_empty(), "an empty scan is a real answer");
 }
 
 #[test]
@@ -488,19 +468,31 @@ fn wait_until(s: &mut State, done: impl Fn(&State) -> bool) -> bool {
 #[test]
 fn the_small_stat_pager_cycles_through_four_stats_and_wraps() {
     let mut s = State::default();
-    for expected in [0usize, 1, 2, 3, 0] {
-        assert_eq!(s.small_stat, expected);
+    for expected in [0u8, 1, 2, 3, 0] {
+        assert_eq!(s.session.settings.tiles.small_stat, expected);
         crate::home::advance_small_stat(&mut s);
     }
 }
 #[test]
 fn big_tile_stacks_cycle_independently_and_wrap() {
+    use crate::home::Stack;
     let mut s = State::default();
-    for (stack, len) in [(0usize, 2usize), (1, 4), (2, 4), (3, 2)] {
-        for expected in 0..len {
-            assert_eq!(s.tile_stack[stack], expected);
+    for (stack, len) in [
+        (Stack::Power, 2usize),
+        (Stack::HeartRate, 4),
+        (Stack::Cadence, 4),
+        (Stack::Target, 2),
+    ] {
+        for _ in 0..len {
             crate::home::advance_tile_stack(&mut s, stack, len);
         }
-        assert_eq!(s.tile_stack[stack], 0, "wraps to the first stat");
+        let tiles = s.session.settings.tiles;
+        let index = match stack {
+            Stack::Power => tiles.power,
+            Stack::HeartRate => tiles.heart_rate,
+            Stack::Cadence => tiles.cadence,
+            Stack::Target => tiles.target,
+        };
+        assert_eq!(index, 0, "wraps to the first stat");
     }
 }

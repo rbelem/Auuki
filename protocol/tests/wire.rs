@@ -5,8 +5,8 @@ use std::fmt::Debug;
 
 use auuki_protocol::{
     Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target,
-    UiEvent, WorkoutState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings,
+    SettingsPatch, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -40,6 +40,22 @@ fn every_command_round_trips() {
         SessionCommand::ConnectDevice,
         SessionCommand::DisconnectDevice,
         SessionCommand::SetTarget(Target::Sim { grade_pct: 4.5 }),
+        SessionCommand::UpdateSettings(SettingsPatch {
+            ftp_watts: Some(250),
+            weight_kg: Some(78.5),
+            units: Some(Units::Imperial),
+            theme: Some(Theme::Light),
+            volume: Some(0),
+            auto_start: Some(false),
+            auto_pause: Some(true),
+            tiles: Some(TileSelection {
+                power: 1,
+                heart_rate: 2,
+                cadence: 3,
+                target: 1,
+                small_stat: 2,
+            }),
+        }),
     ] {
         round_trip(Command::SendCommand(command));
     }
@@ -62,6 +78,7 @@ fn every_event_body_round_trips() {
             elapsed_s: 754.0,
             metrics: None,
             activity: None,
+            settings: Settings::default(),
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),
@@ -86,6 +103,22 @@ fn every_event_body_round_trips() {
             distance_km: Some(7.51),
             slope_pct: Some(3.5),
             elapsed_s: 120.0,
+        }),
+        ServiceEventBody::Settings(Settings {
+            ftp_watts: 260,
+            weight_kg: 81.5,
+            units: Units::Imperial,
+            theme: Theme::Light,
+            volume: 0,
+            auto_start: false,
+            auto_pause: true,
+            tiles: TileSelection {
+                power: 1,
+                heart_rate: 2,
+                cadence: 3,
+                target: 1,
+                small_stat: 2,
+            },
         }),
     ];
     for (index, body) in bodies.into_iter().enumerate() {

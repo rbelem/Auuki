@@ -12,6 +12,7 @@ pub mod restore;
 pub mod rpc;
 pub mod service;
 pub mod session;
+pub mod settings;
 pub mod state;
 pub mod sync;
 pub mod timer;

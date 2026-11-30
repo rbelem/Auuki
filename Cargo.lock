@@ -449,6 +449,7 @@ name = "auuki-service"
 version = "0.1.0"
 dependencies = [
  "auuki-ble",
+ "auuki-domain",
  "auuki-fit",
  "auuki-protocol",
  "getrandom",
