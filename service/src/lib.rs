@@ -5,6 +5,7 @@
 
 pub mod auth;
 mod controls;
+mod link;
 pub mod metrics;
 pub mod net;
 pub mod radio;

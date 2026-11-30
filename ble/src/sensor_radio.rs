@@ -227,6 +227,9 @@ impl SensorRadio {
 /// The measurement characteristic `role` subscribes to, or `None` when this
 /// module has no codec for that role.
 fn measurement_characteristic(role: DeviceRole) -> Option<GattCharacteristic> {
+    if !role.has_measurement_codec() {
+        return None;
+    }
     match role {
         DeviceRole::HeartRate => Some(GattCharacteristic::HeartRateMeasurement),
         DeviceRole::SpeedCadence => Some(GattCharacteristic::SpeedCadenceMeasurement),

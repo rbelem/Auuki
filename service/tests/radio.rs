@@ -34,6 +34,7 @@ struct Scripted {
     polls: Vec<Result<Option<PowerSample>, SourceError>>,
     counters: Arc<Counters>,
     closed: bool,
+    fails: bool,
 }
 
 impl Radio for Scripted {
@@ -44,6 +45,9 @@ impl Radio for Scripted {
     fn connect(&mut self, id: &str) -> Result<String, SourceError> {
         assert_eq!(id, ID, "the service connects to the id it was given");
         self.counters.connects.fetch_add(1, Ordering::SeqCst);
+        if self.fails {
+            return Err(SourceError::DeviceNotFound);
+        }
         self.closed = false;
         Ok(NAME.to_string())
     }
@@ -104,6 +108,10 @@ struct Harness {
 impl Harness {
     /// `drop_before` inserts a link loss before that script index.
     fn start(polls: Vec<Option<PowerSample>>, drop_before: Option<usize>) -> Self {
+        Self::scripted(polls, drop_before, false)
+    }
+
+    fn scripted(polls: Vec<Option<PowerSample>>, drop_before: Option<usize>, fails: bool) -> Self {
         let counters = Arc::new(Counters::default());
         let mut script = Vec::new();
         for (index, sample) in polls.into_iter().enumerate() {
@@ -119,6 +127,7 @@ impl Harness {
                 polls: script,
                 counters: counters.clone(),
                 closed: false,
+                fails,
             },
             inbox.clone(),
             RadioConfig {
@@ -217,6 +226,19 @@ fn a_dropout_reconnects_and_power_reaches_the_session() {
     );
     harness.connect();
 
+    // The dropout moves the wire status to Connecting while the radio retries,
+    // then back to Connected when the retry succeeds.
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Connecting, Some(NAME.to_string())),
+        "a dropout is visible while the bounded retry runs"
+    );
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Connected, Some(NAME.to_string())),
+        "the retry completed"
+    );
+
     // Auto-start needs the counter to reach zero and then one more powered second.
     // It firing proves every sample crossed into the reducer at one per second.
     assert_eq!(
@@ -265,4 +287,25 @@ fn an_intentional_disconnect_is_never_reconnected() {
         1
     );
     assert_eq!(harness.counters.polls_after_close.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_failed_connect_reports_disconnected_after_the_retry_budget() {
+    let mut harness = Harness::scripted(Vec::new(), None, true);
+    harness.send(SessionCommand::ConnectDeviceById(ID.to_string()));
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Connecting, None),
+        "the first attempt publishes the intent"
+    );
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Disconnected, None),
+        "the exhausted budget lands Disconnected, not a vanished spinner"
+    );
+    assert_eq!(
+        harness.counters.connects.load(Ordering::SeqCst),
+        3,
+        "the initial attempt plus the two configured retries"
+    );
 }

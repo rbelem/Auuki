@@ -35,6 +35,22 @@ impl DeviceRole {
     pub fn from_services(profile: &crate::profile::ServiceProfile) -> Self {
         crate::profile::infer_role(profile)
     }
+
+    /// Whether this crate has a decoder for the role's input. A controller has
+    /// a codec that produces control messages; a role without one can be
+    /// discovered and labelled but not linked.
+    pub fn has_measurement_codec(self) -> bool {
+        match self {
+            Self::HeartRate
+            | Self::SpeedCadence
+            | Self::PowerMeter
+            | Self::SmO2
+            | Self::CoreTemp
+            | Self::OpenBikeControl
+            | Self::RaceController => true,
+            Self::Controllable | Self::Generic => false,
+        }
+    }
 }
 
 /// One device an adapter listed. `id` is the platform handle used to connect
@@ -214,6 +230,17 @@ impl core::fmt::Display for SourceError {
 }
 
 impl std::error::Error for SourceError {}
+
+/// Why a connection attempt ended without a link, or which service a device
+/// lacked. Reported by the radio; the service's link machine decides the status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkError {
+    Timeout,
+    Refused,
+    AdapterUnavailable,
+    /// The device offered none of the services this crate can drive.
+    NoSupportedService,
+}
 
 /// Read side. Blocking on purpose: the service is a thread-per-role design, and a
 /// blocking call keeps async runtimes out of the session's way. Implementations

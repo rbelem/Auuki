@@ -9,9 +9,18 @@
 use auuki_ble::ControlMessage;
 use auuki_domain::physics::PowerQuery;
 
+use crate::link::{self, LinkEvent, Reconnect};
 use crate::metrics::{remove_slot, resolve, update_slot, SensorReading};
-use crate::radio::{role_from_ble, RadioRequest};
-use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody, Target};
+use crate::radio::{role_from_ble, role_to_ble, RadioRequest};
+use crate::rpc::{
+    DeviceRejectReason, DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody, Target,
+};
+
+/// Every visible link status change goes through this call and the pure machine.
+/// The trainer channel retries a dropout; a role link does not (ADR-0001).
+fn advance(status: DeviceStatus, event: LinkEvent, reconnect: Reconnect) -> DeviceStatus {
+    link::transition(status, event, reconnect)
+}
 
 use super::Core;
 
@@ -96,6 +105,19 @@ impl Core {
     /// Ask the trainer thread to connect. A build without a trainer radio says so
     /// instead of leaving the client on a spinner.
     pub(super) fn connect(&mut self, request: RadioRequest) {
+        let connecting = advance(
+            self.device.status,
+            LinkEvent::ConnectRequested,
+            Reconnect::Bounded,
+        );
+        if connecting == self.device.status {
+            // Already connecting or connected: a duplicate request is not a second
+            // connection. A connect while disconnecting waits for the close.
+            return;
+        }
+        self.device.status = connecting;
+        self.device.name = None;
+        self.publish_device();
         if self
             .radio
             .as_ref()
@@ -103,14 +125,15 @@ impl Core {
             .is_none()
         {
             eprintln!("connect refused: this build has no trainer radio");
-            self.device.status = DeviceStatus::Disconnected;
+            self.device.status = advance(
+                self.device.status,
+                LinkEvent::LinkFailed,
+                Reconnect::Bounded,
+            );
             self.device.name = None;
             self.publish_device();
             return;
         }
-        self.device.status = DeviceStatus::Connecting;
-        self.device.name = None;
-        self.publish_device();
         if !self.request_radio(request) {
             self.trainer_disconnected();
         }
@@ -120,6 +143,17 @@ impl Core {
     /// the intent; `CoreMsg::SensorConnected` completes it and `SensorDisconnected`
     /// drops it again.
     pub(super) fn connect_role(&mut self, id: String, role: DeviceRole) {
+        // Reject a role with no codec before any slot exists. The client gets a
+        // typed answer instead of a Connecting row that can only disappear.
+        if !role_to_ble(role).has_measurement_codec() {
+            eprintln!("connect refused: {role:?} has no measurement codec");
+            self.publish(ServiceEventBody::DeviceRejected {
+                id,
+                role,
+                reason: DeviceRejectReason::NoCodec,
+            });
+            return;
+        }
         if self
             .radio
             .as_ref()
@@ -148,7 +182,11 @@ impl Core {
             DeviceSlot {
                 id: id.clone(),
                 role,
-                status: DeviceStatus::Connecting,
+                status: advance(
+                    DeviceStatus::Disconnected,
+                    LinkEvent::ConnectRequested,
+                    Reconnect::Never,
+                ),
                 name: None,
             },
         );
@@ -162,10 +200,15 @@ impl Core {
     }
 
     pub(super) fn disconnect(&mut self) {
-        if self.device.status == DeviceStatus::Disconnected {
+        let disconnecting = advance(
+            self.device.status,
+            LinkEvent::DisconnectRequested,
+            Reconnect::Bounded,
+        );
+        if disconnecting == self.device.status {
             return;
         }
-        self.device.status = DeviceStatus::Disconnecting;
+        self.device.status = disconnecting;
         self.publish_device();
         if !self.request_radio(RadioRequest::Disconnect) {
             self.trainer_disconnected();
@@ -178,7 +221,11 @@ impl Core {
         let Some(slot) = self.device.devices.iter_mut().find(|slot| slot.id == id) else {
             return;
         };
-        slot.status = DeviceStatus::Disconnecting;
+        slot.status = advance(
+            slot.status,
+            LinkEvent::DisconnectRequested,
+            Reconnect::Never,
+        );
         self.publish_device();
         if !self.request_radio(RadioRequest::DisconnectId(id.to_string())) {
             self.link_disconnected(id);
@@ -203,10 +250,15 @@ impl Core {
     pub(super) fn on_device_connected(&mut self, name: String) {
         match self.device.status {
             DeviceStatus::Connecting | DeviceStatus::Connected => {
+                let connected = advance(
+                    self.device.status,
+                    LinkEvent::LinkEstablished,
+                    Reconnect::Bounded,
+                );
                 let unchanged = self.device.status == DeviceStatus::Connected
                     && self.device.name.as_deref() == Some(name.as_str());
                 if !unchanged {
-                    self.device.status = DeviceStatus::Connected;
+                    self.device.status = connected;
                     self.device.name = Some(name);
                     self.publish_device();
                 }
@@ -221,13 +273,32 @@ impl Core {
         }
     }
 
-    /// The trainer link is down: its slot and reading go. Role links are independent
-    /// and stay up.
-    pub(super) fn trainer_disconnected(&mut self) {
-        if self.device.status == DeviceStatus::Disconnected && self.device.name.is_none() {
+    /// The trainer radio reported a dropout and is retrying with backoff. The wire
+    /// status follows the machine: Connected -> Connecting.
+    pub(super) fn trainer_link_lost(&mut self) {
+        let retrying = advance(self.device.status, LinkEvent::LinkLost, Reconnect::Bounded);
+        if retrying == self.device.status {
             return;
         }
-        self.device.status = DeviceStatus::Disconnected;
+        self.device.status = retrying;
+        self.publish_device();
+    }
+
+    /// The trainer link is down for good: the rider disconnected, the connect
+    /// failed, or the bounded reconnects were exhausted. Its slot and reading go.
+    /// Role links are independent and stay up.
+    pub(super) fn trainer_disconnected(&mut self) {
+        let event = match self.device.status {
+            DeviceStatus::Disconnecting | DeviceStatus::Connected => LinkEvent::LinkClosed,
+            DeviceStatus::Connecting => LinkEvent::LinkFailed,
+            DeviceStatus::Disconnected => {
+                if self.device.name.is_none() {
+                    return;
+                }
+                LinkEvent::LinkClosed
+            }
+        };
+        self.device.status = advance(self.device.status, event, Reconnect::Bounded);
         self.device.name = None;
         self.publish_device();
         if self.readings.remove(&DeviceRole::Controllable).is_some() {
@@ -242,25 +313,30 @@ impl Core {
             let _ = self.request_radio(RadioRequest::DisconnectId(id.to_string()));
             return;
         };
-        slot.status = DeviceStatus::Connected;
+        slot.status = advance(slot.status, LinkEvent::LinkEstablished, Reconnect::Never);
         slot.name = Some(name);
         self.publish_device();
     }
 
     /// A role link is down: drop its slot and its last reading, and republish both.
     pub(super) fn link_disconnected(&mut self, id: &str) {
-        let role = self
-            .device
-            .devices
-            .iter()
-            .find(|slot| slot.id == id)
-            .map(|slot| slot.role);
+        let Some(slot) = self.device.devices.iter().find(|slot| slot.id == id) else {
+            return;
+        };
+        let (role, status) = (slot.role, slot.status);
+        // The status the machine gives the close is not published: the slot goes
+        // with it, which is how a role link's end is shown. The call still keeps
+        // the last transition inside the machine instead of a second rule here.
+        let event = if status == DeviceStatus::Disconnecting {
+            LinkEvent::LinkClosed
+        } else {
+            LinkEvent::LinkLost
+        };
+        let _ = advance(status, event, Reconnect::Never);
         remove_slot(&mut self.device.devices, id);
-        if let Some(role) = role {
-            self.publish_device();
-            if self.readings.remove(&role).is_some() {
-                self.refresh_metrics();
-            }
+        self.publish_device();
+        if self.readings.remove(&role).is_some() {
+            self.refresh_metrics();
         }
     }
 

@@ -16,7 +16,8 @@ use auuki_ble::{
     SensorReading, SourceError,
 };
 use auuki_protocol::{
-    Command, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody, SessionCommand, UiEvent,
+    Command, DeviceRejectReason, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, UiEvent,
 };
 use auuki_service::radio::RadioConfig;
 use auuki_service::radio::{spawn_sensor_radio, Radios, SensorLink};
@@ -180,6 +181,56 @@ impl Harness {
         self.last = event.seq;
         event
     }
+}
+
+#[test]
+fn a_role_without_a_codec_is_rejected_before_a_slot_exists() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let mut harness = Harness::start(
+        closes.clone(),
+        DeviceRole::Generic,
+        "NOT LINKABLE",
+        Vec::new(),
+    );
+
+    for role in [DeviceRole::Controllable, DeviceRole::Generic] {
+        harness.send(SessionCommand::ConnectDeviceWithRole {
+            id: ID.to_string(),
+            role,
+        });
+        let ServiceEventBody::DeviceRejected {
+            id,
+            role: rejected,
+            reason,
+        } = harness.next().body
+        else {
+            panic!("a role with no codec must be rejected, not given a slot");
+        };
+        assert_eq!(id, ID);
+        assert_eq!(rejected, role);
+        assert_eq!(reason, DeviceRejectReason::NoCodec);
+    }
+
+    // The rejection published no Connecting slot: a fresh snapshot has no devices.
+    harness
+        .inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("re-attach");
+    let ServiceEventBody::Snapshot(snapshot) = harness.next().body else {
+        panic!("attach answers with a snapshot");
+    };
+    assert!(
+        snapshot.device.devices.is_empty(),
+        "a rejected role never creates a slot"
+    );
+    assert_eq!(
+        closes.load(Ordering::SeqCst),
+        0,
+        "the radio was never asked to connect"
+    );
 }
 
 #[test]

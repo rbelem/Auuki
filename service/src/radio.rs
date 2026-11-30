@@ -83,6 +83,22 @@ pub struct Radios {
     pub sensors: Option<Sender<RadioRequest>>,
 }
 
+/// The wire role as the transport role. Used to ask the BLE crate whether a
+/// role has a codec before the service publishes a slot for it.
+pub fn role_to_ble(role: DeviceRole) -> auuki_ble::DeviceRole {
+    match role {
+        DeviceRole::Controllable => auuki_ble::DeviceRole::Controllable,
+        DeviceRole::SpeedCadence => auuki_ble::DeviceRole::SpeedCadence,
+        DeviceRole::PowerMeter => auuki_ble::DeviceRole::PowerMeter,
+        DeviceRole::HeartRate => auuki_ble::DeviceRole::HeartRate,
+        DeviceRole::SmO2 => auuki_ble::DeviceRole::SmO2,
+        DeviceRole::CoreTemp => auuki_ble::DeviceRole::CoreTemp,
+        DeviceRole::OpenBikeControl => auuki_ble::DeviceRole::OpenBikeControl,
+        DeviceRole::RaceController => auuki_ble::DeviceRole::RaceController,
+        DeviceRole::Generic => auuki_ble::DeviceRole::Generic,
+    }
+}
+
 /// The transport role and the wire role name the same thing. An explicit match
 /// keeps a new role a compile error here instead of a silently wrong number on
 /// the wire.
@@ -270,6 +286,9 @@ fn ride(
         match pump(radio, inbox, requests, config) {
             Pump::Dropped => {
                 eprintln!("radio: link lost, reconnecting to {id}");
+                // The link machine moves Connected -> Connecting for the visible
+                // retry; the core decides nothing about the reconnect itself.
+                let _ = inbox.send(CoreMsg::DeviceLinkLost);
                 radio.close(Disconnect::Dropout);
             }
             Pump::Ended(flow) => return flow,

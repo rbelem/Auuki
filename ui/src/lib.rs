@@ -504,6 +504,9 @@ impl State {
             // A trainer refusal is shown by the control ticket; keep the view
             // compiling against the additive wire event.
             ServiceEventBody::Error { .. } => {}
+            // A rejected role never produced a slot. The device chooser shows the
+            // typed reason in its own ticket; keep the view compiling until then.
+            ServiceEventBody::DeviceRejected { .. } => {}
         }
     }
 }

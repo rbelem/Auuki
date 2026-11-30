@@ -26,11 +26,10 @@ use futures::stream::Stream;
 use futures::StreamExt;
 use uuid::Uuid;
 
-use crate::device::LinkError;
 use crate::fec::frame::{decode as decode_fec, FecMessage};
 use crate::profile::{plan_services, ControlService, ServiceProfile, SetupPlan};
 use crate::source::{
-    DeviceInfo, PowerSample, PowerSampler, PowerSource, SourceError, TrainerControl,
+    DeviceInfo, LinkError, PowerSample, PowerSampler, PowerSource, SourceError, TrainerControl,
 };
 use crate::target::{encode_target, request_control, TrainerTarget};
 use crate::uuids::{GattCharacteristic, GattService};

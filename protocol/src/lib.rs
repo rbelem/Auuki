@@ -129,6 +129,13 @@ pub enum ServiceEventBody {
     Recording(RecordingState),
     Workout(WorkoutState),
     Device(DeviceState),
+    /// A connect request the service refused before it published a slot. Typed,
+    /// so a client can show why instead of watching a row vanish.
+    DeviceRejected {
+        id: String,
+        role: DeviceRole,
+        reason: DeviceRejectReason,
+    },
     Control(ControlState),
     /// The service's clock, sampled at 1 Hz while a recording runs. The client never counts
     /// time.
@@ -338,6 +345,16 @@ pub enum DeviceStatus {
     Connecting,
     Connected,
     Disconnecting,
+}
+
+/// Why the service refused a device connect request. A role without a codec is
+/// discoverable and labelable but cannot carry a measurement, so linking it
+/// would only produce a slot that always fails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceRejectReason {
+    /// This build has no measurement codec for the role.
+    NoCodec,
 }
 
 /// §2, "Control mode". The mode follows the target the rider set, so it is derived rather

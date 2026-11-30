@@ -96,6 +96,9 @@ pub enum CoreMsg {
     /// A trainer link came up and its services are set up. `name` is what the device
     /// advertised.
     DeviceConnected { name: String },
+    /// The trainer link was lost. The radio thread is reconnecting with bounded
+    /// backoff, so the link goes Connecting before it either returns or gives up.
+    DeviceLinkLost,
     /// The trainer link is down: the rider disconnected, the connection failed, or
     /// the bounded reconnects were exhausted.
     DeviceDisconnected,
@@ -250,6 +253,7 @@ impl Core {
                 self.publish(ServiceEventBody::Devices(devices));
             }
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
+            CoreMsg::DeviceLinkLost => self.trainer_link_lost(),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
             CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
             CoreMsg::TargetRefused(message) => self.report_error(message),
