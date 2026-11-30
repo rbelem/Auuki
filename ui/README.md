@@ -14,7 +14,7 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 |---|---|
 | `src/lib.rs` | `State`, the `Screen` state machine and `tab_transition`, `view` dispatch, scenes |
 | `src/home.rs` | Home: connection header, ten metric tiles, instant/workout graphs, mode selector, target stepper |
-| `src/settings.rs` | Settings: FTP/weight dials, unit switches, BLE device cards |
+| `src/settings.rs` | Settings: FTP/weight dials, unit switches, cloud-sync rows, BLE device cards |
 | `src/workouts.rs` | Workouts: page tabs, planned/activities/library sections, workout rows |
 | `src/chart.rs` | The Dijon workout chart, transcribed from the live web app's DOM |
 | `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
