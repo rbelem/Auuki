@@ -22,4 +22,5 @@ done
 export LD_LIBRARY_PATH="$LIBPATH${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export QT_QPA_PLATFORM=offscreen
 cd "$EMU_DIR"
-exec ./emulator "${AVD_NAME:-medium_phone}" -no-audio -no-window -gpu lavapipe -no-snapshot-load "$@"
+# Emulator 37 rejects a bare AVD name; it needs -avd <name>.
+exec ./emulator -avd "${AVD_NAME:-medium_phone}" -no-audio -no-window -gpu lavapipe -no-snapshot-load "$@"

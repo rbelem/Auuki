@@ -19,6 +19,16 @@
 # because Rune links them even for headless snapshots and devbox does not export
 # them.
 #
+# Emulator rendering: run scripts/start-emulator-lavapipe.sh first. The AVD must
+# use `-gpu lavapipe`; SwiftShader reports max_compute_workgroups_per_dimension=0,
+# so Rune cannot create a device. A debug APK used to SIGSEGV in the emulator's
+# vkSetDebugUtilsObjectNameEXT; scripts/build-android-apk.sh now compiles
+# wgpu-types without debug assertions, so wgpu does not enable Vulkan debug utils
+# and the debug APK renders. Use VERIFY_ABI=x86_64, or set
+# VERIFY_DEVICE_SERIAL=emulator-5554 and let the script read the ABI. The device
+# step installs the debug APK and asserts that the screencap is not a black
+# surface.
+#
 # Android tooling is discovered, not assumed:
 #   - ANDROID_HOME defaults to ~/Android/Sdk when that directory exists.
 #   - ANDROID_NDK_LATEST_HOME defaults to the newest ~/Android/Sdk/ndk/*.
@@ -49,7 +59,19 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$script_dir/.." && pwd)"
 snap_dir="$root/target/snap"
 snap_size="${RUNE_SNAP_SIZE:-420x900}"
-abi="${VERIFY_ABI:-arm64-v8a}"
+abi="${VERIFY_ABI:-}"
+if [ -z "$abi" ] && command -v adb >/dev/null 2>&1; then
+    # Match the build to the device under test, so VERIFY_DEVICE=1 works on an
+    # x86_64 emulator without also setting VERIFY_ABI.
+    probe_serial="${VERIFY_DEVICE_SERIAL:-$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')}"
+    if [ -n "$probe_serial" ]; then
+        case "$(adb -s "$probe_serial" shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r')" in
+            arm64-v8a*) abi=arm64-v8a ;;
+            x86_64*) abi=x86_64 ;;
+        esac
+    fi
+fi
+abi="${abi:-arm64-v8a}"
 
 mkdir -p "$snap_dir"
 
@@ -609,9 +631,9 @@ if [ "$device_mode" = "basic" ] || [ "$device_mode" = "hrm" ]; then
                 adb -s "$serial" shell am start -W -n dev.rune.hello/dev.rune.RuneActivity >/dev/null 2>&1 || true
                 sleep 2
             fi
-            pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r')"
-            svc="$(adb -s "$serial" shell dumpsys activity services dev.rune.hello 2>/dev/null)"
-            tick="$(adb -s "$serial" logcat -d -t 500 2>/dev/null | grep 'I Rune.*tick=' | tail -n 1)"
+            pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r' || true)"
+            svc="$(adb -s "$serial" shell dumpsys activity services dev.rune.hello 2>/dev/null || true)"
+            tick="$(adb -s "$serial" logcat -d -t 500 2>/dev/null | grep 'I Rune.*tick=' | tail -n 1 || true)"
             reasons=""
             [ -n "$pid" ] || reasons="$reasons no-process"
             printf '%s' "$svc" | grep -q 'isForeground=true' || reasons="$reasons service-not-foreground"
@@ -655,34 +677,56 @@ else
         if [ -z "$device_abi" ]; then
             record_fail "device run: unsupported device ABI"
         else
-            # The debug cdylib makes Rune enable wgpu debug utils, which crashes the
-            # emulator's Vulkan driver; the release APK is the one that renders.
-            dev_apk="$root/target/android/auuki/$device_abi/release-apk/auuki-release-$device_abi.apk"
-            if [ ! -f "$dev_apk" ]; then
-                dev_apk="$root/target/android/auuki/$device_abi/auuki-$device_abi.apk"
-            fi
+            # The debug APK renders on the lavapipe emulator: build-android-apk.sh
+            # compiles wgpu-types without debug assertions, so wgpu does not enable
+            # Vulkan debug utils (the emulator's vkSetDebugUtilsObjectNameEXT
+            # SIGSEGVs). Prefer it over a release APK, whose signature can differ.
+            dev_apk="$root/target/android/auuki/$device_abi/auuki-$device_abi.apk"
             if [ ! -f "$dev_apk" ]; then
                 record_fail "device run: $dev_apk missing; build it with VERIFY_ABI=$device_abi"
-            elif adb -s "$serial" install -r "$dev_apk" >/dev/null 2>&1; then
-                adb -s "$serial" logcat -c 2>/dev/null || true
-                adb -s "$serial" shell am force-stop dev.rune.hello 2>/dev/null || true
-                adb -s "$serial" shell am start -W -n dev.rune.hello/dev.rune.RuneActivity >/dev/null 2>&1 || true
-                sleep 6
-                pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r')"
-                resumed="$(adb -s "$serial" shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -n 1)"
-                rune_log="$(adb -s "$serial" logcat -d -t 400 2>/dev/null | grep -E 'Rune.*surface attach failed|Fatal signal|FATAL EXCEPTION' | tail -n 3)"
-                adb -s "$serial" exec-out screencap -p > "$snap_dir/android-$device_abi.png" 2>/dev/null || true
-                if [ -n "$pid" ] && printf '%s' "$resumed" | grep -q "dev.rune.hello" && [ -z "$rune_log" ]; then
-                    record_pass "device run ($serial, $device_abi): installed, launched, resumed, no GPU error"
-                    fit_device_check "$serial"
-                else
-                    record_fail "device run ($serial, $device_abi): process=${pid:-<none>} resumed=$resumed"
-                    if [ -n "$rune_log" ]; then
-                        printf '%s\n' "$rune_log" >&2
-                    fi
-                fi
             else
-                record_fail "device run: adb install failed for $dev_apk"
+                # A previous build may be signed with a different debug key; a clean
+                # install keeps VERIFY_DEVICE=1 deterministic.
+                adb -s "$serial" uninstall dev.rune.hello >/dev/null 2>&1 || true
+                if adb -s "$serial" install -r "$dev_apk" >/dev/null 2>&1; then
+                    # Grant the runtime permissions the service needs, so the
+                    # transparent permission activity does not cover the Home screen.
+                    for permission in ACCESS_FINE_LOCATION BLUETOOTH_SCAN BLUETOOTH_CONNECT POST_NOTIFICATIONS; do
+                        adb -s "$serial" shell pm grant dev.rune.hello "android.permission.$permission" >/dev/null 2>&1 || true
+                    done
+                    adb -s "$serial" logcat -c 2>/dev/null || true
+                    adb -s "$serial" shell am force-stop dev.rune.hello 2>/dev/null || true
+                    adb -s "$serial" shell am start -W -n dev.rune.hello/dev.rune.RuneActivity >/dev/null 2>&1 || true
+                    sleep 10
+                    # An empty match is the success case; pipefail would otherwise
+                    # abort the script on the grep that finds nothing.
+                    pid="$(adb -s "$serial" shell pidof dev.rune.hello 2>/dev/null | tr -d '\r' || true)"
+                    resumed="$(adb -s "$serial" shell dumpsys activity activities 2>/dev/null | grep -E 'topResumedActivity|mResumedActivity' | head -n 1 || true)"
+                    rune_log="$(adb -s "$serial" logcat -d -t 400 2>/dev/null | grep -E 'Rune.*surface attach failed|Fatal signal|FATAL EXCEPTION' | tail -n 3 || true)"
+                    screen_ok=0
+                    for _ in 1 2 3 4 5; do
+                        adb -s "$serial" exec-out screencap -p > "$snap_dir/android-$device_abi.png" 2>/dev/null || true
+                        if python3 "$root/scripts/check_screen_not_black.py" "$snap_dir/android-$device_abi.png" >/dev/null 2>&1; then
+                            screen_ok=1
+                            break
+                        fi
+                        sleep 3
+                    done
+                    if [ -n "$pid" ] && printf '%s' "$resumed" | grep -q "dev.rune.hello" && [ -z "$rune_log" ] && [ "$screen_ok" = "1" ]; then
+                        record_pass "device run ($serial, $device_abi): installed, launched, resumed, no GPU error, non-black screen"
+                        fit_device_check "$serial"
+                    else
+                        record_fail "device run ($serial, $device_abi): process=${pid:-<none>} resumed=$resumed screen=${screen_ok}"
+                        if [ -n "$rune_log" ]; then
+                            printf '%s\n' "$rune_log" >&2
+                        fi
+                        if [ "$screen_ok" != "1" ] && [ -f "$snap_dir/android-$device_abi.png" ]; then
+                            python3 "$root/scripts/check_screen_not_black.py" "$snap_dir/android-$device_abi.png" >&2 || true
+                        fi
+                    fi
+                else
+                    record_fail "device run: adb install failed for $dev_apk"
+                fi
             fi
         fi
     fi
