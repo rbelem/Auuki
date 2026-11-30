@@ -92,6 +92,7 @@ fn every_event_body_round_trips() {
             metrics: None,
             activity: None,
             settings: Settings::default(),
+            course: Default::default(),
             laps: vec![LapSummary {
                 index: 0,
                 elapsed_s: 120.0,

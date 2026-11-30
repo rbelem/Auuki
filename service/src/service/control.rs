@@ -16,13 +16,19 @@ impl Core {
     /// Virtual gear is a reported display value, not a control write, so it only
     /// updates the control state and the metrics.
     pub(super) fn set_control_target(&mut self, target: Target) {
-        if self.control.target == Some(target) {
-            return;
-        }
         // The lock blocks a mode change, not a change of amount inside the
         // active mode. A controller cannot bypass the rider's lock either.
         if self.control.locked && self.control.target.map(|held| held.mode()) != Some(target.mode())
         {
+            return;
+        }
+        self.install_target(target);
+    }
+
+    /// Install a target that already passed the lock check. Course mode uses
+    /// this: an explicit load owns the trainer until the route ends.
+    pub(super) fn install_target(&mut self, target: Target) {
+        if self.control.target == Some(target) {
             return;
         }
         self.control = ControlState {

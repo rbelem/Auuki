@@ -104,6 +104,7 @@ fn live_snapshot() -> SessionSnapshot {
         activity: None,
         settings: Settings::default(),
         laps: Vec::new(),
+        course: Default::default(),
     }
 }
 

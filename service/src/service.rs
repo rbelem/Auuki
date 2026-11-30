@@ -16,6 +16,7 @@ use auuki_fit as fit;
 
 use auuki_ble::ControlMessage;
 
+use self::ride::Ride;
 use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
 use crate::restore::RecordedRide;
@@ -32,6 +33,7 @@ use crate::stats::{RideStats, StatsSample};
 use crate::sync::runtime::Request as SyncRequest;
 
 mod control;
+mod course;
 mod links;
 mod publish;
 mod ride;
@@ -159,26 +161,8 @@ struct Core {
     /// Moving seconds at which the current interval and lap began.
     interval_started_s: f64,
     lap_started_s: f64,
-}
-
-/// An open recording plus the clock its samples are stamped with.
-/// The recorder needs absolute FIT timestamps, while the service's own clock is
-/// the 1-second tick. A ride therefore keeps the wall clock it started at and
-/// the tick number: every later stamp is start plus ticks elapsed. That keeps
-/// the file monotonic across a pause without reading the wall clock again, and
-/// lets a test drive a whole ride without sleeping. A restored ride resets
-/// started_tick to zero and starts from its last recorded timestamp.
-#[derive(Clone, Debug)]
-struct Ride {
-    recorder: fit::Recorder,
-    started_at: fit::Timestamp,
-    started_tick: u64,
-}
-impl Ride {
-    fn at(&self, tick: u64) -> fit::Timestamp {
-        self.started_at
-            .plus(tick.saturating_sub(self.started_tick) as u32)
-    }
+    /// The loaded FIT course, if any. It owns the Sim target while active.
+    course: Option<course::LoadedCourse>,
 }
 
 impl Core {
@@ -237,6 +221,7 @@ impl Core {
             laps: restored.laps,
             interval_started_s: restored.interval_started_s,
             lap_started_s: restored.lap_started_s,
+            course: None,
         }
     }
 
@@ -298,6 +283,9 @@ impl Core {
             return;
         }
         self.elapsed_s += 1.0;
+        // A course owns the slope while it runs, so its grade is in force before
+        // this second's distance and altitude are integrated.
+        self.update_course();
 
         // The odometer and the statistics advance on the same started second the
         // recorder writes, so the FIT record and the live numbers share one source.
@@ -425,6 +413,8 @@ impl Core {
             // from the target, so a power and a slope target cannot both be held.
             SessionCommand::SetTarget(target) => self.set_control_target(target),
             SessionCommand::SetControlLock { locked } => self.set_control_lock(locked),
+            SessionCommand::LoadCourse { bytes } => self.load_course(&bytes),
+            SessionCommand::ClearCourse => self.clear_course(),
             SessionCommand::UpdateSettings(patch) => self.update_settings(patch),
         }
     }

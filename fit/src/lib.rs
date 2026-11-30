@@ -13,6 +13,7 @@
 //! The crate has no I/O. It depends only on serde so a service can persist the
 //! open recorder and resume it after a crash.
 
+pub mod course;
 pub mod crc;
 pub mod decode;
 pub mod header;
@@ -23,6 +24,7 @@ pub mod upload;
 pub mod value;
 pub mod writer;
 
+pub use course::{decode_course, Course, CourseError, CoursePoint, CourseSegment};
 pub use decode::{decode, DecodeError, DecodedFile, DecodedRecord};
 pub use header::{FileHeader, HeaderError, HEADER_LEN};
 pub use recorder::{Effect, Recorder};

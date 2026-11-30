@@ -141,6 +141,45 @@ fn a_failure_detaches_and_drops_the_sequence_so_a_restarted_service_can_reattach
 }
 
 #[test]
+fn a_loaded_course_is_named_and_progress_is_visible() {
+    let mut s = State::default();
+    s.apply(event(
+        1,
+        ServiceEventBody::Course(protocol::CourseState {
+            name: Some("Alpe".to_owned()),
+            distance_m: Some(1_000.0),
+            progress_m: Some(250.0),
+            grade_pct: Some(8.0),
+            active: true,
+        }),
+    ));
+    assert_eq!(s.session.course.name.as_deref(), Some("Alpe"));
+    assert_eq!(crate::course::label(&s.session.course), "Alpe 25% RIDING");
+}
+
+#[test]
+fn a_service_error_is_kept_for_the_status_strip() {
+    let mut s = State::default();
+    s.apply(event(
+        1,
+        ServiceEventBody::Error {
+            message: "course records carry no altitude".to_owned(),
+        },
+    ));
+    assert_eq!(
+        s.service_error.as_deref(),
+        Some("course records carry no altitude")
+    );
+
+    // A snapshot is the service saying it is healthy again.
+    s.apply(event(
+        2,
+        ServiceEventBody::Snapshot(SessionSnapshot::default()),
+    ));
+    assert_eq!(s.service_error, None);
+}
+
+#[test]
 fn the_outbox_is_bounded() {
     let mut s = State::default();
     for _ in 0..OUTBOX_LIMIT + 5 {

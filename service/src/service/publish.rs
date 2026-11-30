@@ -50,6 +50,7 @@ impl Core {
             activity: self.activity.clone(),
             settings: self.settings.clone(),
             laps: self.laps.clone(),
+            course: self.course_state(),
         }
     }
 

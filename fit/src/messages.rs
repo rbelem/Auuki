@@ -30,6 +30,7 @@ pub const GLOBAL_HRV: u16 = 132;
 pub const GLOBAL_LAP: u16 = 19;
 pub const GLOBAL_SESSION: u16 = 18;
 pub const GLOBAL_ACTIVITY: u16 = 34;
+pub const GLOBAL_COURSE: u16 = 31;
 pub const GLOBAL_FIELD_DESCRIPTION: u16 = 206;
 pub const GLOBAL_DEVELOPER_DATA_ID: u16 = 207;
 
