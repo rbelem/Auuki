@@ -29,10 +29,10 @@ fn authorizing() -> OAuthState {
     oauth_transition(
         OAuthState::Disconnected,
         OAuthEvent::Begin {
+            config: config(),
             state: "csrf-9".to_owned(),
             pkce: pkce(),
         },
-        &config(),
     )
     .0
 }
@@ -42,10 +42,10 @@ fn oauth_opens_an_s256_url_with_both_required_scopes() {
     let (state, effects) = oauth_transition(
         OAuthState::Disconnected,
         OAuthEvent::Begin {
+            config: config(),
             state: "csrf-9".to_owned(),
             pkce: pkce(),
         },
-        &config(),
     );
 
     assert!(matches!(state, OAuthState::Authorizing { .. }));
@@ -77,7 +77,6 @@ fn oauth_exchanges_only_after_the_state_matches() {
             code: "code-1".to_owned(),
             state: "csrf-9".to_owned(),
         },
-        &config(),
     );
 
     assert_eq!(
@@ -102,7 +101,6 @@ fn a_mismatched_state_never_reaches_the_token_endpoint() {
             code: "stolen".to_owned(),
             state: "not-the-state".to_owned(),
         },
-        &config(),
     );
 
     assert_eq!(state, OAuthState::Failed(SyncError::OAuthStateMismatch));
@@ -122,7 +120,6 @@ fn an_exchange_stores_tokens_behind_a_redacted_debug() {
             code: "code-1".to_owned(),
             state: "csrf-9".to_owned(),
         },
-        &config(),
     )
     .0;
 
@@ -131,7 +128,6 @@ fn an_exchange_stores_tokens_behind_a_redacted_debug() {
         OAuthEvent::Exchanged {
             tokens: tokens.clone(),
         },
-        &config(),
     );
 
     assert_eq!(state, OAuthState::Connected);
@@ -145,8 +141,7 @@ fn an_exchange_stores_tokens_behind_a_redacted_debug() {
 
 #[test]
 fn disconnect_forgets_stored_tokens() {
-    let (state, effects) =
-        oauth_transition(OAuthState::Connected, OAuthEvent::Disconnect, &config());
+    let (state, effects) = oauth_transition(OAuthState::Connected, OAuthEvent::Disconnect);
 
     assert_eq!(state, OAuthState::Disconnected);
     assert_eq!(effects, vec![OAuthEffect::ForgetTokens]);

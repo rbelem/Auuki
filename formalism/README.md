@@ -16,7 +16,8 @@ become enums + pure transition functions; in Quint they become checkable models.
   `443c7f7`, `1c89d44`, `ac0ec21` as invariants.
 - `sync.qnt` — per-service cloud sync: auth and upload states, rate-limit queue
   retention, and the FIT generation a send reads. Encodes the upload-race fix
-  (`dbe6bc8`) as `sentNeverAhead`.
+  (`dbe6bc8`) as `sentNeverAhead`. Properties use `val` because the pre-commit
+  hook pins Quint 0.33; `verify.sh` checks them as invariants on 0.35.
 - `service_split.qnt` — UI ↔ persistent service. UI actions (attach, detach,
   crash, resync, deliver) must not mutate authoritative service state; service
   state is monotonic; liveness is structural (a heartbeat is always enabled

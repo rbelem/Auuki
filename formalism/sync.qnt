@@ -136,9 +136,7 @@ module sync {
     intervalsUpload' = if (s == Intervals and serviceCanUpload(s, stravaAuth, stravaUpload,
                                                                intervalsAuth, intervalsUpload))
                          Loading else intervalsUpload,
-    sentGeneration' = if (serviceCanUpload(s, stravaAuth, stravaUpload,
-                                           intervalsAuth, intervalsUpload))
-                        fitGeneration else sentGeneration,
+    sentGeneration' = sentGeneration,
     queued' = if (serviceCanUpload(s, stravaAuth, stravaUpload, intervalsAuth, intervalsUpload))
                 queued + 1 else queued,
     stravaAuth' = stravaAuth,
@@ -149,25 +147,25 @@ module sync {
   }
 
   action success(s: Service): bool = all {
+    sentGeneration' = if (serviceIsLoading(s, stravaUpload, intervalsUpload)) fitGeneration else sentGeneration,
     stravaUpload' = if (s == Strava and stravaUpload == Loading) Success else stravaUpload,
     intervalsUpload' = if (s == Intervals and intervalsUpload == Loading) Success else intervalsUpload,
     queued' = if (serviceIsLoading(s, stravaUpload, intervalsUpload)) queued - 1 else queued,
     stravaAuth' = stravaAuth,
     intervalsAuth' = intervalsAuth,
     fitGeneration' = fitGeneration,
-    sentGeneration' = sentGeneration,
     stravaBackoffs' = stravaBackoffs,
     intervalsBackoffs' = intervalsBackoffs,
   }
 
   action uploadFail(s: Service): bool = all {
+    sentGeneration' = if (serviceIsLoading(s, stravaUpload, intervalsUpload)) fitGeneration else sentGeneration,
     stravaUpload' = if (s == Strava and stravaUpload == Loading) Fail else stravaUpload,
     intervalsUpload' = if (s == Intervals and intervalsUpload == Loading) Fail else intervalsUpload,
     queued' = if (serviceIsLoading(s, stravaUpload, intervalsUpload)) queued - 1 else queued,
     stravaAuth' = stravaAuth,
     intervalsAuth' = intervalsAuth,
     fitGeneration' = fitGeneration,
-    sentGeneration' = sentGeneration,
     stravaBackoffs' = stravaBackoffs,
     intervalsBackoffs' = intervalsBackoffs,
   }
@@ -201,9 +199,6 @@ module sync {
 
   pure def loading(u: UploadState): int = if (u == Loading) 1 else 0
 
-  // `val` rather than `invariant`: the commit hook typechecks with the pinned Quint 0.33,
-  // which cannot parse the newer keyword. 0.35 accepts `val` as an invariant too.
-
   // An upload is in flight only while its service is connected.
   val uploadNeedsConnection =
     (stravaUpload != Loading or stravaAuth == Connected)
@@ -219,6 +214,8 @@ module sync {
 
   val queuedBounds = queued >= 0 and queued <= 2
 
-  // A send reads the generation that was on disk in that step, never an older cache.
+  // Properties are declared as `val` because the pre-commit hook's Quint 0.33
+  // cannot parse `invariant`; verify.sh runs them as checked invariants on 0.35.
+  // A send re-reads the file at send time, never a cached copy from request time.
   val sentNeverAhead = sentGeneration >= -1 and sentGeneration <= fitGeneration
 }

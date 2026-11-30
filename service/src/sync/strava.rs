@@ -104,10 +104,21 @@ pub enum OAuthState {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OAuthEvent {
-    Begin { state: String, pkce: PkcePair },
-    Redirected { code: String, state: String },
-    Exchanged { tokens: TokenBundle },
-    ExchangeFailed { error: SyncError },
+    Begin {
+        state: String,
+        pkce: PkcePair,
+        config: OAuthConfig,
+    },
+    Redirected {
+        code: String,
+        state: String,
+    },
+    Exchanged {
+        tokens: TokenBundle,
+    },
+    ExchangeFailed {
+        error: SyncError,
+    },
     Disconnect,
 }
 
@@ -158,16 +169,13 @@ pub fn authorization_url(config: &OAuthConfig, state: &str, challenge: &str) -> 
 }
 
 /// Pure OAuth reducer.
-pub fn oauth_transition(
-    state: OAuthState,
-    event: OAuthEvent,
-    config: &OAuthConfig,
-) -> (OAuthState, Vec<OAuthEffect>) {
+pub fn oauth_transition(state: OAuthState, event: OAuthEvent) -> (OAuthState, Vec<OAuthEffect>) {
     let mut effects = Vec::new();
     let next = match event {
         OAuthEvent::Begin {
             state: request_state,
             pkce,
+            config,
         } => {
             if matches!(
                 state,
@@ -175,7 +183,7 @@ pub fn oauth_transition(
             ) {
                 return (state, effects);
             }
-            let url = authorization_url(config, &request_state, &pkce.challenge);
+            let url = authorization_url(&config, &request_state, &pkce.challenge);
             effects.push(OAuthEffect::OpenAuthorization { url });
             OAuthState::Authorizing {
                 state: request_state,
