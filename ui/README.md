@@ -13,8 +13,9 @@ The visible app is three screens that match the mobile web app at auuki.com: **H
 | File | Holds |
 |---|---|
 | `src/lib.rs` | `State`, the `Screen` state machine and `tab_transition`, `view` dispatch, scenes |
-| `src/home.rs` | Home: connection header, ten metric tiles, instant/workout graphs, mode selector, target stepper |
-| `src/settings.rs` | Settings: FTP/weight dials, unit switches, BLE device cards |
+| `src/home.rs` | Home: truthful connection header and status strip, ten metric tiles, graphs, mode selector, target stepper |
+| `src/settings.rs` | Settings: editable FTP/weight dials, units/theme/volume/auto controls |
+| `src/devices.rs` | Live device cards, scan results and the role chooser |
 | `src/workouts.rs` | Workouts: page tabs, planned/activities/library sections, workout rows |
 | `src/chart.rs` | The Dijon workout chart, transcribed from the live web app's DOM |
 | `src/design.rs` | Palette and type scale copied from `src/css/flux.css` |
@@ -103,12 +104,15 @@ laid-out rects. A regressed view changes that file.
 
 ## Golden element trees
 
-Three trees are committed, one per screen:
+Six trees are committed: the three screens plus the three connection states.
 
 ```
 ui/snapshots/home.json
 ui/snapshots/settings.json
 ui/snapshots/workouts.json
+ui/snapshots/attached.json
+ui/snapshots/paused.json
+ui/snapshots/desynced.json
 ```
 
 `scripts/check_ui_golden.py` renders every scene at 420×900 and diffs the new tree against

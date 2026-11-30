@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Render each UI scene headlessly and diff its element tree against a golden.
 
-A golden tree is the full Rune --tree dump committed under ui/snapshots/. The
-check asserts that a screen still draws the same structure, labels, keys and
-non-geometry styling. Two kinds of field are ignored on both sides:
+Six scenes are covered: the three screens plus attached, paused and desynced, so
+the connection states are asserted as well as the layouts. A golden tree is the
+full Rune --tree dump committed under ui/snapshots/. The check asserts that a
+screen still draws the same structure, labels, keys and non-geometry styling.
+Two kinds of field are ignored on both sides:
 
   * geometry (rect, bounds) moves whenever the viewport or a measured run does
   * clocks (t, anim_t, animating, loopPhase, time_scale) are run-time state
@@ -13,7 +15,7 @@ devbox shell (or another environment with libxkbcommon, wayland and a Vulkan
 ICD). A mismatch prints a unified diff of the normalised JSON.
 
 Usage:
-    scripts/check_ui_golden.py                 # render 3 scenes, compare
+    scripts/check_ui_golden.py                 # render 6 scenes, compare
     scripts/check_ui_golden.py --no-render     # compare existing target/snap
     scripts/check_ui_golden.py --update        # bless current renders as golden
     scripts/check_ui_golden.py --screen home   # one scene
@@ -31,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GOLDEN_DIR = ROOT / "ui" / "snapshots"
 DEFAULT_SNAP_DIR = ROOT / "target" / "snap"
-SCREENS = ("home", "settings", "workouts")
+SCREENS = ("home", "settings", "workouts", "attached", "paused", "desynced")
 
 # Fields that legitimately change between machines or viewport sizes.
 IGNORED_KEYS = {

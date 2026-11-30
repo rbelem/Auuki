@@ -7,10 +7,11 @@
 //! cannot hide in the same file.
 
 use auuki_ble::ControlMessage;
+use auuki_domain::physics::PowerQuery;
 
 use crate::metrics::{remove_slot, resolve, update_slot, SensorReading};
 use crate::radio::{role_from_ble, RadioRequest};
-use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody};
+use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody, Target};
 
 use super::Core;
 
@@ -74,6 +75,21 @@ impl Core {
         let mut metrics = resolve(&readings);
         metrics.distance_km = previous.distance_km;
         metrics.slope_pct = previous.slope_pct;
+        // A Sim target and no speed sensor: the resistance model turns the rider's power and
+        // mass into the speed the trainer would simulate. Other modes keep speed absent.
+        if metrics.speed_kph.is_none() {
+            if let (Some(Target::Sim { grade_pct }), Some(power)) =
+                (self.control.target, metrics.power_watts)
+            {
+                if let Some(speed) = self.physics.power_to_max_speed(PowerQuery {
+                    power: f64::from(power),
+                    slope: Some(f64::from(grade_pct) / 100.0),
+                    ..PowerQuery::default()
+                }) {
+                    metrics.speed_kph = Some(speed * 3.6);
+                }
+            }
+        }
         self.set_metrics(metrics);
     }
 

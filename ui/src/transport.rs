@@ -50,7 +50,9 @@ pub fn read_token(port: u16) -> Option<String> {
         .filter(|token| !token.is_empty())
 }
 
-/// One message from the reader thread.
+/// One message from the reader thread. A service event is the common case and the writer
+/// thread owns exactly one frame at a time, so the box the lint would add buys nothing here.
+#[allow(clippy::large_enum_variant)]
 pub enum Incoming {
     /// A decoded service event.
     Event(ServiceEvent),

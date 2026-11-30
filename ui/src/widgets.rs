@@ -1,9 +1,9 @@
 //! Shared chrome: the fixed bottom strip, page tab headers, connection switches and the
 //! small controls the screens repeat.
 
-use crate::design::{BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, RED, WHITE};
+use crate::design::{BORDER, BOTTOM_NAME, GRAY, HEADER_LABEL, NAV_LABEL, PAGE_TAB, WHITE};
 use crate::icons;
-use crate::protocol::{RecordingState, SessionCommand};
+use crate::protocol::{DeviceStatus, RecordingState, SessionCommand};
 use crate::{Screen, State, select_tab};
 use rune::{Color, El, Icon, col, el, icon, row, text};
 
@@ -111,15 +111,10 @@ pub fn top_tabs(tabs: &[(&'static str, bool, &'static str)]) -> El {
     header
 }
 
-/// The two header indicators on the Home screen: a red dot and an uppercase label.
-pub fn connection_switch(label: &'static str) -> El {
-    connection_switch_with_state(label, true)
-}
-
-/// The same switch with the dot lit only while a link is up, so a glance says connected
-/// without reading the label. Callers that own a status add its text as a child.
-pub fn connection_switch_with_state(label: &'static str, connected: bool) -> El {
-    let tint = if connected { RED } else { GRAY };
+/// The two header indicators on the Home screen: a status dot and an uppercase label. The dot
+/// is red only while a link is up, yellow while it is moving, and gray otherwise.
+pub fn connection_switch_with_status(label: &'static str, status: DeviceStatus) -> El {
+    let tint = crate::devices::status_color(status);
     row()
         .h(33.0)
         .px(15.0)

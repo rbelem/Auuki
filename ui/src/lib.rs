@@ -26,17 +26,19 @@ pub mod transport;
 
 mod chart;
 mod design;
+mod devices;
 mod home;
 mod icons;
 mod settings;
+mod units;
 mod widgets;
 mod workouts;
 
 use std::net::SocketAddr;
 
 use protocol::{
-    Command, DeviceInfo, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, SessionSnapshot,
+    Command, DeviceInfo, DeviceRole, DeviceSlot, DeviceStatus, RecordingState, RpcError, Seq,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings,
 };
 use rune::{AppSpec, Cx, El, Tx, Waker, col};
 use transport::{Incoming, Transport};
@@ -113,10 +115,12 @@ pub struct State {
     pub(crate) devices: Vec<DeviceInfo>,
     /// The visible screen. View-local; the service never sees it.
     screen: Screen,
-    /// Which alternate stat the Home small-stats pager shows. View-local.
-    pub(crate) small_stat: usize,
-    /// Indices into each big tile's z-stack. View-local.
-    pub(crate) tile_stack: [usize; 4],
+    /// An open device chooser, or Closed. The chosen slots themselves live in the snapshot.
+    pub(crate) chooser: devices::Chooser,
+    /// A scan is in flight; cleared by the next Devices answer, empty or not.
+    pub(crate) scanning: bool,
+    /// The dial values before SET, kept so a press does not wait for the service.
+    pub(crate) settings_draft: settings::SettingsDraft,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -141,8 +145,9 @@ impl Default for State {
             outbox: Vec::new(),
             devices: Vec::new(),
             screen: Screen::Home,
-            small_stat: 0,
-            tile_stack: [0; 4],
+            chooser: devices::Chooser::Closed,
+            scanning: false,
+            settings_draft: settings::SettingsDraft::default(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -169,6 +174,11 @@ impl State {
         &self.session
     }
 
+    /// The validated settings document the view renders.
+    pub fn settings(&self) -> &Settings {
+        &self.session.settings
+    }
+
     /// True when the view may be stale and a resync was requested.
     pub fn needs_resync(&self) -> bool {
         self.needs_resync
@@ -177,6 +187,17 @@ impl State {
     /// The last transport failure, if any.
     pub fn last_error(&self) -> Option<&RpcError> {
         self.last_error.as_ref()
+    }
+
+    /// Retry the connection now instead of waiting out the backoff. The status banner is the
+    /// only caller, and a headless render has no socket to retry.
+    pub(crate) fn retry(&mut self) {
+        self.next_retry_at = 0.0;
+        if self.link.is_none() {
+            self.connect(0.0);
+        } else if self.needs_resync {
+            self.pump(0.0);
+        }
     }
 
     /// Point this client at `addr` and attach now. Used by the host and by tests; `pump` retries
@@ -350,12 +371,21 @@ impl State {
                 self.session = snapshot;
                 self.needs_resync = false;
                 self.resync_in_flight = false;
+                settings::sync_draft(self);
             }
             ServiceEventBody::Recording(state) => self.session.recording = state,
             ServiceEventBody::Workout(state) => self.session.workout = state,
             ServiceEventBody::Device(state) => self.session.device = state,
-            // What the last scan saw. The Home switch picks its candidate from here.
-            ServiceEventBody::Devices(devices) => self.devices = devices,
+            // What the last scan saw. The chooser lists these; the live links stay in the
+            // snapshot's device state.
+            ServiceEventBody::Devices(devices) => {
+                self.devices = devices;
+                self.scanning = false;
+            }
+            ServiceEventBody::Settings(settings) => {
+                self.session.settings = settings;
+                settings::sync_draft(self);
+            }
             ServiceEventBody::Control(state) => self.session.control = state,
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
             // A metrics sample carries the service's clock with it, so the tiles and the
@@ -379,10 +409,13 @@ fn resync_command(last: Option<Seq>) -> Command {
 /// Called once by Rune before the first frame. Keeps the waker and attaches unless this is a
 /// headless render, which must not depend on a live service.
 pub fn setup(s: &mut State, waker: Waker) {
-    s.waker = Some(waker);
-    if !headless() {
-        s.connect(0.0);
+    // A headless render has no service and must not start one: installing the waker would let
+    // poll retry a connection and paint a transport error over the scene.
+    if headless() {
+        return;
     }
+    s.waker = Some(waker);
+    s.connect(0.0);
 }
 
 /// Rune's per-frame hook: drain events, recover a gap, flush the outbox.
@@ -446,9 +479,22 @@ pub fn home_scene(s: &mut State) {
     s.screen = Screen::Home;
 }
 
-/// `--scene settings`: the Settings screen.
+/// `--scene settings`: the Settings screen with live cards and a full document.
 pub fn settings_scene(s: &mut State) {
     s.screen = Screen::Settings;
+    s.apply(event(settings_snapshot()));
+    s.devices = vec![
+        protocol::DeviceInfo {
+            id: "AA:10".to_owned(),
+            name: "ASSIOMA 221".to_owned(),
+            role: DeviceRole::PowerMeter,
+        },
+        protocol::DeviceInfo {
+            id: "AA:11".to_owned(),
+            name: "MOXY 5".to_owned(),
+            role: DeviceRole::SmO2,
+        },
+    ];
 }
 
 /// `--scene workouts`: the Workouts screen.
@@ -456,36 +502,81 @@ pub fn workouts_scene(s: &mut State) {
     s.screen = Screen::Workouts;
 }
 
+fn event(snapshot: SessionSnapshot) -> ServiceEvent {
+    ServiceEvent {
+        seq: Seq(1),
+        body: ServiceEventBody::Snapshot(snapshot),
+    }
+}
+
+fn slot(id: &str, role: DeviceRole, name: &str) -> DeviceSlot {
+    DeviceSlot {
+        id: id.to_owned(),
+        role,
+        status: DeviceStatus::Connected,
+        name: Some(name.to_owned()),
+    }
+}
+
+fn live_metrics() -> protocol::Metrics {
+    protocol::Metrics {
+        power_watts: Some(179),
+        cadence_rpm: Some(82),
+        speed_kph: Some(18.8),
+        heart_rate_bpm: Some(115),
+        smo2_percent: Some(53.3),
+        total_hemoglobin_gdl: Some(12.16),
+        core_temp_c: Some(38.12),
+        skin_temp_c: Some(38.47),
+        distance_km: Some(13.78),
+        slope_pct: Some(2.1),
+        elapsed_s: 754.0,
+    }
+}
+
+fn live_snapshot() -> SessionSnapshot {
+    SessionSnapshot {
+        device: protocol::DeviceState {
+            status: DeviceStatus::Connected,
+            name: Some("KICKR CORE 8A2F".to_owned()),
+            devices: vec![
+                slot("AA:01", DeviceRole::Controllable, "KICKR CORE 8A2F"),
+                slot("AA:02", DeviceRole::HeartRate, "POLAR H10"),
+            ],
+        },
+        recording: RecordingState::Started,
+        workout: protocol::WorkoutState::Started,
+        control: protocol::ControlState {
+            target: Some(protocol::Target::Erg { watts: 180 }),
+        },
+        elapsed_s: 754.0,
+        metrics: Some(live_metrics()),
+        settings: Settings::default(),
+    }
+}
+
+fn settings_snapshot() -> SessionSnapshot {
+    let mut snapshot = live_snapshot();
+    snapshot.device.devices = vec![
+        slot("AA:01", DeviceRole::Controllable, "KICKR CORE 8A2F"),
+        slot("AA:02", DeviceRole::PowerMeter, "ASSIOMA 221"),
+        slot("AA:03", DeviceRole::SpeedCadence, "WAHOO CADENCE"),
+        slot("AA:04", DeviceRole::HeartRate, "POLAR H10"),
+        slot("AA:05", DeviceRole::SmO2, "MOXY 5"),
+        slot("AA:06", DeviceRole::CoreTemp, "CORE 0A1B"),
+    ];
+    snapshot.settings = Settings {
+        ftp_watts: 250,
+        weight_kg: 78.5,
+        ..Settings::default()
+    };
+    snapshot
+}
+
 /// The shape of a live ride, delivered through [`State::apply`] like a real service event, so
 /// the scene exercises the subscribe path without a socket.
 pub fn attached(s: &mut State) {
-    use protocol::{ControlState, DeviceState, DeviceStatus, Metrics, Target, WorkoutState};
-    s.apply(ServiceEvent {
-        seq: Seq(1),
-        body: ServiceEventBody::Snapshot(SessionSnapshot {
-            device: DeviceState {
-                status: DeviceStatus::Connected,
-                name: Some("KICKR CORE 8A2F".to_owned()),
-                devices: Vec::new(),
-            },
-            recording: RecordingState::Started,
-            workout: WorkoutState::Started,
-            control: ControlState {
-                target: Some(Target::Erg { watts: 180 }),
-            },
-            elapsed_s: 754.0,
-            metrics: Some(Metrics {
-                power_watts: Some(179),
-                cadence_rpm: Some(82),
-                speed_kph: Some(18.8),
-                heart_rate_bpm: Some(115),
-                distance_km: Some(13.78),
-                slope_pct: Some(2.1),
-                elapsed_s: 754.0,
-                ..Metrics::default()
-            }),
-        }),
-    });
+    s.apply(event(live_snapshot()));
 }
 
 /// `--scene paused`: mid-workout pause.
