@@ -166,21 +166,72 @@ pub enum WorkoutState {
     Done,
 }
 
+/// What a sensor is for. Mirrors the PWA's `src/ble/enums.js` device types so a scan result
+/// lands in the right slot and a metric can be resolved by the PWA's priority. A role comes
+/// from advertised GATT services, never from the name: the Zwift Hub advertises heart rate but
+/// is still a controllable trainer.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DeviceRole {
+    Controllable,
+    SpeedCadence,
+    PowerMeter,
+    #[default]
+    HeartRate,
+    SmO2,
+    CoreTemp,
+    OpenBikeControl,
+    RaceController,
+    Generic,
+}
+
+impl DeviceRole {
+    /// Short label for a connection switch or a device card.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Controllable => "CONTROLLABLE",
+            Self::SpeedCadence => "SPEED AND CADENCE",
+            Self::PowerMeter => "POWER METER",
+            Self::HeartRate => "HRM",
+            Self::SmO2 => "MOXY",
+            Self::CoreTemp => "CORE TEMP",
+            Self::OpenBikeControl => "OPEN BIKE",
+            Self::RaceController => "RACE CONTROLLER",
+            Self::Generic => "SENSOR",
+        }
+    }
+}
+
 /// §2, "BLE device".
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct DeviceState {
+    /// The controllable trainer's status, kept for the original Home switch.
     pub status: DeviceStatus,
     /// The advertised name of the connected (or connecting) trainer.
     pub name: Option<String>,
+    /// Every live link, one per role. Several roles can be connected at once.
+    #[serde(default)]
+    pub devices: Vec<DeviceSlot>,
 }
 
-/// One trainer the service's adapter listed. `id` is the platform handle used to connect
-/// again (a BlueZ address, an Android MAC, a CoreBluetooth UUID) and is opaque to every
-/// client: only the service passes it back to the adapter.
+/// One live BLE link. `id` is the platform handle (a BlueZ address, an Android MAC, a
+/// CoreBluetooth UUID) and is opaque to clients: only the service passes it back to the
+/// adapter.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceSlot {
+    pub id: String,
+    pub role: DeviceRole,
+    pub status: DeviceStatus,
+    pub name: Option<String>,
+}
+
+/// One device the service's adapter listed. The role comes from advertised services, not
+/// from the name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceInfo {
     pub id: String,
     pub name: String,
+    pub role: DeviceRole,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -255,6 +306,10 @@ pub enum SessionCommand {
     /// Connect to one trainer from the last `Devices` event.
     ConnectDeviceById(String),
     DisconnectDevice,
+    /// Connect to a listed device as a specific role. Several roles stay connected at once.
+    ConnectDeviceWithRole { id: String, role: DeviceRole },
+    /// Drop one live link by id, leaving the others alone.
+    DisconnectDeviceById(String),
     /// Ask the adapter what it sees. The answer is `ServiceEventBody::Devices`.
     ScanDevices,
     SetTarget(Target),

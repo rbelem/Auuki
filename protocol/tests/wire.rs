@@ -51,6 +51,7 @@ fn every_event_body_round_trips() {
             device: DeviceState {
                 status: DeviceStatus::Connected,
                 name: Some("KICKR CORE 8A2F".to_owned()),
+                devices: vec![],
             },
             recording: RecordingState::Paused,
             workout: WorkoutState::Started,
@@ -65,6 +66,7 @@ fn every_event_body_round_trips() {
         ServiceEventBody::Device(DeviceState {
             status: DeviceStatus::Connecting,
             name: Some("KICKR CORE 8A2F".to_owned()),
+            devices: vec![],
         }),
         ServiceEventBody::Control(ControlState {
             target: Some(Target::VirtualGear { gear: 7 }),
