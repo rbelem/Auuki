@@ -481,3 +481,11 @@ fn wait_until(s: &mut State, done: impl Fn(&State) -> bool) -> bool {
     }
     false
 }
+#[test]
+fn the_small_stat_pager_cycles_through_four_stats_and_wraps() {
+    let mut s = State::default();
+    for expected in [0usize, 1, 2, 3, 0] {
+        assert_eq!(s.small_stat, expected);
+        crate::home::advance_small_stat(&mut s);
+    }
+}

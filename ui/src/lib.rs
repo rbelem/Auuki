@@ -113,6 +113,8 @@ pub struct State {
     pub(crate) devices: Vec<DeviceInfo>,
     /// The visible screen. View-local; the service never sees it.
     screen: Screen,
+    /// Which alternate stat the Home small-stats pager shows. View-local.
+    pub(crate) small_stat: usize,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -137,6 +139,7 @@ impl Default for State {
             outbox: Vec::new(),
             devices: Vec::new(),
             screen: Screen::Home,
+            small_stat: 0,
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,

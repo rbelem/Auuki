@@ -22,6 +22,13 @@ use rune::{Align, El, col, el, icon, row, text};
 const DEFAULT_WATTS: u16 = 180;
 /// One stepper press.
 const WATTS_STEP: u16 = 5;
+/// The four small stats the PWA's kcalZStack cycles through, in order.
+const SMALL_STATS: [(&str, &str); 4] = [
+    ("POWER LAP", "190"),
+    ("POWER AVG", "181"),
+    ("KCAL", "425"),
+    ("GEAR", "4"),
+];
 
 pub fn view(s: &State) -> El {
     col()
@@ -151,9 +158,9 @@ fn tiles(s: &State) -> El {
             ("SPEED", speed_text(s)),
             ("DISTANCE", distance_text(s)),
             ("SLOPE", slope_text(s)),
-            ("POWER LAP", placeholder(attached, "190")),
+            (small_stat(s).0, placeholder(attached, small_stat(s).1)),
         ]))
-        .child(switch_row())
+        .child(switch_row(s))
 }
 
 /// A metric the service reports, or a placeholder: the design's sample value while detached,
@@ -245,28 +252,36 @@ fn small_row(items: &[(&'static str, String)]) -> El {
     r
 }
 
-fn switch_row() -> El {
-    row()
-        .w_full()
-        .h(20.0)
-        .justify_center()
-        .items_center()
-        .child(
-            row()
-                .w(60.0)
-                .h_full()
-                .center()
-                .child(el().size(10.0, 10.0).radius(5.0).fill(WHITE)),
-        )
-        .child(
-            row()
-                .w(60.0)
-                .h_full()
-                .center()
-                .child(el().size(10.0, 10.0).radius(5.0).border(1.0, WHITE)),
-        )
+/// Advance the small-stats pager, wrapping after the last stat.
+pub(crate) fn advance_small_stat(s: &mut State) {
+    s.small_stat = (s.small_stat + 1) % SMALL_STATS.len();
 }
 
+/// The label and demo value of the currently selected small stat.
+pub(crate) fn small_stat(s: &State) -> (&'static str, &'static str) {
+    SMALL_STATS[s.small_stat % SMALL_STATS.len()]
+}
+fn switch_row(s: &State) -> El {
+    let active = s.small_stat;
+    let mut row_el = row().w_full().h(20.0).justify_center().items_center();
+    for index in 0..SMALL_STATS.len() {
+        let filled = index == active;
+        row_el = row_el.child(
+            row()
+                .w(28.0)
+                .h_full()
+                .center()
+                .on_press(|s: &mut State| advance_small_stat(s))
+                .child(
+                    el().size(10.0, 10.0)
+                        .radius(5.0)
+                        .fill(if filled { WHITE } else { BLACK })
+                        .border(1.0, WHITE),
+                ),
+        );
+    }
+    row_el
+}
 fn graph_card(heading: &'static str, body: El) -> El {
     col()
         .w_full()
