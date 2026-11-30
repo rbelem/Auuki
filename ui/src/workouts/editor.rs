@@ -4,12 +4,9 @@
 //! file. Every edit is local; only SAVE queues a command, so a broken document is
 //! rejected before it reaches the library.
 
-use rune::{El, TextEdit, TextStyle, col, el, row, text, text_input};
+use rune::TextEdit;
 
 use crate::State;
-use crate::design::{
-    BORDER, GRAY, SETTINGS_ACTION, SETTINGS_NUMBER, WHITE, WORKOUT_NAME, WORKOUT_TYPE,
-};
 use crate::protocol::{
     DraftInterval, PlanInterval, PlanMessage, PlanTarget, SessionCommand, WorkoutDraft,
     WorkoutStepKind, WorkoutSummary,
@@ -41,13 +38,28 @@ pub struct Editor {
     pub status: Option<String>,
 }
 
+/// What the interval's target is measured in. A free ride has no load.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TargetMode {
+    #[default]
+    Power,
+    Slope,
+    FreeRide,
+}
+
 pub struct EditorInterval {
     pub kind: WorkoutStepKind,
+    pub mode: TargetMode,
     pub duration_s: f64,
     pub ftp_percent: f64,
     pub end_ftp_percent: f64,
+    pub slope_percent: f32,
+    pub end_slope_percent: f32,
     pub cadence_rpm: u32,
     pub message: TextEdit,
+    /// Coach messages the single visible field does not show, kept so opening and
+    /// saving an existing workout never drops them.
+    extra_messages: Vec<PlanMessage>,
 }
 
 impl Default for Editor {
@@ -124,11 +136,15 @@ impl Default for EditorInterval {
     fn default() -> Self {
         Self {
             kind: WorkoutStepKind::Steady,
+            mode: TargetMode::Power,
             duration_s: 300.0,
             ftp_percent: 70.0,
             end_ftp_percent: 70.0,
+            slope_percent: 0.0,
+            end_slope_percent: 0.0,
             cadence_rpm: 0,
             message: TextEdit::new(""),
+            extra_messages: Vec::new(),
         }
     }
 }
@@ -137,11 +153,21 @@ impl EditorInterval {
     fn from_plan(interval: &PlanInterval) -> Self {
         let target = &interval.target;
         let end = interval.end_target.as_ref().unwrap_or(target);
+        let mode = if interval.kind == WorkoutStepKind::FreeRide {
+            TargetMode::FreeRide
+        } else if target.ftp_percent.is_none() && target.watts.is_none() {
+            TargetMode::Slope
+        } else {
+            TargetMode::Power
+        };
         Self {
             kind: interval.kind,
+            mode,
             duration_s: interval.duration_s,
             ftp_percent: target.ftp_percent.unwrap_or(70.0),
             end_ftp_percent: end.ftp_percent.unwrap_or(70.0),
+            slope_percent: target.slope_percent.unwrap_or(0.0),
+            end_slope_percent: end.slope_percent.unwrap_or(0.0),
             cadence_rpm: target.cadence_rpm.unwrap_or(0),
             message: TextEdit::new(
                 interval
@@ -150,41 +176,59 @@ impl EditorInterval {
                     .map(|message| message.message.clone())
                     .unwrap_or_default(),
             ),
+            extra_messages: interval.messages.iter().skip(1).cloned().collect(),
         }
     }
 
     fn draft(&self) -> DraftInterval {
-        let ramp = matches!(
-            self.kind,
-            WorkoutStepKind::Warmup | WorkoutStepKind::Cooldown | WorkoutStepKind::Ramp
-        );
-        let target = if self.kind == WorkoutStepKind::FreeRide {
-            PlanTarget::default()
-        } else {
-            PlanTarget {
+        let ramp = is_ramp(self.kind);
+        let cadence = (self.cadence_rpm > 0).then_some(self.cadence_rpm);
+        let target = match self.mode {
+            TargetMode::FreeRide => PlanTarget::default(),
+            TargetMode::Power => PlanTarget {
                 ftp_percent: Some(self.ftp_percent),
-                cadence_rpm: (self.cadence_rpm > 0).then_some(self.cadence_rpm),
+                // A power-and-slope interval keeps the slope it opened with, even
+                // though the editor's stepper only changes the power.
+                slope_percent: (self.slope_percent != 0.0).then_some(self.slope_percent),
+                cadence_rpm: cadence,
                 ..PlanTarget::default()
-            }
+            },
+            TargetMode::Slope => PlanTarget {
+                slope_percent: Some(self.slope_percent),
+                cadence_rpm: cadence,
+                ..PlanTarget::default()
+            },
         };
+        let end_target = ramp.then_some(match self.mode {
+            TargetMode::FreeRide => PlanTarget::default(),
+            TargetMode::Power => PlanTarget {
+                ftp_percent: Some(self.end_ftp_percent),
+                slope_percent: (self.end_slope_percent != 0.0).then_some(self.end_slope_percent),
+                cadence_rpm: cadence,
+                ..PlanTarget::default()
+            },
+            TargetMode::Slope => PlanTarget {
+                slope_percent: Some(self.end_slope_percent),
+                cadence_rpm: cadence,
+                ..PlanTarget::default()
+            },
+        });
         let message = self.message.text.trim();
+        let mut messages = Vec::new();
+        if !message.is_empty() {
+            messages.push(PlanMessage {
+                offset_s: 0.0,
+                duration_s: Some(10),
+                message: message.to_owned(),
+            });
+        }
+        messages.extend(self.extra_messages.iter().cloned());
         DraftInterval {
             kind: self.kind,
             duration_s: self.duration_s,
             target,
-            end_target: ramp.then_some(PlanTarget {
-                ftp_percent: Some(self.end_ftp_percent),
-                ..target
-            }),
-            messages: if message.is_empty() {
-                Vec::new()
-            } else {
-                vec![PlanMessage {
-                    offset_s: 0.0,
-                    duration_s: Some(10),
-                    message: message.to_owned(),
-                }]
-            },
+            end_target,
+            messages,
         }
     }
 }
@@ -206,6 +250,9 @@ pub fn validate(draft: &WorkoutDraft) -> Result<(), &'static str> {
             && (!percent.is_finite() || percent <= 0.0)
         {
             return Err("A TARGET MUST BE ABOVE ZERO PERCENT");
+        }
+        if interval.end_target.is_some() && interval.target.slope_percent.is_some() {
+            return Err("A RAMP MUST TARGET POWER");
         }
     }
     Ok(())
@@ -262,16 +309,68 @@ pub fn adjust_duration(editor: &mut Editor, index: usize, up: bool) {
 
 pub fn adjust_target(editor: &mut Editor, index: usize, up: bool) {
     if let Some(interval) = editor.intervals.get_mut(index) {
-        let step = if up { 1.0 } else { -1.0 };
-        interval.ftp_percent = (interval.ftp_percent + step).clamp(0.0, 200.0);
+        match interval.mode {
+            TargetMode::Power => {
+                let step = if up { 1.0 } else { -1.0 };
+                interval.ftp_percent = (interval.ftp_percent + step).clamp(0.0, 200.0);
+            }
+            TargetMode::Slope => {
+                let step = if up { 0.5 } else { -0.5 };
+                interval.slope_percent = (interval.slope_percent + step).clamp(-40.0, 40.0);
+            }
+            TargetMode::FreeRide => {}
+        }
     }
 }
 
 /// The far end of a ramp. A steady interval has one target; a ramp has two.
 pub fn adjust_end_target(editor: &mut Editor, index: usize, up: bool) {
     if let Some(interval) = editor.intervals.get_mut(index) {
-        let step = if up { 1.0 } else { -1.0 };
-        interval.end_ftp_percent = (interval.end_ftp_percent + step).clamp(0.0, 200.0);
+        match interval.mode {
+            TargetMode::Power => {
+                let step = if up { 1.0 } else { -1.0 };
+                interval.end_ftp_percent = (interval.end_ftp_percent + step).clamp(0.0, 200.0);
+            }
+            TargetMode::Slope => {
+                let step = if up { 0.5 } else { -0.5 };
+                interval.end_slope_percent = (interval.end_slope_percent + step).clamp(-40.0, 40.0);
+            }
+            TargetMode::FreeRide => {}
+        }
+    }
+}
+
+pub fn cycle_mode(editor: &mut Editor, index: usize) {
+    if let Some(interval) = editor.intervals.get_mut(index) {
+        interval.mode = match interval.mode {
+            TargetMode::Power => TargetMode::Slope,
+            TargetMode::Slope => TargetMode::FreeRide,
+            TargetMode::FreeRide => TargetMode::Power,
+        };
+    }
+}
+
+pub fn mode_label(mode: TargetMode) -> &'static str {
+    match mode {
+        TargetMode::Power => "POWER",
+        TargetMode::Slope => "SLOPE",
+        TargetMode::FreeRide => "FREE",
+    }
+}
+
+fn target_value(interval: &EditorInterval) -> Option<String> {
+    match interval.mode {
+        TargetMode::Power => Some(format!("{:.0}%", interval.ftp_percent)),
+        TargetMode::Slope => Some(format!("{:.1}%", interval.slope_percent)),
+        TargetMode::FreeRide => None,
+    }
+}
+
+fn end_value(interval: &EditorInterval) -> Option<String> {
+    match interval.mode {
+        TargetMode::Power => Some(format!("END {:.0}%", interval.end_ftp_percent)),
+        TargetMode::Slope => Some(format!("END {:.1}%", interval.end_slope_percent)),
+        TargetMode::FreeRide => None,
     }
 }
 
@@ -304,225 +403,56 @@ pub fn kind_label(kind: WorkoutStepKind) -> &'static str {
     }
 }
 
-/// The editor screen, below the page tabs.
-pub fn view(s: &State) -> El {
-    let editor = &s.workouts.editor;
-    let mut page = col()
-        .w_full()
-        .min_h(0.0)
-        .gap(8.0)
-        .pt(8.0)
-        .child(metadata(editor))
-        .child(
-            row()
-                .w_full()
-                .h(30.0)
-                .items_center()
-                .gap(8.0)
-                .pl(10.0)
-                .child(action_button(
-                    "editor-new",
-                    "New workout",
-                    "NEW",
-                    new_workout,
-                ))
-                .child(action_button("editor-save", "Save workout", "SAVE", save)),
-        );
-    for (index, interval) in editor.intervals.iter().enumerate() {
-        page = page.child(interval_row(interval, index));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_slope_target_survives_a_draft() {
+        let mut editor = Editor::new();
+        editor.intervals[0].mode = TargetMode::Slope;
+        editor.intervals[0].slope_percent = 3.0;
+
+        let draft = editor.draft();
+        assert_eq!(draft.intervals[0].target.slope_percent, Some(3.0));
+        assert_eq!(draft.intervals[0].target.ftp_percent, None);
+
+        cycle_mode(&mut editor, 0);
+        assert_eq!(editor.intervals[0].mode, TargetMode::FreeRide);
+        let free = editor.draft();
+        assert_eq!(free.intervals[0].target, PlanTarget::default());
     }
-    page.child(row().w_full().h(36.0).center().child(action_button(
-        "editor-add",
-        "Add interval",
-        "+ INTERVAL",
-        |s: &mut State| {
-            add_interval(&mut s.workouts.editor);
-        },
-    )))
-    .child(
-        row().w_full().h(24.0).center().child(
-            text(editor.status.clone().unwrap_or_default())
-                .key("editor-status")
-                .font(WORKOUT_TYPE)
-                .color(if editor.status.as_deref() == Some("SAVING") {
-                    GRAY
-                } else {
-                    WHITE
-                }),
-        ),
-    )
+
+    #[test]
+    fn coach_messages_the_single_field_hides_are_kept() {
+        let mut editor = Editor::new();
+        editor.intervals[0].extra_messages = vec![PlanMessage {
+            offset_s: 5.0,
+            duration_s: None,
+            message: "later".to_owned(),
+        }];
+        let draft = editor.draft();
+        assert_eq!(draft.intervals[0].messages.len(), 1);
+        assert_eq!(draft.intervals[0].messages[0].message, "later");
+
+        editor.intervals[0].message = TextEdit::new("first");
+        let draft = editor.draft();
+        assert_eq!(draft.intervals[0].messages.len(), 2);
+        assert_eq!(draft.intervals[0].messages[0].message, "first");
+        assert_eq!(draft.intervals[0].messages[1].message, "later");
+    }
+
+    #[test]
+    fn a_slope_ramp_is_rejected_before_it_reaches_the_writer() {
+        let mut editor = Editor::new();
+        editor.intervals[0].kind = WorkoutStepKind::Ramp;
+        editor.intervals[0].mode = TargetMode::Slope;
+        editor.intervals[0].slope_percent = 2.0;
+        editor.intervals[0].end_slope_percent = 5.0;
+
+        assert_eq!(validate(&editor.draft()), Err("A RAMP MUST TARGET POWER"));
+    }
 }
 
-fn metadata(editor: &Editor) -> El {
-    col()
-        .w_full()
-        .gap(4.0)
-        .px(10.0)
-        .child(
-            text_input(&editor.name, WORKOUT_NAME)
-                .key("editor-name")
-                .single_line()
-                .w_full()
-                .on_edit(|s: &mut State| &mut s.workouts.editor.name),
-        )
-        .child(
-            text_input(&editor.description, TextStyle::new(11.0, 400.0))
-                .key("editor-description")
-                .w_full()
-                .on_edit(|s: &mut State| &mut s.workouts.editor.description),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .child(
-                    text_input(&editor.category, WORKOUT_TYPE)
-                        .key("editor-category")
-                        .single_line()
-                        .w(160.0)
-                        .on_edit(|s: &mut State| &mut s.workouts.editor.category),
-                )
-                .child(
-                    text_input(&editor.author, WORKOUT_TYPE)
-                        .key("editor-author")
-                        .single_line()
-                        .grow(1.0)
-                        .on_edit(|s: &mut State| &mut s.workouts.editor.author),
-                ),
-        )
-}
-
-fn interval_row(interval: &EditorInterval, index: usize) -> El {
-    col()
-        .key(format!("editor-interval-{index}"))
-        .w_full()
-        .border_sides([0.0, 0.0, 1.0, 0.0], BORDER)
-        .border_layout()
-        .child(
-            row()
-                .w_full()
-                .h(34.0)
-                .items_center()
-                .gap(6.0)
-                .px(10.0)
-                .child(
-                    row()
-                        .key(format!("editor-kind-{index}"))
-                        .role("button")
-                        .label(format!("Interval {} kind", index + 1))
-                        .focusable(true)
-                        .w(88.0)
-                        .h(24.0)
-                        .radius(3.0)
-                        .border(1.0, BORDER)
-                        .border_layout()
-                        .center()
-                        .on_press(move |s: &mut State| cycle_kind(&mut s.workouts.editor, index))
-                        .child(
-                            text(kind_label(interval.kind))
-                                .font(WORKOUT_TYPE)
-                                .color(WHITE),
-                        ),
-                )
-                .child(step_control(
-                    format!("editor-duration-{index}"),
-                    format!("{}S", interval.duration_s as u32),
-                    index,
-                    adjust_duration,
-                ))
-                .child(step_control(
-                    format!("editor-target-{index}"),
-                    format!("{:.0}%", interval.ftp_percent),
-                    index,
-                    adjust_target,
-                ))
-                .child(if is_ramp(interval.kind) {
-                    step_control(
-                        format!("editor-end-{index}"),
-                        format!("END {:.0}%", interval.end_ftp_percent),
-                        index,
-                        adjust_end_target,
-                    )
-                } else {
-                    el().h(0.0)
-                })
-                .child(
-                    row()
-                        .key(format!("editor-remove-{index}"))
-                        .role("button")
-                        .label(format!("Remove interval {}", index + 1))
-                        .focusable(true)
-                        .w(24.0)
-                        .h(24.0)
-                        .center()
-                        .on_press(move |s: &mut State| {
-                            remove_interval(&mut s.workouts.editor, index)
-                        })
-                        .child(text("X").font(SETTINGS_ACTION).color(WHITE)),
-                ),
-        )
-        .child(
-            row().w_full().px(10.0).pb(6.0).child(
-                text_input(&interval.message, TextStyle::new(11.0, 400.0))
-                    .key(format!("editor-message-{index}"))
-                    .single_line()
-                    .w_full()
-                    .on_edit(move |s: &mut State| &mut s.workouts.editor.intervals[index].message),
-            ),
-        )
-}
-
-fn step_control(
-    key: String,
-    value: String,
-    index: usize,
-    adjust: fn(&mut Editor, usize, bool),
-) -> El {
-    row()
-        .items_center()
-        .h(24.0)
-        .child(
-            row()
-                .key(format!("{key}-dec"))
-                .role("button")
-                .label(format!("Decrease {key}"))
-                .focusable(true)
-                .w(20.0)
-                .center()
-                .on_press(move |s: &mut State| adjust(&mut s.workouts.editor, index, false))
-                .child(text("-").font(SETTINGS_ACTION).color(WHITE)),
-        )
-        .child(text(value).font(SETTINGS_NUMBER).color(WHITE).px(4.0))
-        .child(
-            row()
-                .key(format!("{key}-inc"))
-                .role("button")
-                .label(format!("Increase {key}"))
-                .focusable(true)
-                .w(20.0)
-                .center()
-                .on_press(move |s: &mut State| adjust(&mut s.workouts.editor, index, true))
-                .child(text("+").font(SETTINGS_ACTION).color(WHITE)),
-        )
-}
-
-fn action_button(
-    key: &'static str,
-    label: &'static str,
-    caption: &'static str,
-    action: fn(&mut State),
-) -> El {
-    row()
-        .key(key)
-        .role("button")
-        .label(label)
-        .focusable(true)
-        .h(30.0)
-        .px(10.0)
-        .radius(3.0)
-        .border(1.0, BORDER)
-        .border_layout()
-        .center()
-        .on_press(action)
-        .child(text(caption).font(SETTINGS_ACTION).color(WHITE))
-}
+mod view;
+pub use view::view;
