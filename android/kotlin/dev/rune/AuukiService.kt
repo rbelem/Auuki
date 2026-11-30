@@ -32,10 +32,12 @@ class AuukiService : Service() {
         // The UI and the service share this process; both read the loopback token path from
         // the environment. filesDir is private to this app's UID, so another app cannot read
         // the token even though the port is on loopback. The same directory holds the session
-        // snapshot the Rust core restores after a process death.
+        // snapshot the Rust core restores after a process death, and the activity the core
+        // writes when a ride stops.
         try {
             Os.setenv(TOKEN_PATH_ENV, File(filesDir, TOKEN_FILE).absolutePath, true)
             Os.setenv(STATE_PATH_ENV, File(filesDir, STATE_FILE).absolutePath, true)
+            Os.setenv(FIT_PATH_ENV, File(filesDir, FIT_FILE).absolutePath, true)
         } catch (error: Exception) {
             android.util.Log.w("AuukiService", "token path not set: ${error.message}")
         }
@@ -117,6 +119,8 @@ class AuukiService : Service() {
         private const val TOKEN_FILE = "auuki-rpc.token"
         private const val STATE_PATH_ENV = "AUUKI_STATE_PATH"
         private const val STATE_FILE = "auuki-session.json"
+        private const val FIT_PATH_ENV = "AUUKI_FIT_PATH"
+        private const val FIT_FILE = "auuki-activity.fit"
         private const val CHANNEL_ID = "auuki-session"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "dev.rune.auuki.action.STOP"

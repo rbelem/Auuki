@@ -100,6 +100,14 @@ fn element<'a>(manifest: &'a str, name: &str) -> Option<&'a str> {
 }
 
 #[test]
+fn the_manifest_is_debuggable_so_verification_can_read_private_storage() {
+    assert!(
+        MANIFEST.contains(r#"android:debuggable="true""#),
+        "scripts/verify-android-ui.sh reads the ride through run-as, which needs a debuggable build"
+    );
+}
+
+#[test]
 fn the_manifest_declares_the_permissions_the_service_needs() {
     for permission in [
         "android.permission.INTERNET",

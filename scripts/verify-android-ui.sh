@@ -9,7 +9,8 @@
 #   5. Rune --snap/--tree renders of the home, settings and workouts scenes
 #   6. scripts/check_ui_trees.py label assertions against each tree
 #   7. optional device check: VERIFY_DEVICE=basic checks the running app without
-#      reinstalling; VERIFY_DEVICE=1 installs and launches first
+#      reinstalling; VERIFY_DEVICE=1 installs and launches first. Both then drive a
+#      ride over the loopback RPC and assert it wrote a valid FIT file
 #   8. a pass/fail/skip summary
 #
 # No device, emulator or GPU is needed. A machine without a GPU uses mesa's lavapipe
@@ -574,6 +575,21 @@ PY
     fi
 }
 
+# --- FIT device assertion ---------------------------------------------------
+# A ride started and stopped through the loopback RPC must leave a valid FIT file in
+# the app's private files directory. The helper reads it back with `adb run-as`, so
+# the installed build must be debuggable; the manifest sets that for verification.
+fit_device_check() {
+    local serial="$1"
+    if ! command -v python3 >/dev/null 2>&1; then
+        record_fail "device fit: python3 is not on PATH"
+    elif python3 "$root/scripts/check_device_fit.py" --serial "$serial"; then
+        record_pass "device fit ($serial): ride stopped into a valid FIT file"
+    else
+        record_fail "device fit ($serial): no valid FIT file after a ride"
+    fi
+}
+
 # --- 7. optional device install and launch ----------------------------------
 echo
 device_mode="${VERIFY_DEVICE:-0}"
@@ -605,6 +621,7 @@ if [ "$device_mode" = "basic" ] || [ "$device_mode" = "hrm" ]; then
                 if [ "$device_mode" = "hrm" ]; then
                     hrm_device_check "$serial"
                 fi
+                fit_device_check "$serial"
             else
                 record_fail "device basic ($serial):$reasons"
             fi
@@ -657,6 +674,7 @@ else
                 adb -s "$serial" exec-out screencap -p > "$snap_dir/android-$device_abi.png" 2>/dev/null || true
                 if [ -n "$pid" ] && printf '%s' "$resumed" | grep -q "dev.rune.hello" && [ -z "$rune_log" ]; then
                     record_pass "device run ($serial, $device_abi): installed, launched, resumed, no GPU error"
+                    fit_device_check "$serial"
                 else
                     record_fail "device run ($serial, $device_abi): process=${pid:-<none>} resumed=$resumed"
                     if [ -n "$rune_log" ]; then

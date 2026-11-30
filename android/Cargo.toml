@@ -16,6 +16,9 @@ rune.workspace = true
 auuki-ui = { path = "../ui" }
 auuki-service = { path = "../service", features = ["radio"] }
 
+[dev-dependencies]
+auuki-fit = { path = "../fit" }
+
 [target.'cfg(target_os = "android")'.dependencies]
 # Droidplug must be seeded once from a JNI-attached thread before any BLE call.
 # The versions match btleplug 0.13.5's own android dependencies exactly.

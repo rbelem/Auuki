@@ -49,6 +49,22 @@ static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 /// Idempotent: the Android foreground service and the app both call this on startup, and a
 /// second call must not bind a second listener or start a second session.
 pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
+    start_with(addr, paths_from_env())
+}
+
+/// The destinations the Android host exports before the library starts.
+fn paths_from_env() -> Paths {
+    Paths {
+        state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
+        fit: std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from),
+    }
+}
+
+/// Start the service with the destinations supplied directly instead of read from the
+/// environment. A test picks its own temp files; the device gets the host's private
+/// directory through `start`. Idempotent like `start`, and a second call keeps the paths
+/// the first one was given.
+pub fn start_with(addr: SocketAddr, paths: Paths) -> Result<SocketAddr, String> {
     let mut slot = RUNNING
         .lock()
         .map_err(|_| "service lock is poisoned".to_owned())?;
@@ -72,12 +88,6 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
     let (inbox, core_inbox) = mpsc::sync_channel(100);
     let stop = Arc::new(AtomicBool::new(false));
 
-    let state_path = std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from);
-    let fit_path = std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from);
-    let paths = Paths {
-        state: state_path,
-        fit: fit_path,
-    };
     let _timer = spawn_timer(inbox.clone());
     let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone(), token);
     // The radio feature is enabled for this crate, so a real BLE link starts with the service

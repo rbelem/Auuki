@@ -22,9 +22,12 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
 
+    <!-- This is a locally signed test build. scripts/verify-android-ui.sh reads the ride
+         the service writes with `adb run-as`, which Android only allows on a debuggable app. -->
     <application
         android:name="dev.rune.AuukiApplication"
         android:label="Auuki"
+        android:debuggable="true"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity
