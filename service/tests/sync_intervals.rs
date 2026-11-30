@@ -8,8 +8,9 @@ mod common;
 
 use std::path::Path;
 
+use auuki_protocol::PlannedWorkouts;
 use auuki_service::sync::http::{base64_encode, HttpResponse, Method};
-use auuki_service::sync::intervals::{ActivityQuery, IntervalsClient};
+use auuki_service::sync::intervals::{select_today, ActivityQuery, IntervalsClient, PlannedQuery};
 use auuki_service::sync::{
     transition, Effect, Event, RateLimit, Service, SyncError, SyncState, UploadState,
 };
@@ -18,6 +19,7 @@ use common::{contains, ScratchFile, ScriptedTransport};
 const ACTIVITIES: &str = include_str!("fixtures/sync/intervals_activities.json");
 const CREATED: &[u8] = include_bytes!("fixtures/sync/intervals_activity.json");
 const STREAMS: &str = include_str!("fixtures/sync/intervals_streams.json");
+const EVENTS: &str = include_str!("fixtures/sync/intervals_events.json");
 
 fn connected(service: Service) -> SyncState {
     let (state, _) = transition(SyncState::new(), Event::ConnectRequested(service));
@@ -59,6 +61,71 @@ fn list_activities_sends_api_key_auth_and_parses_the_fixture() {
     assert_eq!(
         request.url,
         "https://intervals.icu/api/v1/athlete/i42/activities?oldest=2026-11-01"
+    );
+    let expected = format!("Basic {}", base64_encode(b"API_KEY:sekret"));
+    assert_eq!(
+        request.header_value("authorization"),
+        Some(expected.as_str())
+    );
+}
+
+#[test]
+fn planned_workouts_parse_the_calendar_and_select_one_today_event() {
+    let transport =
+        ScriptedTransport::new(vec![HttpResponse::new(200, EVENTS.as_bytes().to_vec())]);
+    let seen = transport.clone();
+    let client = IntervalsClient::new(transport, "i42", "sekret");
+    let query = PlannedQuery {
+        oldest: Some("2026-11-29".to_owned()),
+        newest: Some("2026-12-01".to_owned()),
+    };
+
+    let events = client.planned_workouts(&query).expect("calendar");
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[0].id, "i9001");
+    assert_eq!(
+        events[0].start_date_local.as_deref(),
+        Some("2026-11-30T00:00:00")
+    );
+
+    let mut planned = PlannedWorkouts {
+        workouts: events.iter().map(|event| event.planned()).collect(),
+        ..PlannedWorkouts::default()
+    };
+    assert_eq!(planned.workouts[0].date, "2026-11-30");
+    assert_eq!(planned.workouts[0].name, "Sweet Spot 3x12");
+    assert_eq!(planned.workouts[0].category, "WORKOUT");
+    assert_eq!(planned.workouts[0].duration_s, 3600.0);
+    assert_eq!(planned.workouts[0].plan.intervals.len(), 3);
+    assert_eq!(
+        planned.workouts[0].plan.intervals[1].target.ftp_percent,
+        Some(88.0)
+    );
+    assert_eq!(
+        planned.workouts[0].plan.intervals[1].messages[0].message,
+        "Sweet spot"
+    );
+
+    let selected = select_today(&mut planned, "2026-11-30");
+    assert_eq!(selected.as_deref(), Some("i9001"));
+    assert_eq!(
+        planned
+            .workouts
+            .iter()
+            .filter(|workout| workout.selected)
+            .count(),
+        1,
+        "two events today must still yield one selected row"
+    );
+    assert!(planned.workouts[0].selected);
+    assert!(!planned.workouts[1].selected);
+    assert!(!planned.workouts[2].selected);
+
+    let request = seen.last_request();
+    assert_eq!(request.method, Method::Get);
+    assert_eq!(
+        request.url,
+        "https://intervals.icu/api/v1/athlete/i42/events?oldest=2026-11-29&newest=2026-12-01"
     );
     let expected = format!("Basic {}", base64_encode(b"API_KEY:sekret"));
     assert_eq!(

@@ -12,7 +12,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
-use auuki_protocol::{DownloadedActivity, SyncService};
+use auuki_protocol::{
+    DownloadedActivity, PlanInterval, PlanMessage, PlanTarget, PlannedWorkout, PlannedWorkouts,
+    SyncService, WorkoutPlan, WorkoutStepKind,
+};
 use serde::{Deserialize, Deserializer};
 
 use crate::sync::error::SyncError;
@@ -33,6 +36,30 @@ pub struct ActivityQuery {
 }
 
 impl ActivityQuery {
+    fn suffix(&self) -> String {
+        let mut parts = Vec::new();
+        if let Some(oldest) = &self.oldest {
+            parts.push(format!("oldest={}", encode_component(oldest)));
+        }
+        if let Some(newest) = &self.newest {
+            parts.push(format!("newest={}", encode_component(newest)));
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", parts.join("&"))
+        }
+    }
+}
+
+/// Optional date window for [IntervalsClient::planned_workouts]. Values are `YYYY-MM-DD`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlannedQuery {
+    pub oldest: Option<String>,
+    pub newest: Option<String>,
+}
+
+impl PlannedQuery {
     fn suffix(&self) -> String {
         let mut parts = Vec::new();
         if let Some(oldest) = &self.oldest {
@@ -90,6 +117,157 @@ impl IntervalsActivity {
 
 fn round_bpm(value: f64) -> u32 {
     value.round().clamp(0.0, f64::from(u32::MAX)) as u32
+}
+
+/// One event on the Intervals.icu calendar. Unknown fields are ignored, so a new provider
+/// field never fails the parse.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct IntervalsEvent {
+    #[serde(deserialize_with = "string_or_number")]
+    pub id: String,
+    #[serde(default)]
+    pub start_date_local: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default, rename = "type")]
+    pub event_type: Option<String>,
+    #[serde(default)]
+    pub moving_time: Option<u64>,
+    #[serde(default)]
+    pub duration: Option<u64>,
+    /// Structured steps when the calendar entry was built from a workout.
+    #[serde(default)]
+    pub workout_doc: Option<IntervalsWorkoutDoc>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct IntervalsWorkoutDoc {
+    #[serde(default)]
+    pub steps: Vec<IntervalsWorkoutStep>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+pub struct IntervalsWorkoutStep {
+    #[serde(default)]
+    pub duration: Option<f64>,
+    /// The provider's target shape is not stable enough to pin; accept a number or an object
+    /// with `value` and `units`.
+    #[serde(default)]
+    pub power: Option<serde_json::Value>,
+    #[serde(default)]
+    pub text: Option<String>,
+}
+
+impl IntervalsEvent {
+    /// Project the event to the wire row. The date is the first ten characters of the local
+    /// start time, which is what the calendar shows.
+    pub fn planned(&self) -> PlannedWorkout {
+        let plan = self.plan();
+        let duration_s = self
+            .moving_time
+            .or(self.duration)
+            .map(|seconds| seconds as f64)
+            .unwrap_or_else(|| {
+                plan.intervals
+                    .iter()
+                    .map(|interval| interval.duration_s)
+                    .sum()
+            });
+        PlannedWorkout {
+            id: self.id.clone(),
+            date: self
+                .start_date_local
+                .as_deref()
+                .map(|value| value.get(..10).unwrap_or(value).to_owned())
+                .unwrap_or_default(),
+            name: self
+                .name
+                .clone()
+                .filter(|name| !name.trim().is_empty())
+                .unwrap_or_else(|| "Planned workout".to_owned()),
+            category: self
+                .category
+                .clone()
+                .or_else(|| self.event_type.clone())
+                .unwrap_or_default(),
+            duration_s,
+            plan,
+            selected: false,
+        }
+    }
+
+    fn plan(&self) -> WorkoutPlan {
+        let Some(doc) = &self.workout_doc else {
+            return WorkoutPlan::default();
+        };
+        WorkoutPlan {
+            intervals: doc.steps.iter().filter_map(step_interval).collect(),
+        }
+    }
+}
+
+fn step_interval(step: &IntervalsWorkoutStep) -> Option<PlanInterval> {
+    let duration_s = step.duration?;
+    let mut target = PlanTarget::default();
+    if let Some(power) = &step.power {
+        target = power_target(power);
+    }
+    let messages = step
+        .text
+        .clone()
+        .filter(|text| !text.trim().is_empty())
+        .map(|message| PlanMessage {
+            offset_s: 0.0,
+            duration_s: None,
+            message,
+        })
+        .into_iter()
+        .collect();
+    Some(PlanInterval {
+        duration_s,
+        distance_m: None,
+        kind: WorkoutStepKind::Steady,
+        target,
+        end_target: None,
+        messages,
+    })
+}
+
+fn power_target(power: &serde_json::Value) -> PlanTarget {
+    let value = power
+        .get("value")
+        .and_then(serde_json::Value::as_f64)
+        .or_else(|| power.as_f64());
+    let units = power
+        .get("units")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("%ftp");
+    let mut target = PlanTarget::default();
+    if let Some(value) = value {
+        if units.contains("ftp") || units.contains('%') {
+            target.ftp_percent = Some(value);
+        } else if units.contains('w') {
+            target.watts = u16::try_from(value.round() as i64).ok();
+        }
+    }
+    target
+}
+
+/// Select at most one event for today. The first today event wins, matching the PWA's
+/// break-after-first rule, so two workouts on one day never both look active.
+pub fn select_today(planned: &mut PlannedWorkouts, today: &str) -> Option<String> {
+    let mut selected = None;
+    for workout in &mut planned.workouts {
+        let chosen = selected.is_none() && workout.date == today;
+        workout.selected = chosen;
+        if chosen {
+            selected = Some(workout.id.clone());
+        }
+    }
+    planned.selected = selected.clone();
+    selected
 }
 
 /// Recorded streams for one activity. Unknown stream names are preserved in `other` so a new
@@ -152,6 +330,18 @@ impl<T: HttpTransport> IntervalsClient<T> {
     ) -> Result<Vec<IntervalsActivity>, SyncError> {
         let url = format!(
             "{API_BASE}/athlete/{}/activities{}",
+            encode_component(&self.athlete_id),
+            query.suffix()
+        );
+        let response = self.transport.send(self.authorize(HttpRequest::get(url)))?;
+        check_status(&response)?;
+        parse_json(&response.body)
+    }
+
+    /// GET the athlete's calendar events in a date window.
+    pub fn planned_workouts(&self, query: &PlannedQuery) -> Result<Vec<IntervalsEvent>, SyncError> {
+        let url = format!(
+            "{API_BASE}/athlete/{}/events{}",
             encode_component(&self.athlete_id),
             query.suffix()
         );

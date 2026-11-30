@@ -66,9 +66,15 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
 
 /// The destinations the Android host exports before the library starts.
 fn paths_from_env() -> Paths {
+    let fit = std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from);
+    let activities = fit
+        .as_ref()
+        .and_then(|path| path.parent())
+        .map(PathBuf::from);
     Paths {
         state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
-        fit: std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from),
+        fit,
+        activities,
         credentials: std::env::var_os("AUUKI_CREDENTIALS_DIR").map(PathBuf::from),
         workouts: std::env::var_os("AUUKI_WORKOUTS_DIR").map(PathBuf::from),
     }

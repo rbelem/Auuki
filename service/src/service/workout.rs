@@ -20,16 +20,14 @@ impl Core {
         }
         // No library entry still starts the recording, which is the legacy contract
         // for a rider with no plan. The interval clock only exists when a plan does.
-        let Some(workout) = self.workouts.selected().cloned() else {
+        let Some((workout_id, plan)) = self.workouts.selected_plan(self.settings.ftp_watts) else {
             self.step(Event::UiWorkoutStart);
             return;
         };
-        let plan = workout::plan_of(&workout, self.settings.ftp_watts);
         if plan.intervals.is_empty() {
             self.report_error("the selected workout has no intervals".to_owned());
             return;
         }
-        let workout_id = self.workouts.selected_id().unwrap_or_default().to_owned();
         self.step(Event::UiWorkoutStart);
         if self.session.workout_status != WorkoutStatus::WStarted {
             return;

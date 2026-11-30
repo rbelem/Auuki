@@ -21,7 +21,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::sync::credentials::{CredentialError, CredentialStore, Credentials};
 use crate::sync::http::HttpTransport;
-use crate::sync::intervals::{ActivityQuery, IntervalsClient};
+use crate::sync::intervals::{ActivityQuery, IntervalsClient, IntervalsEvent, PlannedQuery};
 use crate::sync::pkce::{self, PkcePair};
 use crate::sync::state::{transition, Effect, Event, Service, SyncState};
 use crate::sync::strava::{
@@ -192,6 +192,13 @@ where
     pub fn upload(&mut self, service: Service, fit_path: PathBuf) -> Result<(), SyncError> {
         let effects = self.step(Event::UploadRequested { service, fit_path });
         self.run(effects)
+    }
+
+    /// Fetch the Intervals.icu calendar around today. The caller owns the date window so a
+    /// test can pin it.
+    pub fn planned_workouts(&self, query: &PlannedQuery) -> Result<Vec<IntervalsEvent>, SyncError> {
+        let (athlete_id, api_key) = self.load_intervals_key()?;
+        IntervalsClient::new(&self.transport, athlete_id, api_key).planned_workouts(query)
     }
 
     fn step(&mut self, event: Event) -> Vec<Effect> {

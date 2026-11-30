@@ -439,6 +439,7 @@ impl State {
                 self.resync_in_flight = false;
                 self.service_error = None;
                 settings::sync_draft(self);
+                workouts::activity::sync_history(self);
             }
             ServiceEventBody::Recording(state) => {
                 graph::recording_changed(&mut self.series, self.session.recording, state);
@@ -493,6 +494,13 @@ impl State {
             }
             // The interval clock travels whole with the active plan.
             ServiceEventBody::WorkoutTimeline(timeline) => self.session.timeline = Some(timeline),
+            // The calendar around today, whole. A failed fetch carries its message.
+            ServiceEventBody::Planned(planned) => self.session.planned = planned,
+            // The recorded rides, whole. The list view keeps its selection honest.
+            ServiceEventBody::Activities(history) => {
+                self.session.history = history;
+                workouts::activity::sync_history(self);
+            }
             // A trainer or workout refusal is shown on the screen that asked.
             ServiceEventBody::Error { message } => {
                 self.service_error = Some(message.clone());

@@ -21,8 +21,9 @@ use crate::metrics::{clear_live, SensorReading};
 use crate::radio::{RadioRequest, Radios};
 use crate::restore::RecordedRide;
 use crate::rpc::{
-    Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
-    SeriesPoint, ServiceEventBody, SessionCommand, Settings, SyncSnapshot, UiEvent,
+    Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics,
+    PlannedWorkouts, RpcError, Seq, SeriesPoint, ServiceEventBody, SessionCommand, Settings,
+    SyncSnapshot, UiEvent,
 };
 use crate::series::LiveSeries;
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
@@ -33,10 +34,12 @@ use crate::state::{
 use crate::stats::{RideStats, StatsSample};
 use crate::sync::runtime::Request as SyncRequest;
 
+mod activity;
 mod control;
 mod course;
 mod links;
 mod observe;
+mod planned;
 mod publish;
 mod ride;
 mod runner;
@@ -59,6 +62,10 @@ pub struct Paths {
     /// Directory holding the `.zwo` workout library. `None` runs with an empty
     /// library, so a test with no files has an honest empty state.
     pub workouts: Option<PathBuf>,
+    /// Directory holding finished rides and their index. `None` keeps the legacy
+    /// single-file behaviour at [Paths::fit], so a test that only names a FIT file is
+    /// unaffected.
+    pub activities: Option<PathBuf>,
 }
 
 /// Everything that can reach the core, from any thread.
@@ -110,6 +117,8 @@ pub enum CoreMsg {
     DeviceDisconnected,
     /// The sync worker reported its whole state. Publishes only on a real change.
     SyncSnapshot(SyncSnapshot),
+    /// The sync worker fetched the Intervals.icu calendar around today.
+    Planned(PlannedWorkouts),
     /// The trainer refused a control write, or could not express the target.
     TargetRefused(String),
     /// Install the host's recording observer. The host uses it to hold a wake lock while a
@@ -146,6 +155,10 @@ struct Core {
     /// timestamp never overtakes a sample the core has already written.
     last_tick: u64,
     fit_path: Option<PathBuf>,
+    /// Finished rides and the index, when history is on. `None` keeps the legacy
+    /// single-FIT destination.
+    activity_dir: Option<PathBuf>,
+    history: crate::history::ActivityStore,
     state_path: Option<PathBuf>,
     /// The rider's settings document, and the file it is rewritten to.
     settings: Settings,
@@ -183,6 +196,8 @@ struct Core {
     workouts: crate::workout::Library,
     /// The interval clock of the selected workout while it is being ridden.
     timeline: Option<crate::workout::Timeline>,
+    /// The planned workouts around today, as the sync worker last reported them.
+    planned: PlannedWorkouts,
 }
 
 impl Core {
@@ -228,6 +243,8 @@ impl Core {
             ride,
             last_tick: 0,
             fit_path: paths.fit,
+            activity_dir: paths.activities.clone(),
+            history: crate::history::ActivityStore::load(paths.activities),
             state_path: paths.state,
             settings,
             settings_path,
@@ -246,6 +263,7 @@ impl Core {
             course: None,
             workouts: crate::workout::Library::load(paths.workouts),
             timeline: None,
+            planned: PlannedWorkouts::default(),
         }
     }
 
@@ -276,6 +294,7 @@ impl Core {
             CoreMsg::DeviceLinkLost => self.trainer_link_lost(),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
             CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
+            CoreMsg::Planned(planned) => self.set_planned(planned),
             CoreMsg::TargetRefused(message) => self.report_error(message),
             CoreMsg::ObserveRecording(observer) => self.install_observer(observer),
         }
@@ -433,6 +452,8 @@ impl Core {
             SessionCommand::PreviousInterval => self.previous_interval(),
             SessionCommand::NextInterval => self.next_interval(),
             SessionCommand::SelectWorkout { id } => self.select_workout(&id),
+            SessionCommand::SelectPlanned { id } => self.select_planned(&id),
+            SessionCommand::DeleteActivity { id } => self.delete_activity(&id),
             SessionCommand::LoadWorkout { name, contents } => self.load_workout(&name, &contents),
             SessionCommand::SaveWorkout(draft) => self.save_workout(&draft),
             // Device commands are hardware, not session state: the core records the
@@ -569,28 +590,5 @@ impl Core {
         }
         self.close_lap(true);
         self.publish_timeline();
-    }
-
-    /// Encode the finished activity and land it atomically, like persist().
-    /// The path is optional, so a core with no destination still records.
-    ///
-    /// The path is private to the app, so the failure branch never logs it: a
-    /// log line can outlive the process, and the rider cannot act on a path.
-    fn write_fit(&mut self, activity: fit::Activity) {
-        // A failed stop must not leave the previous activity looking finished.
-        self.activity = None;
-        let Some(path) = self.fit_path.clone() else {
-            return;
-        };
-        let temp = path.with_extension("tmp");
-        match std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, &path)) {
-            Ok(()) => {
-                self.activity = Some(path.clone());
-                // The file is on disk; hand the path to the worker so it rereads the bytes
-                // at upload time (the dbe6bc8 upload-race fix). The path is never logged.
-                self.request_sync(SyncRequest::Upload(path));
-            }
-            Err(error) => eprintln!("fit write failed: {error}"),
-        }
     }
 }

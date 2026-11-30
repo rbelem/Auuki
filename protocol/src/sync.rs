@@ -86,6 +86,9 @@ pub enum SyncCommand {
     /// Complete a Strava authorization with the redirect the browser returned. Ignored for
     /// any other service.
     StravaRedirect { code: String, state: String },
+    /// Fetch the Intervals.icu calendar around today again. Ignored when the service is
+    /// not connected to Intervals.icu.
+    RefreshPlanned,
 }
 
 impl SyncSnapshot {

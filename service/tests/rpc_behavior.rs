@@ -312,6 +312,7 @@ fn a_sync_command_reaches_the_worker_only_after_attach() {
                 fit: None,
                 credentials: None,
                 workouts: None,
+                activities: None,
             },
             None,
             Some(sync_tx),

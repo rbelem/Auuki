@@ -21,7 +21,7 @@ impl Core {
     }
 
     /// Forward a sync command to the worker. The core never blocks on the network.
-    pub(super) fn apply_sync(&self, command: SyncCommand) {
+    pub(super) fn apply_sync(&mut self, command: SyncCommand) {
         if self.sync.is_none() {
             eprintln!("sync: command ignored because this build has no sync worker");
             return;
@@ -36,6 +36,7 @@ impl Core {
             SyncCommand::StravaRedirect { code, state } => {
                 self.request_sync(Request::StravaRedirect { code, state });
             }
+            SyncCommand::RefreshPlanned => self.begin_planned_refresh(),
         }
     }
 

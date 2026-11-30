@@ -5,6 +5,7 @@
 
 pub mod auth;
 mod controls;
+pub mod history;
 mod link;
 pub mod metrics;
 pub mod net;

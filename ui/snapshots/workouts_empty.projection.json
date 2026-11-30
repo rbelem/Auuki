@@ -34,6 +34,12 @@
       "role": "label"
     },
     {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-planned-refresh",
+      "name": "Refresh planned workouts",
+      "role": "button"
+    },
+    {
       "actions": ["scroll-into-view"],
       "name": "You have no planned workouts for today.",
       "role": "label"
@@ -41,6 +47,16 @@
     {
       "actions": ["scroll-into-view"],
       "name": "ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "NO ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Finish a ride to build your history.",
       "role": "label"
     },
     {
@@ -161,13 +177,12 @@
       "text": "PLANNED"
     },
     {
-      "role": "group"
+      "key": "workouts-planned-refresh",
+      "label": "Refresh planned workouts",
+      "role": "button"
     },
     {
       "role": "icon"
-    },
-    {
-      "role": "group"
     },
     {
       "role": "group"
@@ -185,6 +200,20 @@
     {
       "role": "text",
       "text": "ACTIVITIES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "NO ACTIVITIES"
+    },
+    {
+      "role": "text",
+      "text": "Finish a ride to build your history."
     },
     {
       "role": "group"

@@ -5,6 +5,7 @@
 //! valid ones. The plan conversion is pure, so a view and a test see the same
 //! intervals the service will ride.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use auuki_domain::{parse_zwo, Interval, Step, StepKind, Target as DomainTarget, Workout};
@@ -88,6 +89,9 @@ impl Timeline {
 pub struct Library {
     dir: Option<PathBuf>,
     entries: Vec<Entry>,
+    /// Plans loaded from a planned workout rather than a file. They are selectable and
+    /// startable exactly like a library row, without writing a file the rider did not ask for.
+    adopted: BTreeMap<String, AdoptedWorkout>,
     selected: Option<String>,
 }
 
@@ -95,6 +99,12 @@ struct Entry {
     id: String,
     workout: Option<Workout>,
     error: Option<String>,
+}
+
+struct AdoptedWorkout {
+    name: String,
+    category: String,
+    plan: WorkoutPlan,
 }
 
 impl Library {
@@ -107,6 +117,7 @@ impl Library {
         let mut library = Self {
             dir,
             entries: Vec::new(),
+            adopted: BTreeMap::new(),
             selected: None,
         };
         library.refresh();
@@ -117,16 +128,17 @@ impl Library {
     /// present. Called on load and after an import or a save.
     pub fn refresh(&mut self) {
         self.entries = self.scan();
-        let selected_exists = self
-            .selected
-            .as_ref()
-            .is_some_and(|id| self.entries.iter().any(|entry| &entry.id == id));
+        let selected_exists = self.selected.as_ref().is_some_and(|id| {
+            self.entries.iter().any(|entry| &entry.id == id)
+                || self.adopted.contains_key(id.as_str())
+        });
         if !selected_exists {
             self.selected = self
                 .entries
                 .iter()
                 .find(|entry| entry.workout.is_some())
-                .map(|entry| entry.id.clone());
+                .map(|entry| entry.id.clone())
+                .or_else(|| self.adopted.keys().next().cloned());
         }
     }
 
@@ -179,47 +191,67 @@ impl Library {
     /// The wire list. A malformed entry keeps its id and error so the rider can see
     /// which file failed.
     pub fn wire(&self) -> WorkoutLibrary {
-        WorkoutLibrary {
-            workouts: self
-                .entries
-                .iter()
-                .map(|entry| {
-                    let selected = self.selected.as_deref() == Some(entry.id.as_str());
-                    match &entry.workout {
-                        Some(workout) => WorkoutSummary {
-                            id: entry.id.clone(),
-                            name: display_name(&entry.id, workout),
+        let mut workouts: Vec<WorkoutSummary> = self
+            .entries
+            .iter()
+            .map(|entry| {
+                let selected = self.selected.as_deref() == Some(entry.id.as_str());
+                match &entry.workout {
+                    Some(workout) => WorkoutSummary {
+                        id: entry.id.clone(),
+                        name: display_name(&entry.id, workout),
+                        category: workout.meta.category.clone(),
+                        duration_s: workout.meta.duration_secs,
+                        selected,
+                        error: None,
+                        meta: WorkoutMeta {
+                            author: workout.meta.author.clone(),
+                            name: workout.meta.name.clone(),
+                            description: workout.meta.description.clone(),
                             category: workout.meta.category.clone(),
-                            duration_s: workout.meta.duration_secs,
-                            selected,
-                            error: None,
-                            meta: WorkoutMeta {
-                                author: workout.meta.author.clone(),
-                                name: workout.meta.name.clone(),
-                                description: workout.meta.description.clone(),
-                                category: workout.meta.category.clone(),
-                                subcategory: workout.meta.subcategory.clone(),
-                                sport_type: workout.meta.sport_type.clone(),
-                                tags: workout.meta.tags.clone(),
-                            },
-                            plan: plan_of(workout, 0),
+                            subcategory: workout.meta.subcategory.clone(),
+                            sport_type: workout.meta.sport_type.clone(),
+                            tags: workout.meta.tags.clone(),
                         },
-                        None => WorkoutSummary {
-                            id: entry.id.clone(),
+                        plan: plan_of(workout, 0),
+                    },
+                    None => WorkoutSummary {
+                        id: entry.id.clone(),
+                        name: entry.id.clone(),
+                        category: String::new(),
+                        duration_s: 0.0,
+                        selected,
+                        error: entry.error.clone(),
+                        meta: WorkoutMeta {
                             name: entry.id.clone(),
-                            category: String::new(),
-                            duration_s: 0.0,
-                            selected,
-                            error: entry.error.clone(),
-                            meta: WorkoutMeta {
-                                name: entry.id.clone(),
-                                ..WorkoutMeta::default()
-                            },
-                            plan: WorkoutPlan::default(),
+                            ..WorkoutMeta::default()
                         },
-                    }
-                })
-                .collect(),
+                        plan: WorkoutPlan::default(),
+                    },
+                }
+            })
+            .collect();
+        for (id, adopted) in &self.adopted {
+            if workouts.iter().any(|workout| &workout.id == id) {
+                continue;
+            }
+            workouts.push(WorkoutSummary {
+                id: id.clone(),
+                name: adopted.name.clone(),
+                category: adopted.category.clone(),
+                duration_s: plan_duration(&adopted.plan),
+                selected: self.selected.as_deref() == Some(id.as_str()),
+                error: None,
+                meta: WorkoutMeta {
+                    name: adopted.name.clone(),
+                    category: adopted.category.clone(),
+                    ..WorkoutMeta::default()
+                },
+                plan: adopted.plan.clone(),
+            });
+        }
+        WorkoutLibrary {
+            workouts,
             selected: self.selected.clone(),
         }
     }
@@ -238,7 +270,7 @@ impl Library {
 
     /// Select a row by id. Returns false for an id the library does not know.
     pub fn select(&mut self, id: &str) -> bool {
-        if self.entries.iter().any(|entry| entry.id == id) {
+        if self.entries.iter().any(|entry| entry.id == id) || self.adopted.contains_key(id) {
             self.selected = Some(id.to_owned());
             true
         } else {
@@ -279,6 +311,34 @@ impl Library {
         self.refresh();
         self.selected = Some(id.clone());
         Ok(id)
+    }
+
+    /// Adopt a planned workout's plan as a selectable, startable row. The plan is already
+    /// the wire shape, so it needs no ZWO round trip.
+    pub fn adopt(&mut self, id: &str, name: &str, category: &str, plan: WorkoutPlan) {
+        self.adopted.insert(
+            id.to_owned(),
+            AdoptedWorkout {
+                name: name.to_owned(),
+                category: category.to_owned(),
+                plan,
+            },
+        );
+        self.selected = Some(id.to_owned());
+    }
+
+    /// The selected workout's plan, with absolute watts resolved from the current FTP.
+    /// A planned plan and a file plan take the same path from here.
+    pub fn selected_plan(&self, ftp: u16) -> Option<(String, WorkoutPlan)> {
+        let id = self.selected.clone()?;
+        if let Some(adopted) = self.adopted.get(&id) {
+            return Some((id, resolve_plan(&adopted.plan, ftp)));
+        }
+        self.entries
+            .iter()
+            .find(|entry| entry.id == id)
+            .and_then(|entry| entry.workout.as_ref())
+            .map(|workout| (id, plan_of(workout, ftp)))
     }
 }
 
@@ -405,13 +465,38 @@ fn plan_target(target: &DomainTarget, ftp: u16) -> PlanTarget {
         DomainTarget::Hr(_) => {}
         DomainTarget::FreeRide => {}
     }
-    if ftp > 0 {
-        plan.watts = plan
-            .ftp_percent
-            .map(|percent| (percent / 100.0 * f64::from(ftp)).round())
-            .and_then(|watts| u16::try_from(watts as i64).ok());
+    fill_watts(&mut plan, ftp);
+    plan
+}
+
+/// Fill an interval's absolute watts from its percent target. A zero FTP leaves watts
+/// absent, so the plan stays a percent until the settings document supplies one.
+fn fill_watts(target: &mut PlanTarget, ftp: u16) {
+    if ftp == 0 {
+        return;
+    }
+    target.watts = target
+        .ftp_percent
+        .map(|percent| (percent / 100.0 * f64::from(ftp)).round())
+        .and_then(|watts| u16::try_from(watts as i64).ok());
+}
+
+fn resolve_plan(plan: &WorkoutPlan, ftp: u16) -> WorkoutPlan {
+    let mut plan = plan.clone();
+    for interval in &mut plan.intervals {
+        fill_watts(&mut interval.target, ftp);
+        if let Some(end) = interval.end_target.as_mut() {
+            fill_watts(end, ftp);
+        }
     }
     plan
+}
+
+fn plan_duration(plan: &WorkoutPlan) -> f64 {
+    plan.intervals
+        .iter()
+        .map(|interval| interval.duration_s.max(0.0))
+        .sum()
 }
 
 fn interval_messages(interval: &Interval) -> Vec<PlanMessage> {

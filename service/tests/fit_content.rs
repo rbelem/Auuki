@@ -51,6 +51,7 @@ impl RideHarness {
                     fit: Some(core_path),
                     credentials: None,
                     workouts: None,
+                    activities: None,
                 },
                 None,
                 None,
