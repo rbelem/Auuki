@@ -94,6 +94,11 @@ python3 "$ROOT/scripts/check_android_so.py" \
   --require-symbol JNI_OnLoad
 
 OUT="$ROOT/target/android/$PKG/$ABI"
+# Keep the signing key outside the directory this build wipes, so repeated
+# builds keep the same identity and `adb install -r` works.
+source "$ROOT/scripts/lib/android-debug-keystore.sh"
+KEYSTORE="${RUNE_DEBUG_KEYSTORE:-$HOME/.android/rune-debug.keystore}"
+ensure_android_debug_keystore "$KEYSTORE" "CN=Rune Debug,O=Rune,C=US" "$OUT/debug.keystore"
 rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
 
@@ -125,9 +130,6 @@ cp "$SO_PATH" "$OUT/apk/lib/$ABI/lib${LIB_STEM}.so"
 (cd "$OUT/apk" && zip -q -r "$OUT/unaligned.apk" classes.dex "lib/$ABI/lib${LIB_STEM}.so")
 
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
-
-KEYSTORE="$OUT/debug.keystore"
-keytool -genkeypair -noprompt   -keystore "$KEYSTORE"   -storepass android -keypass android   -alias androiddebugkey   -keyalg RSA -keysize 2048 -validity 10000   -dname "CN=Rune Debug,O=Rune,C=US" >/dev/null 2>&1
 
 APK="$OUT/${PKG}-${ABI}.apk"
 "$BUILD_TOOLS/apksigner" sign   --ks "$KEYSTORE"   --ks-pass pass:android   --key-pass pass:android   --out "$APK"   "$OUT/aligned.apk"

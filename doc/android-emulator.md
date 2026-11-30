@@ -35,6 +35,25 @@ adb -s emulator-5556 install -r target/android/auuki/x86_64/release-apk/auuki-re
 adb -s emulator-5556 shell am start -n dev.rune.hello/dev.rune.RuneActivity
 ```
 
+## Debug signing key
+
+The build scripts sign with a debug key at `~/.android/auuki-debug.keystore`
+(override with `AUUKI_DEBUG_KEYSTORE`). It lives outside `target/`, so it
+survives a build or `cargo clean`, and repeated builds keep the same signing
+identity. That is what makes `adb install -r` succeed over an earlier install;
+a fresh key per build caused `INSTALL_FAILED_UPDATE_INCOMPATIBLE`.
+
+The key is created only when absent and is never committed. If it becomes
+corrupt, the build stops with a message; move it aside and rebuild:
+
+```sh
+mv ~/.android/auuki-debug.keystore ~/.android/auuki-debug.keystore.bak
+```
+
+The next build generates a fresh key. An APK already installed under the old
+key must be uninstalled first, because Android refuses an update signed by a
+different key.
+
 On-device screenshots of all three tabs are in `target/snap/device/`.
 
 The default headless verification (`scripts/verify-android-ui.sh`) remains the
