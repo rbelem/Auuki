@@ -96,7 +96,23 @@ def receive(sock):
 
 
 def event_body(frame):
-    return frame.get("service_event", {}).get("body", {})
+    """The body of a service event, or an empty dict for anything else.
+
+    The protocol sends `UiEvent::Detached` as the bare string "detached" when
+    another client takes the subscription over, so a frame is not always a dict.
+    """
+    if not isinstance(frame, dict):
+        return {}
+    event = frame.get("service_event")
+    if not isinstance(event, dict):
+        return {}
+    body = event.get("body")
+    return body if isinstance(body, dict) else {}
+
+
+def detach_taken_over(frame) -> bool:
+    """True when the service handed the subscription to another client."""
+    return frame == "detached"
 
 
 def ride(host_port, token):
@@ -111,12 +127,22 @@ def ride(host_port, token):
         send(sock, {"send_command": "start_recording"})
         ticks = 0
         while ticks < 2:
-            if "tick" in event_body(receive(sock)):
+            frame = receive(sock)
+            if detach_taken_over(frame):
+                # The running app resynced and took the subscription back. Re-attach
+                # and keep waiting for the two ticks instead of crashing.
+                send(sock, "attach")
+                continue
+            if "tick" in event_body(frame):
                 ticks += 1
         send(sock, {"send_command": "stop_recording"})
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:
-            if event_body(receive(sock)).get("recording") == "stopped":
+            frame = receive(sock)
+            if detach_taken_over(frame):
+                send(sock, "attach")
+                continue
+            if event_body(frame).get("recording") == "stopped":
                 return
         raise SystemExit("the service did not report the stopped recording")
     finally:
