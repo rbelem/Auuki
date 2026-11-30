@@ -1,0 +1,1342 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["scroll-down", "scroll-up", "set-scroll-offset"],
+      "key": "settings-scroll",
+      "role": "scroll-view",
+      "states": ["clips"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "settings-tab-settings",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SETTINGS",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "settings-ftp-dial",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "FTP",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-ftp-dec",
+      "name": "Decrease FTP",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "-",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "250",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "W",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-ftp-inc",
+      "name": "Increase FTP",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-ftp-set",
+      "name": "Set FTP",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SET",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "settings-weight-dial",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "KG",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-weight-dec",
+      "name": "Decrease KG",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "-",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "78.5",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "KG",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-weight-inc",
+      "name": "Increase KG",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "settings-weight-set",
+      "name": "Set KG",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SET",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "measurement-unit",
+      "name": "UNITS METRIC",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "theme",
+      "name": "THEME DARK",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "volume",
+      "name": "VOLUME 50",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "auto-start",
+      "name": "AUTO START ON",
+      "role": "switch"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "auto-pause",
+      "name": "AUTO PAUSE ON",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CLOUD SYNC",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "sync-strava",
+      "name": "STRAVA sync",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CONNECT",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "sync-intervals",
+      "name": "INTERVALS.ICU sync",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CONNECT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "DEVICES",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-scan",
+      "name": "Scan for devices",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SCAN",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-controllable",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CONTROLLABLE",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-controllable-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "KICKR CORE 8A2F",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Power",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "179",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Cadence",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "82",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Speed",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "18.8",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Heart Rate",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "115",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-controllable-toggle",
+      "name": "CONTROLLABLE link",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-power-meter",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER METER",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-power-meter-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "ASSIOMA 221",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Power",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "179",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Cadence",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "82",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-power-meter-toggle",
+      "name": "POWER METER link",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-speed-cadence",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SPEED AND CADENCE",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-speed-cadence-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "WAHOO CADENCE",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Cadence",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "82",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Speed",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "18.8",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-speed-cadence-toggle",
+      "name": "SPEED AND CADENCE link",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-heart-rate",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "HRM",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-heart-rate-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POLAR H10",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Heart Rate",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "115",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-heart-rate-toggle",
+      "name": "HRM link",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-moxy",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "MOXY",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-moxy-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "MOXY 5",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SmO2",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "53.3",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "THb",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "12.16",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-moxy-toggle",
+      "name": "MOXY link",
+      "role": "switch"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-card-core-temp",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CORE TEMP",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "device-core-temp-status",
+      "name": "CONNECTED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Name",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "CORE 0A1B",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Core",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "38.12",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Skin",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "38.47",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "device-core-temp-toggle",
+      "name": "CORE TEMP link",
+      "role": "switch"
+    },
+    {
+      "key": "save-status",
+      "name": "DIJON",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Pause",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "ride-stop",
+      "name": "Stop ride",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "settings-scroll",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "settings-tab-settings",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SETTINGS"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "settings-ftp-dial",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "FTP"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "settings-ftp-dec",
+      "label": "Decrease FTP",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "250"
+    },
+    {
+      "role": "text",
+      "text": "W"
+    },
+    {
+      "key": "settings-ftp-inc",
+      "label": "Increase FTP",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "settings-ftp-set",
+      "label": "Set FTP",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "SET"
+    },
+    {
+      "key": "settings-weight-dial",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "KG"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "settings-weight-dec",
+      "label": "Decrease KG",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "78.5"
+    },
+    {
+      "role": "text",
+      "text": "KG"
+    },
+    {
+      "key": "settings-weight-inc",
+      "label": "Increase KG",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "settings-weight-set",
+      "label": "Set KG",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "SET"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "measurement-unit",
+      "label": "UNITS METRIC",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "UNITS"
+    },
+    {
+      "role": "text",
+      "text": "METRIC"
+    },
+    {
+      "key": "theme",
+      "label": "THEME DARK",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "THEME"
+    },
+    {
+      "role": "text",
+      "text": "DARK"
+    },
+    {
+      "key": "volume",
+      "label": "VOLUME 50",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "VOLUME"
+    },
+    {
+      "role": "text",
+      "text": "50"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "auto-start",
+      "label": "AUTO START ON",
+      "role": "switch"
+    },
+    {
+      "role": "text",
+      "text": "AUTO START ON"
+    },
+    {
+      "key": "auto-pause",
+      "label": "AUTO PAUSE ON",
+      "role": "switch"
+    },
+    {
+      "role": "text",
+      "text": "AUTO PAUSE ON"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CLOUD SYNC"
+    },
+    {
+      "key": "sync-strava",
+      "label": "STRAVA sync",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "STRAVA"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CONNECT"
+    },
+    {
+      "key": "sync-intervals",
+      "label": "INTERVALS.ICU sync",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "INTERVALS.ICU"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CONNECT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "DEVICES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-scan",
+      "label": "Scan for devices",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "SCAN"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-card-controllable",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CONTROLLABLE"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-controllable-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "KICKR CORE 8A2F"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Power"
+    },
+    {
+      "role": "text",
+      "text": "179"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Cadence"
+    },
+    {
+      "role": "text",
+      "text": "82"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Speed"
+    },
+    {
+      "role": "text",
+      "text": "18.8"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Heart Rate"
+    },
+    {
+      "role": "text",
+      "text": "115"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-controllable-toggle",
+      "label": "CONTROLLABLE link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-card-power-meter",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "POWER METER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-power-meter-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "ASSIOMA 221"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Power"
+    },
+    {
+      "role": "text",
+      "text": "179"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Cadence"
+    },
+    {
+      "role": "text",
+      "text": "82"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-power-meter-toggle",
+      "label": "POWER METER link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-card-speed-cadence",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SPEED AND CADENCE"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-speed-cadence-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "WAHOO CADENCE"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Cadence"
+    },
+    {
+      "role": "text",
+      "text": "82"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Speed"
+    },
+    {
+      "role": "text",
+      "text": "18.8"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-speed-cadence-toggle",
+      "label": "SPEED AND CADENCE link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-card-heart-rate",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "HRM"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-heart-rate-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "POLAR H10"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Heart Rate"
+    },
+    {
+      "role": "text",
+      "text": "115"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-heart-rate-toggle",
+      "label": "HRM link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-card-moxy",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "MOXY"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-moxy-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "MOXY 5"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SmO2"
+    },
+    {
+      "role": "text",
+      "text": "53.3"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "THb"
+    },
+    {
+      "role": "text",
+      "text": "12.16"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-moxy-toggle",
+      "label": "MOXY link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-card-core-temp",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CORE TEMP"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "device-core-temp-status",
+      "label": "CONNECTED",
+      "role": "status"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Name"
+    },
+    {
+      "role": "text",
+      "text": "CORE 0A1B"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Core"
+    },
+    {
+      "role": "text",
+      "text": "38.12"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Skin"
+    },
+    {
+      "role": "text",
+      "text": "38.47"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "device-core-temp-toggle",
+      "label": "CORE TEMP link",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "DIJON"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Pause",
+      "role": "button"
+    },
+    {
+      "key": "ride-stop",
+      "label": "Stop ride",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

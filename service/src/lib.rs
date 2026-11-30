@@ -11,6 +11,7 @@ pub mod radio;
 pub mod restore;
 pub mod ride;
 pub mod rpc;
+pub mod series;
 pub mod service;
 pub mod session;
 pub mod settings;

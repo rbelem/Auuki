@@ -66,6 +66,16 @@ mod jni {
     ) {
         crate::service::stop();
     }
+
+    /// The Kotlin activity polls this to hold FLAG_KEEP_SCREEN_ON while a ride records.
+    /// It only reads an atomic, so it is safe to call every second on the UI thread.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_dev_rune_AuukiWake_nativeRecordingActive(
+        _env: *mut c_void,
+        _this: *mut c_void,
+    ) -> u8 {
+        u8::from(crate::service::recording_active())
+    }
 }
 
 use rune::App;

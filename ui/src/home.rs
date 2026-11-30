@@ -14,6 +14,7 @@ use crate::design::{
     BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, HEADER_LABEL, RED, TILE_LABEL, TILE_VALUE,
     TILE_VALUE_SMALL, WHITE, YELLOW,
 };
+use crate::graph;
 use crate::protocol::{DeviceRole, DeviceStatus, RpcError, SettingsPatch, TileSelection};
 use crate::units;
 use crate::widgets;
@@ -49,7 +50,7 @@ pub fn view(s: &State) -> El {
         .child(status_strip(s))
         .child(tiles(s).grow(2.5).min_h(0.0))
         .child(
-            graph_card("Graph", el().w_full().grow(1.0))
+            graph_card("Graph", graph::view(&s.series))
                 .grow(1.0)
                 .min_h(0.0),
         )

@@ -1,0 +1,819 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["scroll-down", "scroll-up", "set-scroll-offset"],
+      "key": "workouts-scroll",
+      "role": "scroll-view",
+      "states": ["clips"]
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workouts-tab-workouts",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "WORKOUTS",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workouts-tab-editor",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "EDITOR",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workouts-tab-report",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "RIDE REPORT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "PLANNED",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "You have no planned workouts for today.",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LIBRARY",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "VO2 Max",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "57 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-0",
+      "role": "image"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF. In 2 groups by 8 reps each.",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Chili Pepper",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "VO2 Max",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "30 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-1",
+      "role": "image"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Chili Pepper +1",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "VO2 Max",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "45 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-2",
+      "role": "image"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Quiche",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "HIIT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "34 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-3",
+      "role": "image"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Quiche +1",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "HIIT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "45 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-4",
+      "role": "image"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Salad",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "HIIT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "40 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-options-5",
+      "role": "image"
+    },
+    {
+      "key": "save-status",
+      "name": "DIJON",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Start",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-scroll",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-tab-workouts",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "WORKOUTS"
+    },
+    {
+      "key": "workouts-tab-editor",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "EDITOR"
+    },
+    {
+      "key": "workouts-tab-report",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "RIDE REPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "PLANNED"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "You have no planned workouts for today."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "ACTIVITIES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LIBRARY"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "text",
+      "text": "VO2 Max"
+    },
+    {
+      "role": "text",
+      "text": "57 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-0",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF. In 2 groups by 8 reps each."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Chili Pepper"
+    },
+    {
+      "role": "text",
+      "text": "VO2 Max"
+    },
+    {
+      "role": "text",
+      "text": "30 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-1",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Chili Pepper +1"
+    },
+    {
+      "role": "text",
+      "text": "VO2 Max"
+    },
+    {
+      "role": "text",
+      "text": "45 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-2",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Quiche"
+    },
+    {
+      "role": "text",
+      "text": "HIIT"
+    },
+    {
+      "role": "text",
+      "text": "34 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-3",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Quiche +1"
+    },
+    {
+      "role": "text",
+      "text": "HIIT"
+    },
+    {
+      "role": "text",
+      "text": "45 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-4",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Salad"
+    },
+    {
+      "role": "text",
+      "text": "HIIT"
+    },
+    {
+      "role": "text",
+      "text": "40 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-options-5",
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "DIJON"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Start",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

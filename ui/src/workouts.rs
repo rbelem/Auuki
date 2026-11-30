@@ -95,8 +95,8 @@ fn page() -> El {
         .child(activities())
         .child(el().h(30.0))
         .child(library());
-    for workout in WORKOUTS {
-        page = page.child(workout_row(workout));
+    for (index, workout) in WORKOUTS.iter().enumerate() {
+        page = page.child(workout_row(workout, index));
     }
     page
 }
@@ -157,12 +157,12 @@ fn section_header(label: &'static str) -> El {
         .child(text(label).font(SECTION_HEADING).color(GRAY))
 }
 
-fn workout_row(workout: &Workout) -> El {
+fn workout_row(workout: &Workout, index: usize) -> El {
     let mut details = col()
         .w_full()
         .border_sides([0.0, 0.0, 1.0, 0.0], BORDER)
         .border_layout()
-        .child(summary(workout));
+        .child(summary(workout, index));
     if workout.selected {
         details = details
             .child(chart::chart(400.0, 0.552, false).w(400.0).h(54.4).ml(10.0))
@@ -171,7 +171,7 @@ fn workout_row(workout: &Workout) -> El {
     details
 }
 
-fn summary(workout: &Workout) -> El {
+fn summary(workout: &Workout, index: usize) -> El {
     row()
         .w_full()
         .h(58.0)
@@ -196,10 +196,7 @@ fn summary(workout: &Workout) -> El {
         .child(
             row().w(30.0).h_full().center().child(
                 icon(&icons::OPTIONS, 24.0)
-                    .key("workout-options")
-                    .role("button")
-                    .label("Workout options")
-                    .focusable(true)
+                    .key(format!("workout-options-{index}"))
                     .color(WHITE),
             ),
         )

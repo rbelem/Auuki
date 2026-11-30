@@ -28,8 +28,10 @@ mod chart;
 mod design;
 mod devices;
 mod export;
+mod graph;
 mod home;
 mod icons;
+mod keys;
 mod settings;
 mod units;
 mod widgets;
@@ -154,6 +156,8 @@ pub struct State {
     pub(crate) settings_draft: settings::SettingsDraft,
     /// The last target held in each mode, so switching back restores it.
     pub(crate) target_memory: TargetMemory,
+    /// The bounded live graph history the Home card draws.
+    pub(crate) series: Vec<protocol::SeriesPoint>,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -185,6 +189,7 @@ impl Default for State {
             scanning: false,
             settings_draft: settings::SettingsDraft::default(),
             target_memory: TargetMemory::default(),
+            series: Vec::new(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -454,6 +459,7 @@ impl State {
                     self.save_status = export::SaveStatus::Idle;
                 }
                 let stopped = snapshot.recording == RecordingState::Stopped;
+                graph::apply_snapshot(&mut self.series, &snapshot);
                 self.session = snapshot;
                 if stopped {
                     self.stop_prompt = widgets::StopPrompt::Idle;
@@ -466,6 +472,7 @@ impl State {
                 settings::sync_draft(self);
             }
             ServiceEventBody::Recording(state) => {
+                graph::recording_changed(&mut self.series, self.session.recording, state);
                 self.session.recording = state;
                 if state == RecordingState::Stopped {
                     self.stop_prompt = widgets::StopPrompt::Idle;
@@ -495,6 +502,9 @@ impl State {
             // A metrics sample carries the service's clock with it, so the tiles and the
             // elapsed tile stay on the same authoritative time.
             ServiceEventBody::Metrics(metrics) => {
+                if self.session.recording != RecordingState::Stopped {
+                    graph::apply_metrics(&mut self.series, &metrics);
+                }
                 self.session.elapsed_s = metrics.elapsed_s;
                 self.session.metrics = Some(metrics);
             }
@@ -547,22 +557,10 @@ pub fn app_spec() -> AppSpec<State> {
         scenes: SCENES,
         setup: Some(setup),
         poll: Some(poll),
+        on_key: Some(keys::on_key),
         ..AppSpec::new("Auuki", (420.0, 900.0), State::default, view)
     }
 }
-
-/// A named headless scene: Rune's AppSpec takes a slice of these.
-pub type Scene = (&'static str, fn(&mut State));
-
-pub const SCENES: &[Scene] = &[
-    ("home", home_scene),
-    ("settings", settings_scene),
-    ("workouts", workouts_scene),
-    ("attached", attached),
-    ("paused", paused),
-    ("finished", finished),
-    ("desynced", desynced),
-];
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     // Android's edge-to-edge host reports system bars and cutouts here. Pad the
@@ -587,7 +585,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 
 mod scenes;
 pub use scenes::{
-    attached, clock, desynced, finished, home_scene, paused, settings_scene, workouts_scene,
+    SCENES, Scene, attached, clock, desynced, finished, home_scene, paused, settings_scene,
+    workouts_scene,
 };
 
 #[cfg(test)]

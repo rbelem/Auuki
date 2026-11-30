@@ -91,11 +91,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 393.0, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-0",
+            "role": "image"
           },
           {
             "actions": ["scroll-into-view"],
@@ -122,11 +121,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 573.6, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-1",
+            "role": "image"
           },
           {
             "actions": ["scroll-into-view"],
@@ -147,11 +145,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 632.6, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-2",
+            "role": "image"
           },
           {
             "actions": ["scroll-into-view"],
@@ -172,11 +169,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 691.6, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-3",
+            "role": "image"
           },
           {
             "actions": ["scroll-into-view"],
@@ -197,11 +193,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 750.6, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-4",
+            "role": "image"
           },
           {
             "actions": ["scroll-into-view"],
@@ -222,11 +217,10 @@
             "role": "label"
           },
           {
-            "actions": ["focus", "scroll-into-view"],
+            "actions": ["scroll-into-view"],
             "bounds": [383.0, 809.6, 24.0, 24.0],
-            "key": "workout-options",
-            "name": "Workout options",
-            "role": "button"
+            "key": "workout-options-5",
+            "role": "image"
           }
         ],
         "key": "workouts-scroll",
@@ -959,18 +953,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-0",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#7/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#7/#0/#4/workout-options-0",
       "radius": 0.0,
       "rect": [383.0, 393.0, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {
@@ -2653,18 +2646,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-1",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#8/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#8/#0/#4/workout-options-1",
       "radius": 0.0,
       "rect": [383.0, 573.61, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {
@@ -2841,18 +2833,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-2",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#9/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#9/#0/#4/workout-options-2",
       "radius": 0.0,
       "rect": [383.0, 632.61, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {
@@ -3029,18 +3020,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-3",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#10/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#10/#0/#4/workout-options-3",
       "radius": 0.0,
       "rect": [383.0, 691.61, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {
@@ -3217,18 +3207,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-4",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#11/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#11/#0/#4/workout-options-4",
       "radius": 0.0,
       "rect": [383.0, 750.61, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {
@@ -3405,18 +3394,17 @@
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "workout-options",
-      "label": "Workout options",
+      "key": "workout-options-5",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#12/#0/#4/workout-options",
+      "path": "#0/#0/workouts-scroll/#12/#0/#4/workout-options-5",
       "radius": 0.0,
       "rect": [383.0, 809.61, 24.0, 24.0],
-      "role": "button",
+      "role": "icon",
       "scale": 1.0
     },
     {

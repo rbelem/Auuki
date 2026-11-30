@@ -45,6 +45,17 @@ struct Running {
 
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 
+/// True while the core reports an open ride. The Kotlin host polls this to hold the
+/// activity's FLAG_KEEP_SCREEN_ON, and the core's observer updates it on every open, pause
+/// and stop.
+static SCREEN_AWAKE: AtomicBool = AtomicBool::new(false);
+
+/// Whether the core currently has a ride open. False before the core reports, so a device
+/// with no ride never keeps the screen on.
+pub fn recording_active() -> bool {
+    SCREEN_AWAKE.load(Ordering::SeqCst)
+}
+
 /// Start the service on `addr`, or return the address of the one already running.
 ///
 /// Idempotent: the Android foreground service and the app both call this on startup, and a
@@ -88,6 +99,11 @@ pub fn start_with(addr: SocketAddr, paths: Paths) -> Result<SocketAddr, String> 
         .map_err(|error| format!("write token {}: {error}", token_file.display()))?;
 
     let (inbox, core_inbox) = mpsc::sync_channel(100);
+    // The host holds the screen awake through this observer. Installing it before the
+    // acceptor can accept a client means the first ride transition cannot be missed.
+    let _ = inbox.send(CoreMsg::ObserveRecording(Arc::new(|active| {
+        SCREEN_AWAKE.store(active, Ordering::SeqCst);
+    })));
     let stop = Arc::new(AtomicBool::new(false));
 
     let _timer = spawn_timer(inbox.clone());
@@ -129,6 +145,7 @@ pub fn stop() {
     // A token for a service that no longer runs authenticates nothing; removing it keeps a
     // stale secret off the filesystem.
     let _ = std::fs::remove_file(&running.token_file);
+    SCREEN_AWAKE.store(false, Ordering::SeqCst);
 }
 
 /// True while a service is running in this process.

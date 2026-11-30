@@ -36,6 +36,7 @@ impl Core {
             activity: self.activity.clone(),
             settings: self.settings.clone(),
             laps: self.laps.clone(),
+            series: self.series.points().to_vec(),
         }
     }
 

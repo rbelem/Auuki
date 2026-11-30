@@ -5,9 +5,10 @@ use std::fmt::Debug;
 
 use auuki_protocol::{
     Command, ControlMode, ControlState, DeviceState, DeviceStatus, LapSummary, Metrics,
-    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, ServiceSync, SessionCommand,
-    SessionSnapshot, Settings, SettingsPatch, SyncAuthState, SyncCommand, SyncService,
-    SyncSnapshot, SyncUploadState, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
+    RecordingState, RpcError, Seq, SeriesPoint, ServiceEvent, ServiceEventBody, ServiceSync,
+    SessionCommand, SessionSnapshot, Settings, SettingsPatch, SyncAuthState, SyncCommand,
+    SyncService, SyncSnapshot, SyncUploadState, Target, Theme, TileSelection, UiEvent, Units,
+    WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -101,6 +102,12 @@ fn every_event_body_round_trips() {
                 heart_rate_max_bpm: Some(155),
                 cadence_avg_rpm: Some(90),
                 cadence_max_rpm: Some(98),
+            }],
+            series: vec![SeriesPoint {
+                elapsed_s: 120.0,
+                power_watts: Some(210),
+                heart_rate_bpm: Some(140),
+                smo2_percent: Some(53.3),
             }],
         }),
         ServiceEventBody::Recording(RecordingState::Started),

@@ -124,6 +124,15 @@ ui/snapshots/finished.json
 its golden. It ignores geometry (`rect`, `bounds`) and run clocks (`t`, `anim_t`,
 `animating`, `loopPhase`, `time_scale`). Labels, keys, roles and styling must match.
 
+Each scene also commits a projection golden, `ui/snapshots/<scene>.projection.json`, which
+keeps only `key`, `role`, `label`, `text`, `name`, `value`, `actions` and `states`. The
+projection is the stable assertion surface: the full tree is free to grow a wrapper or move a
+node, while a lost label, a renamed key or an unplugged control still fails. The check also
+fails a duplicate key, a tree warning, a pressable control with no accessible name or no click
+action, a visible node parked outside the viewport without a scroll ancestor, and a blank PNG.
+`attached`, `paused` and `desynced` must differ in their projections, so a state that stops
+drawing its difference is caught.
+
 ```sh
 devbox run check:ui                       # render and compare all three
 python3 scripts/check_ui_golden.py --screen home
@@ -142,6 +151,34 @@ cargo test -p auuki-ui
 
 That also covers the tab state machine: a new tab emits one `TabEffect::Show`, the current tab
 emits none, and `select_tab` applies the result to `State`.
+
+## Keyboard shortcuts
+
+The window key handler is `ui/src/keys.rs`, installed through `AppSpec::on_key`. It matches
+the PWA's ride controls and calls the same functions the buttons call:
+
+| Key       | Action                                              |
+| --------- | --------------------------------------------------- |
+| Up        | Increase the active target (starts ERG at 180 W)    |
+| Down      | Decrease the active target                          |
+| E         | ERG mode, restoring the last ERG target             |
+| R         | Resistance mode, restoring the last level           |
+| S         | Slope mode, restoring the last grade                |
+| Space     | Start, pause or resume the recording                |
+| L         | Mark a lap                                          |
+
+Rune routes a key to the focused control first, then to the window handler, so a focused text
+field keeps its letters, arrows and Space and no shortcut fires while the rider is typing. A
+modified key is never a ride shortcut. The mode keys obey the same lock as the mode cells.
+
+## Screen awake
+
+While a recording is started or paused, the Android host holds
+`WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON` on the visible activity. The Rust core
+publishes its recording state through an observer (`service/src/service.rs`), the
+`auuki-android` host mirrors it in an atomic exposed over JNI, and `AuukiApplication` applies
+the flag on resume and clears it on pause or stop. The desktop build has no host idle-inhibit
+API in the pinned Rune, so it degrades to normal platform behaviour.
 
 ## Platform notes
 
