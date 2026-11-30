@@ -5,6 +5,7 @@
 
 use std::sync::atomic::Ordering;
 
+use crate::restore::{encode, RecordedRide, Restored};
 use crate::rpc::{Seq, ServiceEvent, ServiceEventBody, SessionSnapshot, UiEvent};
 use crate::state::{recording, workout};
 
@@ -15,7 +16,20 @@ impl Core {
         let Some(path) = &self.state_path else {
             return;
         };
-        let Ok(bytes) = serde_json::to_vec_pretty(&self.session) else {
+        let document = Restored {
+            session: self.session.clone(),
+            ride: self.ride.as_ref().map(|ride| RecordedRide {
+                recorder: ride.recorder.clone(),
+                started_at: ride.started_at,
+            }),
+            elapsed_s: self.elapsed_s,
+            control: self.control,
+            path: self.path,
+            laps: self.laps.clone(),
+            interval_started_s: self.interval_started_s,
+            lap_started_s: self.lap_started_s,
+        };
+        let Ok(bytes) = encode(&document) else {
             return;
         };
         let temp = path.with_extension("tmp");

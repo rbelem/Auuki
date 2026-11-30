@@ -6,6 +6,8 @@ description = "Typed FIT activity writer and the recording reducer that feeds it
 license = "AGPL-3.0-or-later"
 publish = false
 
-# No dependencies on purpose: this crate is the codec plus the recording
-# reducer. The service maps its Effect stream into Recorder::apply.
+# No I/O on purpose: this crate is the codec plus the recording reducer. The
+# service maps its Effect stream into Recorder::apply. Serde lets a service
+# snapshot the open recorder and resume it after a crash.
 [dependencies]
+serde = { version = "1", features = ["derive"] }

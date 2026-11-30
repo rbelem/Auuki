@@ -13,8 +13,10 @@
 /// Seconds between 1970-01-01 and the FIT epoch, 1989-12-31T00:00:00Z.
 pub const GARMIN_EPOCH_UNIX_SECS: i64 = 631_065_600;
 
+use serde::{Deserialize, Serialize};
+
 /// A FIT date_time: whole seconds since the FIT epoch.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Timestamp(u32);
 
 impl Timestamp {

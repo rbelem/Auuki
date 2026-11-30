@@ -9,7 +9,7 @@
 //! second from moving the rider.
 
 /// Running distance and altitude for one ride.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RidePath {
     distance_m: Option<f64>,
     altitude_m: Option<f64>,

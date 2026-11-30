@@ -18,6 +18,7 @@ use auuki_ble::ControlMessage;
 
 use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
+use crate::restore::RecordedRide;
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
     ServiceEventBody, SessionCommand, Settings, SettingsPatch, SyncSnapshot, UiEvent,
@@ -165,13 +166,14 @@ struct Core {
 /// the 1-second tick. A ride therefore keeps the wall clock it started at and
 /// the tick number: every later stamp is start plus ticks elapsed. That keeps
 /// the file monotonic across a pause without reading the wall clock again, and
-/// lets a test drive a whole ride without sleeping.
+/// lets a test drive a whole ride without sleeping. A restored ride resets
+/// started_tick to zero and starts from its last recorded timestamp.
+#[derive(Clone, Debug)]
 struct Ride {
     recorder: fit::Recorder,
     started_at: fit::Timestamp,
     started_tick: u64,
 }
-
 impl Ride {
     fn at(&self, tick: u64) -> fit::Timestamp {
         self.started_at
@@ -185,10 +187,11 @@ impl Core {
         radio: Option<Radios>,
         sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
     ) -> Self {
-        let mut session = match paths.state.as_deref() {
+        let restored = match paths.state.as_deref() {
             Some(path) => load_session(path),
-            None => Session::new(),
+            None => crate::restore::Restored::default(),
         };
+        let mut session = restored.session;
         let settings_path = paths.state.as_deref().map(settings_doc::path_beside);
         let settings = settings_path
             .as_deref()
@@ -196,15 +199,27 @@ impl Core {
             .unwrap_or_default();
         settings_doc::apply_to_session(&mut session, &settings);
         let physics = settings_doc::physics_model(&settings);
+        let ride = restored.ride.map(
+            |RecordedRide {
+                 recorder,
+                 started_at,
+             }| {
+                Ride {
+                    recorder,
+                    started_at,
+                    started_tick: 0,
+                }
+            },
+        );
         Self {
             session,
             device: DeviceState::default(),
-            control: ControlState::default(),
-            elapsed_s: 0.0,
+            control: restored.control,
+            elapsed_s: restored.elapsed_s,
             metrics: None,
             seq: Seq(0),
             subscribers: HashMap::new(),
-            ride: None,
+            ride,
             last_tick: 0,
             fit_path: paths.fit,
             state_path: paths.state,
@@ -217,11 +232,11 @@ impl Core {
             activity: None,
             sync,
             sync_state: SyncSnapshot::default(),
-            path: crate::ride::RidePath::new(),
+            path: restored.path,
             stats: RideStats::new(),
-            laps: Vec::new(),
-            interval_started_s: 0.0,
-            lap_started_s: 0.0,
+            laps: restored.laps,
+            interval_started_s: restored.interval_started_s,
+            lap_started_s: restored.lap_started_s,
         }
     }
 
@@ -317,6 +332,9 @@ impl Core {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);
         }
+        // A live recording is its own persistence trigger. Without this write the
+        // samples taken since the last session change would die with the process.
+        self.persist();
         let elapsed_s = self.elapsed_s;
         self.publish(ServiceEventBody::Tick { elapsed_s });
         // The statistics are 1 Hz values; publish the coherent sample after the
@@ -508,8 +526,16 @@ impl Core {
     /// start and landing the file on the stop.
     fn apply_recording(&mut self, effect: fit::Effect) {
         if self.ride.is_none() {
-            let fit::Effect::Started(at) = effect else {
-                return;
+            // A restored session from a build without recorder persistence has no
+            // open ride. Its resume must start one instead of returning early and
+            // leaving the rider believing the ride is recorded.
+            let at = match effect {
+                fit::Effect::Started(at) | fit::Effect::Resumed(at) => at,
+                _ => return,
+            };
+            let effect = match effect {
+                fit::Effect::Resumed(_) => fit::Effect::Started(at),
+                other => other,
             };
             self.ride = Some(Ride {
                 recorder: if self.settings.ftp_watts > 0 {
@@ -520,6 +546,11 @@ impl Core {
                 started_at: at,
                 started_tick: self.last_tick,
             });
+            // The new recording's opening event is the start itself.
+            if let Some(ride) = self.ride.as_mut() {
+                ride.recorder.apply(effect);
+            }
+            return;
         }
 
         let finished = self

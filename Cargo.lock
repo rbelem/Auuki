@@ -435,6 +435,9 @@ dependencies = [
 [[package]]
 name = "auuki-fit"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "auuki-protocol"

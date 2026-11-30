@@ -30,6 +30,8 @@ impl Core {
             locked: self.control.locked,
         };
         self.publish(ServiceEventBody::Control(self.control));
+        // The target is part of the recovered ride; persist it with the rest.
+        self.persist();
         self.send_target(target);
     }
 

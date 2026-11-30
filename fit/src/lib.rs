@@ -10,7 +10,8 @@
 //! * [Recorder] consumes the service's recording effects at 1 Hz, so the file
 //!   path is testable without a bike, a clock, or a UI.
 //!
-//! The crate has no dependencies and no I/O.
+//! The crate has no I/O. It depends only on serde so a service can persist the
+//! open recorder and resume it after a crash.
 
 pub mod crc;
 pub mod decode;
