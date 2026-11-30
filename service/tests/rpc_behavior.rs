@@ -11,9 +11,12 @@ use std::time::Duration;
 
 use auuki_protocol::{
     Command, ControlState, Metrics, RecordingState, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, Target, UiEvent,
+    ServiceSync, SessionCommand, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
+    SyncUploadState, Target, UiEvent,
 };
-use auuki_service::service::{run_core, CoreMsg};
+use auuki_service::service::{run_core, run_core_with_sync, CoreMsg, Paths};
+use auuki_service::sync::runtime::Request as SyncRequest;
+use auuki_service::sync::Service as SyncSlot;
 
 struct Harness {
     inbox: mpsc::SyncSender<CoreMsg>,
@@ -208,4 +211,98 @@ fn target_and_device_commands_reach_their_own_state_field() {
 
     // Device commands are covered by service/tests/radio.rs, which supplies
     // an adapter; this harness has no radio thread to answer them.
+}
+
+fn connected_strava() -> SyncSnapshot {
+    SyncSnapshot {
+        strava: ServiceSync {
+            auth: SyncAuthState::Connected,
+            upload: SyncUploadState::Success,
+            account: Some("Rider One".to_owned()),
+            remote_id: Some("987654321".to_owned()),
+        },
+        intervals_icu: ServiceSync::default(),
+    }
+}
+
+#[test]
+fn a_sync_snapshot_is_stored_and_republished_to_an_attaching_client() {
+    let mut harness = Harness::attach();
+    let snapshot = connected_strava();
+
+    harness
+        .inbox
+        .send(CoreMsg::SyncSnapshot(snapshot.clone()))
+        .expect("sync snapshot");
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Sync(snapshot.clone())
+    );
+
+    harness
+        .inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("re-attach");
+    assert!(matches!(harness.next().body, ServiceEventBody::Snapshot(_)));
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Sync(snapshot),
+        "a fresh client starts from the current cloud state"
+    );
+}
+
+#[test]
+fn a_sync_command_reaches_the_worker_only_after_attach() {
+    let (inbox, core) = mpsc::sync_channel(16);
+    let (sync_tx, sync_rx) = mpsc::sync_channel(4);
+    thread::spawn(move || {
+        run_core_with_sync(
+            core,
+            Paths {
+                state: None,
+                fit: None,
+                credentials: None,
+            },
+            None,
+            Some(sync_tx),
+        )
+    });
+
+    let (tx, events) = mpsc::channel();
+    inbox
+        .send(CoreMsg::Connected {
+            id: 1,
+            tx,
+            attached: Arc::new(AtomicBool::new(false)),
+        })
+        .expect("connect");
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("attach");
+    let _snapshot = events
+        .recv_timeout(Duration::from_secs(2))
+        .expect("snapshot");
+
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Sync(SyncCommand::Disconnect {
+                service: SyncService::Strava,
+            }),
+        })
+        .expect("sync command");
+    assert_eq!(
+        sync_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("request"),
+        SyncRequest::Disconnect(SyncSlot::Strava)
+    );
+
+    inbox.send(CoreMsg::Shutdown).expect("shutdown");
 }

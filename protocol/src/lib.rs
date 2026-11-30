@@ -27,7 +27,8 @@ pub mod sync;
 
 // Additive re-exports for the cloud-sync slice. No existing wire name changes.
 pub use sync::{
-    DownloadedActivity, ServiceSync, SyncAuthState, SyncService, SyncSnapshot, SyncUploadState,
+    DownloadedActivity, ServiceSync, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
+    SyncUploadState,
 };
 
 /// Environment variable that names the token file. The service writes it; the UI reads it.
@@ -75,6 +76,9 @@ pub enum Command {
     /// Run a domain command. The service validates it against its own state and answers with
     /// the resulting events, or ignores it when the transition is illegal.
     SendCommand(SessionCommand),
+    /// Run a cloud-sync command. The sync slice answers with `ServiceEventBody::Sync` once
+    /// the service state changes.
+    Sync(SyncCommand),
     /// Catch up after a gap. The service answers with a fresh snapshot at the head of the
     /// stream, so the client converges without an event log.
     Resync { after: Seq },
@@ -128,6 +132,9 @@ pub enum ServiceEventBody {
     Metrics(Metrics),
     /// What the adapter saw on the last scan. An empty list is a real answer.
     Devices(Vec<DeviceInfo>),
+    /// The cloud-sync state of both services. Sent whole, so a view cannot show a
+    /// half-updated pair.
+    Sync(SyncSnapshot),
 }
 
 /// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may

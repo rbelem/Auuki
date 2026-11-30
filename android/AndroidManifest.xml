@@ -28,6 +28,7 @@
         android:name="dev.rune.AuukiApplication"
         android:label="Auuki"
         android:debuggable="true"
+        android:allowBackup="false"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity

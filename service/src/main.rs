@@ -4,6 +4,10 @@
 //! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
 //!      AUUKI_FIT_PATH=<file> receives the finished activity (default
 //!      auuki-activity.fit in the working directory).
+//!      AUUKI_CREDENTIALS_DIR=<dir> enables cloud sync and holds protected credentials.
+//!      The Strava app is configured with AUUKI_STRAVA_CLIENT_ID,
+//!      AUUKI_STRAVA_CLIENT_SECRET, and optionally AUUKI_STRAVA_REDIRECT_URI and
+//!      AUUKI_OAUTH_PORT.
 //!
 //! Build with `--features radio` to drive a real trainer; without it the service
 //! answers scan and connect commands with an empty list and a disconnected device.
@@ -40,6 +44,8 @@ fn main() {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
         ),
+        // Cloud sync is opt-in: no directory means no worker, no network and no browser.
+        credentials: std::env::var_os("AUUKI_CREDENTIALS_DIR").map(PathBuf::from),
     };
 
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| {
@@ -74,7 +80,7 @@ fn main() {
         Arc::new(AtomicBool::new(false)),
         token,
     );
-    drop(inbox);
 
-    run_core_with(core, paths, radio);
+    // The core keeps the sender so the sync worker can report its state to it.
+    run_core_with(core, paths, radio, Some(inbox));
 }

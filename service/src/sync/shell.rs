@@ -143,6 +143,17 @@ where
         Ok(())
     }
 
+    /// Record a failure the shell learned of before an effect could run, such as the rider
+    /// cancelling the browser flow. A Strava authorization is reset so the next connect may
+    /// start a fresh one instead of reusing the abandoned verifier.
+    pub fn fail_connect(&mut self, service: Service, error: SyncError) -> Result<(), SyncError> {
+        if service == Service::Strava {
+            self.oauth = oauth_transition(self.oauth.clone(), OAuthEvent::Cancelled).0;
+        }
+        let effects = self.step(Event::ConnectFailed { service, error });
+        self.run(effects)
+    }
+
     /// Refresh the stored Strava bundle. On success the new bundle is persisted and the
     /// access token replaced; a failure is a value, not a panic.
     pub fn refresh_strava(&mut self) -> Result<(), SyncError> {

@@ -10,6 +10,8 @@ serde_json = "1"
 # PKCE: SHA-256 for the S256 challenge and OS entropy for verifier/state.
 sha2 = "0.10"
 getrandom = "0.4"
+# HTTPS with rustls behind the `tls` feature. The only network client the service uses.
+ureq = { version = "2.12", default-features = false, features = ["tls"] }
 auuki-protocol = { path = "../protocol" }
 auuki-fit = { path = "../fit" }
 # The trainer seam (Radio, PowerSample, SourceError). auuki-ble's default build

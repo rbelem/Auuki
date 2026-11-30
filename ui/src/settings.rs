@@ -6,6 +6,7 @@ use crate::design::{
     SETTINGS_NUMBER, SETTINGS_SWITCH, WHITE, YELLOW,
 };
 use crate::icons;
+use crate::protocol::{ServiceSync, SyncAuthState, SyncCommand, SyncService, SyncUploadState};
 use crate::widgets;
 use rune::{Color, El, ScrollSpec, col, el, icon, row, text};
 
@@ -150,7 +151,7 @@ pub fn view(s: &State) -> El {
         .w_full()
         .h_full()
         .child(
-            page()
+            page(s)
                 .key("settings-scroll")
                 .grow(1.0)
                 .min_h(0.0)
@@ -159,7 +160,7 @@ pub fn view(s: &State) -> El {
         .child(widgets::bottom_bar(s))
 }
 
-fn page() -> El {
+fn page(s: &State) -> El {
     let mut page = col()
         .w_full()
         .min_h(0.0)
@@ -168,7 +169,8 @@ fn page() -> El {
             ("PROFILE", false, "settings-tab-profile"),
         ]))
         .child(dials())
-        .child(switches());
+        .child(switches())
+        .child(sync_card(s));
     for device in DEVICES {
         page = page.child(device_card(device));
     }
@@ -240,6 +242,102 @@ fn switches() -> El {
                 .center()
                 .child(text("METRIC").font(SETTINGS_SWITCH).color(WHITE)),
         )
+}
+
+/// Cloud sync for both services. The service owns the state; a row only sends the command
+/// its current state calls for.
+fn sync_card(s: &State) -> El {
+    col()
+        .w_full()
+        .border_sides([1.0, 0.0, 1.0, 0.0], BORDER)
+        .border_layout()
+        .pt(2.0)
+        .pb(8.0)
+        .child(
+            row()
+                .w_full()
+                .h(33.0)
+                .center()
+                .child(text("CLOUD SYNC").font(CARD_HEADER).color(WHITE)),
+        )
+        .child(sync_row(
+            "sync-strava",
+            "STRAVA",
+            &s.sync().strava,
+            SyncService::Strava,
+        ))
+        .child(sync_row(
+            "sync-intervals",
+            "INTERVALS.ICU",
+            &s.sync().intervals_icu,
+            SyncService::IntervalsIcu,
+        ))
+}
+
+fn sync_row(
+    key: &'static str,
+    label: &'static str,
+    slot: &ServiceSync,
+    service: SyncService,
+) -> El {
+    let command = sync_command(slot, service);
+    let action = match slot.auth {
+        SyncAuthState::Connected | SyncAuthState::Connecting => "DISCONNECT",
+        SyncAuthState::Disconnected | SyncAuthState::Failed => "CONNECT",
+    };
+    row()
+        .key(key)
+        .role("button")
+        .label(format!("{label} sync"))
+        .focusable(true)
+        .w_full()
+        .h(44.0)
+        .pr(10.0)
+        .on_press(move |s: &mut State| s.send_sync(command.clone()))
+        .child(
+            col()
+                .grow(2.0)
+                .h_full()
+                .pl(10.0)
+                .justify_center()
+                .child(text(label).font(DEVICE_LABEL).color(WHITE))
+                .child(text(sync_status(slot)).font(DEVICE_VALUE).color(GRAY)),
+        )
+        .child(
+            row()
+                .w(100.0)
+                .h_full()
+                .center()
+                .child(text(action).font(DEVICE_VALUE).color(WHITE)),
+        )
+}
+
+/// The command a row sends. Connecting is cancellable, so it offers disconnect too.
+pub(crate) fn sync_command(slot: &ServiceSync, service: SyncService) -> SyncCommand {
+    match slot.auth {
+        SyncAuthState::Connected | SyncAuthState::Connecting => SyncCommand::Disconnect { service },
+        SyncAuthState::Disconnected | SyncAuthState::Failed => SyncCommand::Connect { service },
+    }
+}
+
+/// The account label, then the last upload outcome. No token can reach this string: the wire
+/// snapshot carries neither.
+fn sync_status(slot: &ServiceSync) -> String {
+    let base = match slot.auth {
+        SyncAuthState::Connected => slot
+            .account
+            .clone()
+            .unwrap_or_else(|| "CONNECTED".to_owned()),
+        SyncAuthState::Connecting => "CONNECTING".to_owned(),
+        SyncAuthState::Failed => "FAILED".to_owned(),
+        SyncAuthState::Disconnected => "--".to_owned(),
+    };
+    match slot.upload {
+        SyncUploadState::Loading => format!("{base}  UPLOADING"),
+        SyncUploadState::Success => format!("{base}  UPLOADED"),
+        SyncUploadState::Fail => format!("{base}  UPLOAD FAILED"),
+        SyncUploadState::None => base,
+    }
 }
 
 fn device_card(device: &Device) -> El {

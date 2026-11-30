@@ -19,12 +19,14 @@ use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, Metrics, RpcError, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
+    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, SyncSnapshot, UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
+use crate::sync::runtime::{Link as SyncLink, Request as SyncRequest};
 
 mod links;
+mod sync_wire;
 
 /// Files the process owns. The core takes them as data, so only `main` reads
 /// the environment and a test picks its own temp paths.
@@ -34,6 +36,9 @@ pub struct Paths {
     pub state: Option<PathBuf>,
     /// Finished activity, written when a recording stops.
     pub fit: Option<PathBuf>,
+    /// Protected credential directory. `None` runs the core with no cloud sync, which is
+    /// what unit tests and a build without a Strava app want.
+    pub credentials: Option<PathBuf>,
 }
 
 /// Everything that can reach the core, from any thread.
@@ -78,6 +83,8 @@ pub enum CoreMsg {
     /// The trainer link is down: the rider disconnected, the connection failed, or
     /// the bounded reconnects were exhausted.
     DeviceDisconnected,
+    /// The sync worker reported its whole state. Publishes only on a real change.
+    SyncSnapshot(SyncSnapshot),
 }
 
 struct Subscriber {
@@ -111,6 +118,10 @@ struct Core {
     /// The last scan the adapter answered. Re-published to a client that asks while
     /// a link is up, because the adapter cannot scan and pump at the same time.
     devices: Vec<DeviceInfo>,
+    /// The sync worker's queue, or `None` when this core runs without cloud sync.
+    sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
+    /// The last sync state, so an attaching client starts from it.
+    sync_state: SyncSnapshot,
 }
 
 /// An open recording plus the clock its samples are stamped with.
@@ -133,7 +144,11 @@ impl Ride {
 }
 
 impl Core {
-    fn new(paths: Paths, radio: Option<Radios>) -> Self {
+    fn new(
+        paths: Paths,
+        radio: Option<Radios>,
+        sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
+    ) -> Self {
         let session = match paths.state.as_deref() {
             Some(path) => load_session(path),
             None => Session::new(),
@@ -153,6 +168,8 @@ impl Core {
             radio,
             readings: HashMap::new(),
             devices: Vec::new(),
+            sync,
+            sync_state: SyncSnapshot::default(),
         }
     }
 
@@ -182,6 +199,7 @@ impl Core {
             }
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
+            CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
         }
     }
 
@@ -233,8 +251,22 @@ impl Core {
                 self.set_attached(id, true);
                 let snapshot = self.snapshot();
                 self.publish(ServiceEventBody::Snapshot(snapshot));
+                // The session snapshot has no sync field, so a fresh client also needs the
+                // current cloud state. Send it only when there is something to say: a
+                // disconnected pair is the UI's default and does not earn a frame.
+                if self.sync_state != SyncSnapshot::default() {
+                    let sync = self.sync_state.clone();
+                    self.publish(ServiceEventBody::Sync(sync));
+                }
             }
             Command::Detach => self.set_attached(id, false),
+            Command::Sync(command) => {
+                if self.is_attached(id) {
+                    self.apply_sync(command);
+                } else {
+                    eprintln!("client {id}: {}", RpcError::NotAttached);
+                }
+            }
             Command::SendCommand(command) => {
                 if self.is_attached(id) {
                     self.apply(command);
@@ -380,10 +412,11 @@ impl Core {
             return;
         };
         let temp = path.with_extension("tmp");
-        if let Err(error) =
-            std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, path))
-        {
-            eprintln!("fit write failed for {}: {error}", path.display());
+        match std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, path)) {
+            // The file is on disk; hand the path to the worker so it rereads the bytes at
+            // upload time (the dbe6bc8 upload-race fix).
+            Ok(()) => self.request_sync(SyncRequest::Upload(path.clone())),
+            Err(error) => eprintln!("fit write failed for {}: {error}", path.display()),
         }
     }
 
@@ -466,8 +499,10 @@ pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
         inbox,
         Paths {
             state: state_path,
-            fit: None,
+            credentials: None,
+            ..Paths::default()
         },
+        None,
         None,
     )
 }
@@ -482,16 +517,50 @@ pub fn run_core_with_radio(
         inbox,
         Paths {
             state: state_path,
-            fit: None,
+            credentials: None,
+            ..Paths::default()
         },
         radio,
+        None,
     )
 }
 
 /// Run the core loop with both destinations: the session snapshot and the
 /// finished activity.
-pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths, radio: Option<Radios>) {
-    let mut core = Core::new(paths, radio);
+///
+/// `updates` is the sender for the same channel as `inbox`. When [`Paths::credentials`]
+/// names a directory, the core also starts the production sync worker (TLS, protected files,
+/// browser handoff) and feeds its state to that channel. The link lives for the whole loop,
+/// so the callback listener and worker stop when the core exits.
+pub fn run_core_with(
+    inbox: Receiver<CoreMsg>,
+    paths: Paths,
+    radio: Option<Radios>,
+    updates: Option<std::sync::mpsc::SyncSender<CoreMsg>>,
+) {
+    let link = match (&paths.credentials, updates) {
+        (Some(dir), Some(updates)) => match crate::sync::runtime::spawn(dir.clone(), updates) {
+            Ok(link) => Some(link),
+            Err(error) => {
+                eprintln!("sync: worker failed to start: {error}");
+                None
+            }
+        },
+        _ => None,
+    };
+    let sync = link.as_ref().map(SyncLink::sender);
+    run_core_with_sync(inbox, paths, radio, sync);
+}
+
+/// The core loop with an injected sync queue. Production passes the link's sender; a test
+/// passes a channel it can read to prove a finished ride asks for an upload.
+pub fn run_core_with_sync(
+    inbox: Receiver<CoreMsg>,
+    paths: Paths,
+    radio: Option<Radios>,
+    sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
+) {
+    let mut core = Core::new(paths, radio, sync);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {
             break;

@@ -465,3 +465,41 @@ fn a_rejected_refresh_fails_the_connection_instead_of_retrying_forever() {
     assert_eq!(transport.requests().len(), 1);
     assert_eq!(transport.requests()[0].url, TOKEN_URL);
 }
+
+#[test]
+fn a_cancelled_authorization_can_be_retried_with_a_fresh_browser_handoff() {
+    let transport = ScriptedTransport::new(Vec::new());
+    let browser = BrowserLog::default();
+    let mut shell = SyncShell::new(
+        transport,
+        MemoryCredentialStore::new(),
+        browser.clone(),
+        SleepLog::default(),
+        Some(settings()),
+    );
+
+    shell.connect(Service::Strava).expect("begin");
+    assert!(matches!(
+        shell.oauth_state(),
+        OAuthState::Authorizing { .. }
+    ));
+    shell
+        .fail_connect(
+            Service::Strava,
+            SyncError::Configuration {
+                message: "Denied by rider".to_owned(),
+            },
+        )
+        .expect("failed connect");
+    assert_eq!(
+        shell.state().slot(Service::Strava).auth,
+        AuthState::Failed(SyncError::Configuration {
+            message: "Denied by rider".to_owned(),
+        })
+    );
+
+    // A second connect must start a new authorization, not reuse the abandoned verifier.
+    shell.connect(Service::Strava).expect("retry");
+    assert_eq!(browser.urls().len(), 2);
+    assert_ne!(browser.urls()[0], browser.urls()[1]);
+}

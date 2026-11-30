@@ -5,10 +5,13 @@
 //! its [FileCredentialStore] refuses a file another process could read: the file is created
 //! 0600 inside a 0700 directory, and a load rejects one whose permission bits widened.
 //!
-//! On Android the host points the store at the app's private files directory. That directory
-//! is owned by the app's UID, so another app cannot read it even on a rooted-looking
-//! filesystem. An Android Keystore-backed adapter can implement the same trait; the shell
-//! only ever sees the trait.
+//! On Android the host points `AUUKI_CREDENTIALS_DIR` at the app's private files directory
+//! (`filesDir/credentials`). That directory is owned by the app's UID, so another app cannot
+//! read it even on a rooted-looking filesystem. [ADR-0003] records why this satisfies the
+//! ticket without a Keystore adapter, and an adapter can implement the same trait later
+//! without the shell noticing.
+//!
+//! [ADR-0003]: https://github.com/rbelem/Auuki/blob/master/docs/adr/0003-protected-credential-storage.md
 
 use std::fmt;
 use std::fs::{self, File, OpenOptions};

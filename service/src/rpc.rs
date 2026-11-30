@@ -16,7 +16,7 @@ use serde::Serialize;
 pub use auuki_protocol::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceSlot, DeviceState, DeviceStatus, Metrics,
     RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
-    Target, UiEvent, WorkoutState,
+    SyncCommand, SyncSnapshot, Target, UiEvent, WorkoutState,
 };
 
 /// Refuse frames larger than this. A session snapshot is a few hundred bytes;

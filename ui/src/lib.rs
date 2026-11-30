@@ -36,7 +36,7 @@ use std::net::SocketAddr;
 
 use protocol::{
     Command, DeviceInfo, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, SessionSnapshot,
+    SessionCommand, SessionSnapshot, SyncCommand, SyncSnapshot,
 };
 use rune::{AppSpec, Cx, El, Tx, Waker, col};
 use transport::{Incoming, Transport};
@@ -94,6 +94,8 @@ pub(crate) fn select_tab(s: &mut State, next: Screen) {
 pub struct State {
     /// The service's last word. `Default` is the detached view.
     session: SessionSnapshot,
+    /// The cloud-sync state of both services, pushed whole by the service.
+    sync: SyncSnapshot,
     /// True once the connected service has answered. Cleared by any transport failure.
     attached: bool,
     /// `seq` of the last event applied, for gap detection.
@@ -132,6 +134,7 @@ impl Default for State {
     fn default() -> Self {
         Self {
             session: SessionSnapshot::default(),
+            sync: SyncSnapshot::default(),
             attached: false,
             last_seq: None,
             needs_resync: false,
@@ -153,10 +156,19 @@ impl Default for State {
 
 impl State {
     pub(crate) fn send(&mut self, command: SessionCommand) {
+        self.queue(Command::SendCommand(command));
+    }
+
+    /// Queue a cloud-sync command, such as connecting or disconnecting Strava.
+    pub(crate) fn send_sync(&mut self, command: SyncCommand) {
+        self.queue(Command::Sync(command));
+    }
+
+    fn queue(&mut self, command: Command) {
         if self.outbox.len() >= OUTBOX_LIMIT {
             self.outbox.remove(0);
         }
-        self.outbox.push(Command::SendCommand(command));
+        self.outbox.push(command);
     }
 
     /// True once the service answered on the current connection.
@@ -167,6 +179,11 @@ impl State {
     /// The service's last word. Read-only: the UI never writes it.
     pub fn session(&self) -> &SessionSnapshot {
         &self.session
+    }
+
+    /// The cloud-sync state the service last pushed. Read-only: the UI never writes it.
+    pub fn sync(&self) -> &SyncSnapshot {
+        &self.sync
     }
 
     /// True when the view may be stale and a resync was requested.
@@ -356,6 +373,8 @@ impl State {
             ServiceEventBody::Device(state) => self.session.device = state,
             // What the last scan saw. The Home switch picks its candidate from here.
             ServiceEventBody::Devices(devices) => self.devices = devices,
+            // Both services at once, so the Settings card cannot show a half-updated pair.
+            ServiceEventBody::Sync(sync) => self.sync = sync,
             ServiceEventBody::Control(state) => self.session.control = state,
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
             // A metrics sample carries the service's clock with it, so the tiles and the

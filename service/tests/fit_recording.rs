@@ -7,13 +7,14 @@
 
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
-use std::sync::mpsc;
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::thread;
+use std::time::Duration;
 
 use auuki_fit::{decode, verify};
 use auuki_protocol::{Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
-use auuki_service::service::{run_core_with, CoreMsg, Paths};
+use auuki_service::service::{run_core_with, run_core_with_sync, CoreMsg, Paths};
+use auuki_service::sync::runtime::Request as SyncRequest;
 
 const GLOBAL_RECORD: u16 = 20;
 const GLOBAL_SESSION: u16 = 18;
@@ -39,7 +40,9 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
             Paths {
                 state: None,
                 fit: Some(core_path),
+                credentials: None,
             },
+            None,
             None,
         )
     });
@@ -151,7 +154,9 @@ fn heart_rate_rr_intervals_are_written_to_the_hrv_record() {
             Paths {
                 state: None,
                 fit: Some(core_path),
+                credentials: None,
             },
+            None,
             None,
         )
     });
@@ -251,7 +256,9 @@ fn a_lap_command_splits_the_recording() {
             Paths {
                 state: None,
                 fit: Some(core_path),
+                credentials: None,
             },
+            None,
             None,
         )
     });
@@ -304,6 +311,67 @@ fn a_lap_command_splits_the_recording() {
             .count(),
         2,
         "one record per tick"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// The stop that writes the FIT also hands the path to the sync worker. The worker rereads
+/// the bytes itself, so this only asserts the request, not an upload.
+#[test]
+fn a_finished_ride_asks_the_sync_worker_to_upload_it() {
+    let dir = scratch_dir("upload-after-stop");
+    let path = dir.join("ride.fit");
+
+    let (inbox, core) = mpsc::sync_channel(0);
+    let (sync_tx, sync_rx) = mpsc::sync_channel(4);
+    let core_path = path.clone();
+    thread::spawn(move || {
+        run_core_with_sync(
+            core,
+            Paths {
+                state: None,
+                fit: Some(core_path),
+                credentials: None,
+            },
+            None,
+            Some(sync_tx),
+        )
+    });
+
+    let (tx, _events) = mpsc::channel::<UiEvent>();
+    inbox
+        .send(CoreMsg::Connected {
+            id: 1,
+            tx,
+            attached: Arc::new(AtomicBool::new(false)),
+        })
+        .expect("connect");
+    let command = |session: SessionCommand| CoreMsg::Client {
+        id: 1,
+        command: Command::SendCommand(session),
+    };
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("attach");
+    inbox
+        .send(command(SessionCommand::StartRecording))
+        .expect("start");
+    inbox.send(CoreMsg::Tick { tick: 1 }).expect("tick");
+    inbox
+        .send(command(SessionCommand::StopRecording))
+        .expect("stop");
+    // Rendezvous: the stop has been handled, the FIT written and the request queued.
+    inbox.send(CoreMsg::Tick { tick: 2 }).expect("barrier");
+
+    assert_eq!(
+        sync_rx
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the finished ride asks for an upload"),
+        SyncRequest::Upload(path)
     );
 
     std::fs::remove_dir_all(&dir).ok();

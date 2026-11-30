@@ -1,8 +1,8 @@
 //! The typed HTTP boundary every provider talks to.
 //!
 //! A provider builds an [HttpRequest] and hands it to an [HttpTransport]. Tests use a
-//! recorded transport, so no test needs a network or a credential. The real transport (a
-//! TLS client) is the only missing piece for production and is a follow-up.
+//! recorded transport, so no test needs a network or a credential; production uses
+//! [crate::sync::tls::TlsTransport], which owns TLS through rustls.
 //!
 //! Secrets are redacted in `Debug`: an authorization header or API key in a log is a
 //! leaked secret, so the request's debug view prints the header names and body length only.
