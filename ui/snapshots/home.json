@@ -36,21 +36,16 @@
         "role": "button"
       },
       {
-        "bounds": [45.7, 50.0, 48.6, 15.0],
-        "name": "POWER",
-        "role": "label"
-      },
-      {
         "actions": ["click"],
-        "bounds": [38.7, 69.0, 62.6, 94.7],
+        "bounds": [0.0, 50.0, 140.0, 113.7],
         "children": [
           {
-            "bounds": [45.7, 87.7, 48.6, 15.0],
+            "bounds": [45.7, 78.2, 48.6, 15.0],
             "name": "POWER",
             "role": "label"
           },
           {
-            "bounds": [38.7, 106.7, 62.6, 38.4],
+            "bounds": [38.7, 97.2, 62.6, 38.4],
             "name": "179",
             "role": "label"
           }
@@ -59,36 +54,26 @@
         "role": "button"
       },
       {
-        "bounds": [158.7, 50.0, 102.7, 15.0],
+        "bounds": [158.7, 78.2, 102.7, 15.0],
         "name": "INTERVAL TIME",
         "role": "label"
       },
       {
-        "bounds": [158.7, 87.7, 102.7, 15.0],
-        "name": "INTERVAL TIME",
-        "role": "label"
-      },
-      {
-        "bounds": [154.4, 106.7, 111.3, 38.4],
+        "bounds": [154.4, 97.2, 111.3, 38.4],
         "name": "05:48",
         "role": "label"
       },
       {
-        "bounds": [308.4, 50.0, 83.2, 15.0],
-        "name": "HEART RATE",
-        "role": "label"
-      },
-      {
         "actions": ["click"],
-        "bounds": [308.4, 69.0, 83.2, 94.7],
+        "bounds": [280.0, 50.0, 140.0, 113.7],
         "children": [
           {
-            "bounds": [308.4, 87.7, 83.2, 15.0],
+            "bounds": [308.4, 78.2, 83.2, 15.0],
             "name": "HEART RATE",
             "role": "label"
           },
           {
-            "bounds": [322.0, 106.7, 56.0, 38.4],
+            "bounds": [322.0, 97.2, 56.0, 38.4],
             "name": "115",
             "role": "label"
           }
@@ -97,21 +82,16 @@
         "role": "button"
       },
       {
-        "bounds": [43.7, 163.7, 52.7, 15.0],
-        "name": "TARGET",
-        "role": "label"
-      },
-      {
         "actions": ["click"],
-        "bounds": [41.5, 182.7, 57.1, 94.7],
+        "bounds": [0.0, 163.7, 140.0, 113.7],
         "children": [
           {
-            "bounds": [43.7, 201.4, 52.7, 15.0],
+            "bounds": [43.7, 191.9, 52.7, 15.0],
             "name": "TARGET",
             "role": "label"
           },
           {
-            "bounds": [41.5, 220.4, 57.1, 38.4],
+            "bounds": [41.5, 210.9, 57.1, 38.4],
             "name": "181",
             "role": "label"
           }
@@ -120,36 +100,26 @@
         "role": "button"
       },
       {
-        "bounds": [161.1, 163.7, 97.9, 15.0],
+        "bounds": [161.1, 191.9, 97.9, 15.0],
         "name": "ELAPSED TIME",
         "role": "label"
       },
       {
-        "bounds": [161.1, 201.4, 97.9, 15.0],
-        "name": "ELAPSED TIME",
-        "role": "label"
-      },
-      {
-        "bounds": [153.2, 220.4, 113.6, 38.4],
+        "bounds": [153.2, 210.9, 113.6, 38.4],
         "name": "00:00",
         "role": "label"
       },
       {
-        "bounds": [317.7, 163.7, 64.7, 15.0],
-        "name": "CADENCE",
-        "role": "label"
-      },
-      {
         "actions": ["click"],
-        "bounds": [317.7, 182.7, 64.7, 94.7],
+        "bounds": [280.0, 163.7, 140.0, 113.7],
         "children": [
           {
-            "bounds": [317.7, 201.4, 64.7, 15.0],
+            "bounds": [317.7, 191.9, 64.7, 15.0],
             "name": "CADENCE",
             "role": "label"
           },
           {
-            "bounds": [325.8, 220.4, 48.5, 38.4],
+            "bounds": [325.8, 210.9, 48.5, 38.4],
             "name": "82",
             "role": "label"
           }
@@ -586,7 +556,7 @@
       "path": "#0/#0/#1/#0/#0",
       "radius": 0.0,
       "rect": [0.0, 50.0, 140.0, 113.7],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
@@ -603,7 +573,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#0/#0",
       "radius": 0.0,
-      "rect": [45.7, 50.0, 48.61, 15.0],
+      "rect": [45.7, 78.16, 48.61, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "POWER",
@@ -619,6 +589,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -629,52 +600,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#0/#1",
       "radius": 0.0,
-      "rect": [38.72, 69.0, 62.56, 94.7],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#0/#1/#0",
-      "radius": 0.0,
-      "rect": [45.7, 87.66, 48.61, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "POWER",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#0/#1/#1",
-      "radius": 0.0,
-      "rect": [38.72, 106.66, 62.56, 38.41],
+      "rect": [38.72, 97.16, 62.56, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "179",
@@ -718,7 +644,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#1/#0",
       "radius": 0.0,
-      "rect": [158.67, 50.0, 102.67, 15.0],
+      "rect": [158.67, 78.16, 102.67, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "INTERVAL TIME",
@@ -734,6 +660,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -744,52 +671,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#1/#1",
       "radius": 0.0,
-      "rect": [154.38, 69.0, 111.25, 94.7],
-      "role": "group",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#1/#1/#0",
-      "radius": 0.0,
-      "rect": [158.67, 87.66, 102.67, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "INTERVAL TIME",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#1/#1/#1",
-      "radius": 0.0,
-      "rect": [154.38, 106.66, 111.25, 38.41],
+      "rect": [154.38, 97.16, 111.25, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "05:48",
@@ -816,7 +698,7 @@
       "path": "#0/#0/#1/#0/#2",
       "radius": 0.0,
       "rect": [280.0, 50.0, 140.0, 113.7],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
@@ -833,7 +715,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#2/#0",
       "radius": 0.0,
-      "rect": [308.41, 50.0, 83.2, 15.0],
+      "rect": [308.41, 78.16, 83.2, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "HEART RATE",
@@ -849,6 +731,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -859,52 +742,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#0/#2/#1",
       "radius": 0.0,
-      "rect": [308.41, 69.0, 83.2, 94.7],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#2/#1/#0",
-      "radius": 0.0,
-      "rect": [308.41, 87.66, 83.2, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "HEART RATE",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#0/#2/#1/#1",
-      "radius": 0.0,
-      "rect": [322.0, 106.66, 56.0, 38.41],
+      "rect": [322.0, 97.16, 56.0, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "115",
@@ -948,7 +786,7 @@
       "path": "#0/#0/#1/#1/#0",
       "radius": 0.0,
       "rect": [0.0, 163.7, 140.0, 113.7],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
@@ -965,7 +803,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#0/#0",
       "radius": 0.0,
-      "rect": [43.69, 163.7, 52.64, 15.0],
+      "rect": [43.69, 191.86, 52.64, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "TARGET",
@@ -981,6 +819,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -991,52 +830,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#0/#1",
       "radius": 0.0,
-      "rect": [41.47, 182.7, 57.06, 94.7],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#0/#1/#0",
-      "radius": 0.0,
-      "rect": [43.69, 201.36, 52.64, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "TARGET",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#0/#1/#1",
-      "radius": 0.0,
-      "rect": [41.47, 220.36, 57.06, 38.41],
+      "rect": [41.47, 210.86, 57.06, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "181",
@@ -1080,7 +874,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#1/#0",
       "radius": 0.0,
-      "rect": [161.05, 163.7, 97.92, 15.0],
+      "rect": [161.05, 191.86, 97.92, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "ELAPSED TIME",
@@ -1096,6 +890,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1106,52 +901,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#1/#1",
       "radius": 0.0,
-      "rect": [153.22, 182.7, 113.58, 94.7],
-      "role": "group",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#1/#1/#0",
-      "radius": 0.0,
-      "rect": [161.05, 201.36, 97.92, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "ELAPSED TIME",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#1/#1/#1",
-      "radius": 0.0,
-      "rect": [153.22, 220.36, 113.58, 38.41],
+      "rect": [153.22, 210.86, 113.58, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "00:00",
@@ -1178,7 +928,7 @@
       "path": "#0/#0/#1/#1/#2",
       "radius": 0.0,
       "rect": [280.0, 163.7, 140.0, 113.7],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
@@ -1195,7 +945,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#2/#0",
       "radius": 0.0,
-      "rect": [317.66, 163.7, 64.7, 15.0],
+      "rect": [317.66, 191.86, 64.7, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "CADENCE",
@@ -1211,6 +961,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1221,52 +972,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#1/#1/#2/#1",
       "radius": 0.0,
-      "rect": [317.66, 182.7, 64.7, 94.7],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#2/#1/#0",
-      "radius": 0.0,
-      "rect": [317.66, 201.36, 64.7, 15.0],
-      "role": "text",
-      "scale": 1.0,
-      "text": "CADENCE",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 15.0,
-        "size": 12.0,
-        "tracking": 1.0,
-        "weight": 400.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#ffffffff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/#1/#1/#2/#1/#1",
-      "radius": 0.0,
-      "rect": [325.75, 220.36, 48.52, 38.41],
+      "rect": [325.75, 210.86, 48.52, 38.41],
       "role": "text",
       "scale": 1.0,
       "text": "82",

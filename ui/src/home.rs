@@ -274,17 +274,8 @@ fn target_watts(s: &State) -> Option<u16> {
 
 fn metric_row(items: &[(&'static str, El)]) -> El {
     let mut r = row().w_full().grow(1.0).min_h(0.0);
-    for (label, value) in items {
-        r = r.child(
-            col()
-                .grow(1.0)
-                .h_full()
-                .items_center()
-                .justify_center()
-                .gap(4.0)
-                .child(text(*label).font(TILE_LABEL).color(WHITE))
-                .child(value.clone()),
-        );
+    for (_label, tile) in items {
+        r = r.child(tile.clone());
     }
     r
 }
