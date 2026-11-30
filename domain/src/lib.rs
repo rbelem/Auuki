@@ -13,11 +13,13 @@ mod error;
 pub mod model;
 mod parse;
 pub mod physics;
+mod write;
 pub mod xml;
 
-pub use error::ParseError;
+pub use error::{ParseError, WriteError};
 pub use model::{
     CadenceTarget, Duration, HrTarget, Interval, Meta, PowerTarget, SlopeTarget, Step, StepBody,
     StepKind, Target, TextEvent, Workout,
 };
 pub use parse::parse_zwo;
+pub use write::write_zwo;
