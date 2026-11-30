@@ -307,7 +307,10 @@ pub enum SessionCommand {
     ConnectDeviceById(String),
     DisconnectDevice,
     /// Connect to a listed device as a specific role. Several roles stay connected at once.
-    ConnectDeviceWithRole { id: String, role: DeviceRole },
+    ConnectDeviceWithRole {
+        id: String,
+        role: DeviceRole,
+    },
     /// Drop one live link by id, leaving the others alone.
     DisconnectDeviceById(String),
     /// Ask the adapter what it sees. The answer is `ServiceEventBody::Devices`.

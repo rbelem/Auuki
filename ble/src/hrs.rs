@@ -79,8 +79,8 @@ mod tests {
         let data = decode(&[0, 81]).expect("frame decodes");
 
         assert_eq!(data.heart_rate, 81);
-        assert_eq!(data.sensor_contact_supported, false);
-        assert_eq!(data.sensor_contact_status, false);
+        assert!(!data.sensor_contact_supported);
+        assert!(!data.sensor_contact_status);
         assert_eq!(data.energy_expenditure, None);
         assert_eq!(data.rr_interval_s, Vec::<f64>::new());
     }
@@ -91,8 +91,8 @@ mod tests {
         let data = decode(&[0b00000001, 44, 1]).expect("frame decodes");
 
         assert_eq!(data.heart_rate, 300);
-        assert_eq!(data.sensor_contact_supported, false);
-        assert_eq!(data.sensor_contact_status, false);
+        assert!(!data.sensor_contact_supported);
+        assert!(!data.sensor_contact_status);
         assert_eq!(data.energy_expenditure, None);
     }
 
@@ -154,8 +154,8 @@ mod tests {
         let data = decode(&[0b00000100, 67]).expect("frame decodes");
 
         assert_eq!(data.heart_rate, 67);
-        assert_eq!(data.sensor_contact_supported, true);
-        assert_eq!(data.sensor_contact_status, false);
+        assert!(data.sensor_contact_supported);
+        assert!(!data.sensor_contact_status);
     }
 
     #[test]
@@ -163,8 +163,8 @@ mod tests {
         let data = decode(&[0b00000110, 67]).expect("frame decodes");
 
         assert_eq!(data.heart_rate, 67);
-        assert_eq!(data.sensor_contact_supported, true);
-        assert_eq!(data.sensor_contact_status, true);
+        assert!(data.sensor_contact_supported);
+        assert!(data.sensor_contact_status);
     }
 
     #[test]

@@ -161,19 +161,21 @@ fn the_hrm_switch_scans_when_no_device_is_listed() {
 
 #[test]
 fn the_hrm_switch_connects_the_first_listed_heart_rate_monitor() {
-    let mut s = State::default();
-    s.devices = vec![
-        DeviceInfo {
-            id: "AA:01".to_owned(),
-            name: "KICKR CORE".to_owned(),
-            role: DeviceRole::Controllable,
-        },
-        DeviceInfo {
-            id: "AA:02".to_owned(),
-            name: "POLAR H10".to_owned(),
-            role: DeviceRole::HeartRate,
-        },
-    ];
+    let s = State {
+        devices: vec![
+            DeviceInfo {
+                id: "AA:01".to_owned(),
+                name: "KICKR CORE".to_owned(),
+                role: DeviceRole::Controllable,
+            },
+            DeviceInfo {
+                id: "AA:02".to_owned(),
+                name: "POLAR H10".to_owned(),
+                role: DeviceRole::HeartRate,
+            },
+        ],
+        ..State::default()
+    };
     assert_eq!(
         crate::home::hrm_command(&s),
         SessionCommand::ConnectDeviceWithRole {
