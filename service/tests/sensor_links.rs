@@ -16,7 +16,8 @@ use auuki_ble::{
     SensorReading, SourceError,
 };
 use auuki_protocol::{
-    Command, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody, SessionCommand, UiEvent,
+    Command, DeviceRejectReason, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, UiEvent,
 };
 use auuki_service::radio::RadioConfig;
 use auuki_service::radio::{spawn_sensor_radio, Radios, SensorLink};
@@ -183,6 +184,56 @@ impl Harness {
 }
 
 #[test]
+fn a_role_without_a_codec_is_rejected_before_a_slot_exists() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let mut harness = Harness::start(
+        closes.clone(),
+        DeviceRole::Generic,
+        "NOT LINKABLE",
+        Vec::new(),
+    );
+
+    for role in [DeviceRole::Controllable, DeviceRole::Generic] {
+        harness.send(SessionCommand::ConnectDeviceWithRole {
+            id: ID.to_string(),
+            role,
+        });
+        let ServiceEventBody::DeviceRejected {
+            id,
+            role: rejected,
+            reason,
+        } = harness.next().body
+        else {
+            panic!("a role with no codec must be rejected, not given a slot");
+        };
+        assert_eq!(id, ID);
+        assert_eq!(rejected, role);
+        assert_eq!(reason, DeviceRejectReason::NoCodec);
+    }
+
+    // The rejection published no Connecting slot: a fresh snapshot has no devices.
+    harness
+        .inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("re-attach");
+    let ServiceEventBody::Snapshot(snapshot) = harness.next().body else {
+        panic!("attach answers with a snapshot");
+    };
+    assert!(
+        snapshot.device.devices.is_empty(),
+        "a rejected role never creates a slot"
+    );
+    assert_eq!(
+        closes.load(Ordering::SeqCst),
+        0,
+        "the radio was never asked to connect"
+    );
+}
+
+#[test]
 fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
     let closes = Arc::new(AtomicUsize::new(0));
     let mut harness = Harness::start(
@@ -321,7 +372,6 @@ fn a_moxy_link_reaches_smo2_metrics() {
     let sample = SensorReading::SmO2 {
         sensor_count: 1739,
         current_percent: 53.3,
-        previous_percent: 53.4,
         total_hemoglobin_gdl: 12.16,
     };
     let mut harness = Harness::start(closes, DeviceRole::SmO2, "MOXY 5", vec![reading(sample)]);
@@ -347,6 +397,7 @@ fn a_core_temperature_link_reaches_core_and_skin_metrics() {
     let sample = SensorReading::CoreTemp {
         core_c: 38.12,
         skin_c: Some(38.47),
+        heart_rate_bpm: Some(130),
     };
     let mut harness = Harness::start(
         closes,
@@ -367,6 +418,11 @@ fn a_core_temperature_link_reaches_core_and_skin_metrics() {
     };
     assert_eq!(metrics.core_temp_c, Some(38.12));
     assert_eq!(metrics.skin_temp_c, Some(38.47));
+    assert_eq!(
+        metrics.heart_rate_bpm,
+        Some(130),
+        "CORE heart rate is the fallback when no strap reports"
+    );
 }
 
 #[test]
@@ -376,7 +432,11 @@ fn a_standalone_power_meter_reaches_power_metrics() {
         closes,
         DeviceRole::PowerMeter,
         "ASSIOMA 221",
-        vec![reading(SensorReading::Power { watts: 248 })],
+        vec![reading(SensorReading::Power {
+            watts: 248,
+            cadence_rpm: None,
+            speed_kph: None,
+        })],
     );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {

@@ -16,7 +16,7 @@ use auuki_fit as fit;
 
 use auuki_ble::ControlMessage;
 
-use crate::metrics::SensorReading;
+use crate::metrics::{clear_live, SensorReading};
 use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
@@ -77,9 +77,6 @@ pub enum CoreMsg {
     /// Applied as `Event::PowerSample`, so auto-pause, auto-resume and auto-start
     /// run on live data without the transport knowing the session exists.
     PowerSample(i32),
-    /// One coherent live sample from the sensor transport. Stored for the next
-    /// snapshot and broadcast to every attached client.
-    Metrics(Metrics),
     /// One 1 Hz report from a role link, tagged with the role that produced it.
     /// Merged with the other live readings by `metrics::resolve`.
     SensorSample(SensorReading),
@@ -96,6 +93,9 @@ pub enum CoreMsg {
     /// A trainer link came up and its services are set up. `name` is what the device
     /// advertised.
     DeviceConnected { name: String },
+    /// The trainer link was lost. The radio thread is reconnecting with bounded
+    /// backoff, so the link goes Connecting before it either returns or gives up.
+    DeviceLinkLost,
     /// The trainer link is down: the rider disconnected, the connection failed, or
     /// the bounded reconnects were exhausted.
     DeviceDisconnected,
@@ -234,13 +234,12 @@ impl Core {
             CoreMsg::Disconnected { id } => {
                 self.subscribers.remove(&id);
             }
-            CoreMsg::Shutdown => {}
+            CoreMsg::Shutdown => self.shutdown(),
             CoreMsg::Tick { tick } => self.on_tick(tick),
             CoreMsg::PowerSample(power) => {
                 self.trainer_power(power);
                 self.step(Event::PowerSample(power));
             }
-            CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
             CoreMsg::SensorSample(reading) => self.sensor_sample(reading),
             CoreMsg::SensorControl(control) => self.sensor_control(control),
             CoreMsg::SensorConnected { id, name } => self.link_connected(&id, name),
@@ -250,6 +249,7 @@ impl Core {
                 self.publish(ServiceEventBody::Devices(devices));
             }
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
+            CoreMsg::DeviceLinkLost => self.trainer_link_lost(),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
             CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
             CoreMsg::TargetRefused(message) => self.report_error(message),
@@ -329,18 +329,8 @@ impl Core {
             // Authentication is checked by the reader thread before a command reaches the
             // core. A second Auth on an authenticated connection is ignored.
             Command::Auth { .. } => {}
-            Command::Attach | Command::Resync { .. } => {
-                self.set_attached(id, true);
-                let snapshot = self.snapshot();
-                self.publish(ServiceEventBody::Snapshot(snapshot));
-                // The session snapshot has no sync field, so a fresh client also needs the
-                // current cloud state. Send it only when there is something to say: a
-                // disconnected pair is the UI's default and does not earn a frame.
-                if self.sync_state != SyncSnapshot::default() {
-                    let sync = self.sync_state.clone();
-                    self.publish(ServiceEventBody::Sync(sync));
-                }
-            }
+            Command::Attach => self.attach(id),
+            Command::Resync { after } => self.resync(id, after),
             Command::Detach => self.set_attached(id, false),
             Command::Sync(command) => {
                 if self.is_attached(id) {
@@ -384,7 +374,13 @@ impl Core {
                     self.elapsed_s = 0.0;
                     self.interval_started_s = 0.0;
                     self.lap_started_s = 0.0;
-                    if let Some(mut metrics) = self.metrics {
+                    if let Some(mut metrics) = self.metrics.take() {
+                        // A stopped ride must not present the last live watts,
+                        // beats or cadence as current. The statistics above were
+                        // reset with the ride, so decorate() leaves the history
+                        // fields absent too.
+                        clear_live(&mut metrics);
+                        metrics.elapsed_s = 0.0;
                         self.decorate(&mut metrics);
                         self.metrics = Some(metrics);
                     }
@@ -486,9 +482,10 @@ impl Core {
                 Effect::Persist => self.persist(),
                 // The recorder above learns when to count.
                 Effect::StartTimer | Effect::StopTimer => {}
-                // The trainer follows the reducer's mode. A done workout returns
-                // it to simulation; a step re-sends the target the reducer chose.
+                // The trainer follows the reducer. `ControlState.target` is the
+                // only stored mode; a mode-only effect keeps the existing amount.
                 Effect::SetControlMode(mode) => self.apply_control_mode(mode),
+                Effect::SetControlTarget(target) => self.set_control_target(target),
                 // Recording and notification subscribers observe these.
                 Effect::DispatchEvent(_) => {}
             }

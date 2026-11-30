@@ -9,6 +9,7 @@
 //! Two behaviours are implemented from src/watch.js where the model's literal
 //! effect assignment contradicts its own helpers; see on_power_sample().
 
+use auuki_protocol::{ControlMode, Target};
 use serde::{Deserialize, Serialize};
 
 /// Recording state. Mirrors WatchStatus in session.qnt.
@@ -32,17 +33,6 @@ pub enum WorkoutStatus {
     WDone,
 }
 
-/// Trainer control mode. Mirrors ControlMode in session.qnt and
-/// src/ble/enums.js.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ControlMode {
-    Erg,
-    Sim,
-    Resistance,
-    VirtualGear,
-}
-
 /// The session's full state. Construct with Session::new(); mutate only
 /// through transition() so invariants_hold() stays true.
 ///
@@ -63,8 +53,6 @@ pub struct Session {
     pub auto_pause_enabled: bool,
     pub auto_start_enabled: bool,
     pub power: i32,
-    pub control_mode: ControlMode,
-    pub slope_target: i32,
 }
 
 impl Session {
@@ -80,8 +68,6 @@ impl Session {
             auto_pause_enabled: true,
             auto_start_enabled: true,
             power: 0,
-            control_mode: ControlMode::Sim,
-            slope_target: 0,
         }
     }
 }
@@ -113,11 +99,17 @@ pub enum Event {
 
 /// Work the shell performs after a transition. The service records the ones it
 /// does not implement yet, so the reducer's contract is explicit.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
     StartTimer,
     StopTimer,
+    /// Enter a mode without a new amount. The shell keeps the target it already
+    /// holds if it belongs to that mode; `ControlState.target` is the only stored
+    /// mode.
     SetControlMode(ControlMode),
+    /// Make a target authoritative. The reducer owns the amount it chose (a
+    /// slope step), so the shell never reads a second copy from the session.
+    SetControlTarget(Target),
     /// A domain event the reducer synthesized from a power sample (auto-start,
     /// auto-pause, auto-resume). Subsystems observe it without re-entering the
     /// reducer.
@@ -199,9 +191,8 @@ pub fn transition(state: Session, event: Event) -> (Session, Vec<Effect>) {
         Event::WorkoutDone => {
             if state.workout_status == WorkoutStatus::WStarted {
                 next.workout_status = WorkoutStatus::WDone;
-                next.control_mode = ControlMode::Sim;
-                next.slope_target = 0;
-                effects.push(Effect::SetControlMode(ControlMode::Sim));
+                // A done workout returns the trainer to a flat simulation target.
+                effects.push(Effect::SetControlTarget(Target::Sim { grade_pct: 0.0 }));
             }
         }
 
@@ -214,16 +205,12 @@ pub fn transition(state: Session, event: Event) -> (Session, Vec<Effect>) {
         // src/watch.js:441-471: a slope target wins over a power target.
         Event::StepWithSlope => {
             if state.workout_status == WorkoutStatus::WStarted {
-                next.control_mode = ControlMode::Sim;
-                next.slope_target = 7;
-                effects.push(Effect::SetControlMode(ControlMode::Sim));
+                effects.push(Effect::SetControlTarget(Target::Sim { grade_pct: 7.0 }));
             }
         }
 
         Event::StepWithPower => {
             if state.workout_status == WorkoutStatus::WStarted {
-                next.control_mode = ControlMode::Erg;
-                next.slope_target = 0;
                 effects.push(Effect::SetControlMode(ControlMode::Erg));
             }
         }
@@ -347,8 +334,6 @@ pub fn invariants_hold(s: &Session) -> bool {
     let valid_state_pair = !(s.watch_status == WatchStatus::Paused
         && s.workout_status == WorkoutStatus::WStopped
         && s.interval_index > 0);
-    // Source precedence: a slope target only exists in SIM.
-    let slope_implies_sim = !(s.slope_target > 0 && s.control_mode != ControlMode::Sim);
     // -1 is absorbing while stopped: exactly one auto-start per session.
     let auto_start_latched = !(s.auto_start_counter == -1
         && s.watch_status == WatchStatus::Stopped
@@ -362,7 +347,6 @@ pub fn invariants_hold(s: &Session) -> bool {
     test_workout_never_auto_pauses
         && no_duplicate_workout_start
         && valid_state_pair
-        && slope_implies_sim
         && auto_start_latched
         && counter_bounds
         && stop_resets_workout
@@ -461,8 +445,22 @@ mod tests {
     }
 
     #[test]
-    fn a_done_workout_keeps_recording_and_returns_to_sim() {
-        let state = run(
+    fn the_session_does_not_store_a_second_control_mode_or_slope() {
+        // ControlState.target is the only stored mode. A persisted session that
+        // grew its own copy would be the bug this test pins.
+        let value = serde_json::to_value(Session::new()).expect("session serializes");
+        let object = value.as_object().expect("a session is an object");
+        for key in ["control_mode", "controlMode", "slope_target", "slopeTarget"] {
+            assert!(
+                !object.contains_key(key),
+                "the session must not carry {key}; ControlState.target owns the mode"
+            );
+        }
+    }
+
+    #[test]
+    fn a_done_workout_keeps_recording_and_returns_to_flat_sim() {
+        let riding = run(
             Session::new(),
             &[
                 Event::UiWorkoutStart,
@@ -471,10 +469,18 @@ mod tests {
             ],
         );
 
-        assert_eq!(state.workout_status, WorkoutStatus::WDone);
-        assert_eq!(state.watch_status, WatchStatus::Started);
-        assert_eq!(state.control_mode, ControlMode::Sim);
-        assert_eq!(state.slope_target, 0);
+        assert_eq!(riding.workout_status, WorkoutStatus::WDone);
+        assert_eq!(riding.watch_status, WatchStatus::Started);
+
+        let before = run(
+            Session::new(),
+            &[Event::UiWorkoutStart, Event::StepWithPower],
+        );
+        let (_, effects) = transition(before, Event::WorkoutDone);
+        assert!(
+            effects.contains(&Effect::SetControlTarget(Target::Sim { grade_pct: 0.0 })),
+            "a done workout returns a flat simulation target: {effects:?}"
+        );
     }
 
     #[test]
@@ -487,21 +493,23 @@ mod tests {
     }
 
     #[test]
-    fn a_slope_step_switches_to_sim_and_power_switches_back() {
-        let climbing = run(
+    fn a_slope_step_targets_sim_and_power_switches_the_mode_back() {
+        let before = run(
             Session::new(),
-            &[
-                Event::UiWorkoutStart,
-                Event::StepWithPower,
-                Event::StepWithSlope,
-            ],
+            &[Event::UiWorkoutStart, Event::StepWithPower],
         );
-        assert_eq!(climbing.control_mode, ControlMode::Sim);
-        assert_eq!(climbing.slope_target, 7);
+        let (climbing, effects) = transition(before, Event::StepWithSlope);
+        assert!(
+            effects.contains(&Effect::SetControlTarget(Target::Sim { grade_pct: 7.0 })),
+            "a slope step carries its amount: {effects:?}"
+        );
 
-        let pulling = run(climbing, &[Event::StepWithPower]);
-        assert_eq!(pulling.control_mode, ControlMode::Erg);
-        assert_eq!(pulling.slope_target, 0);
+        let (pulling, effects) = transition(climbing, Event::StepWithPower);
+        assert!(
+            effects.contains(&Effect::SetControlMode(ControlMode::Erg)),
+            "a power step only selects a mode; the amount stays in ControlState: {effects:?}"
+        );
+        assert_eq!(pulling.watch_status, WatchStatus::Started);
     }
 
     #[test]

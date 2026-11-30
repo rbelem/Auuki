@@ -9,10 +9,11 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use auuki_ble::SensorReading;
 use auuki_protocol::{
-    Command, ControlState, Metrics, RecordingState, Seq, ServiceEvent, ServiceEventBody,
-    ServiceSync, SessionCommand, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
-    SyncUploadState, Target, UiEvent,
+    Command, ControlState, RecordingState, Seq, ServiceEvent, ServiceEventBody, ServiceSync,
+    SessionCommand, SyncAuthState, SyncCommand, SyncService, SyncSnapshot, SyncUploadState, Target,
+    UiEvent,
 };
 use auuki_service::service::{run_core, run_core_with_sync, CoreMsg, Paths};
 use auuki_service::sync::runtime::Request as SyncRequest;
@@ -125,21 +126,20 @@ fn a_tick_counts_seconds_and_stop_republishes_the_reset_snapshot() {
 }
 
 #[test]
-fn a_published_metrics_sample_reaches_clients_and_the_next_snapshot() {
+fn a_sensor_reading_reaches_clients_and_the_next_snapshot() {
     let mut harness = Harness::attach();
-    let metrics = Metrics {
+    let reading = SensorReading::Trainer {
         power_watts: Some(248),
         cadence_rpm: Some(91),
         speed_kph: Some(31.4),
         heart_rate_bpm: Some(142),
-        elapsed_s: 0.0,
-        ..Metrics::default()
     };
+    let metrics = auuki_service::metrics::resolve(std::slice::from_ref(&reading));
 
     harness
         .inbox
-        .send(CoreMsg::Metrics(metrics))
-        .expect("publish metrics");
+        .send(CoreMsg::SensorSample(reading))
+        .expect("publish reading");
     assert_eq!(harness.next().body, ServiceEventBody::Metrics(metrics));
 
     harness
@@ -162,7 +162,7 @@ fn a_published_metrics_sample_reaches_clients_and_the_next_snapshot() {
 }
 
 #[test]
-fn a_metrics_sample_takes_its_elapsed_time_from_the_service_clock() {
+fn a_sensor_reading_takes_its_elapsed_time_from_the_service_clock() {
     let mut harness = Harness::attach();
     harness.send(SessionCommand::StartRecording);
     harness.next();
@@ -173,16 +173,59 @@ fn a_metrics_sample_takes_its_elapsed_time_from_the_service_clock() {
 
     harness
         .inbox
-        .send(CoreMsg::Metrics(Metrics {
-            elapsed_s: 99.0,
-            ..Metrics::default()
+        .send(CoreMsg::SensorSample(SensorReading::Trainer {
+            power_watts: Some(200),
+            cadence_rpm: None,
+            speed_kph: None,
+            heart_rate_bpm: None,
         }))
-        .expect("publish metrics");
+        .expect("publish reading");
     match harness.next().body {
         ServiceEventBody::Metrics(metrics) => {
             assert_eq!(metrics.elapsed_s, 1.0, "the service owns the clock");
         }
         other => panic!("expected a metrics event, got {other:?}"),
+    }
+}
+
+#[test]
+fn a_stopped_snapshot_has_no_live_watts_beats_or_cadence() {
+    let mut harness = Harness::attach();
+    harness.send(SessionCommand::StartRecording);
+    harness.next();
+    harness
+        .inbox
+        .send(CoreMsg::SensorSample(SensorReading::Trainer {
+            power_watts: Some(248),
+            cadence_rpm: Some(91),
+            speed_kph: Some(31.4),
+            heart_rate_bpm: Some(142),
+        }))
+        .expect("sensor");
+    harness.next();
+
+    harness.tick(1);
+    harness.next();
+    // The statistics sample the tick published.
+    harness.next();
+
+    harness.send(SessionCommand::StopRecording);
+    assert_eq!(
+        harness.next().body,
+        ServiceEventBody::Recording(RecordingState::Stopped)
+    );
+    match harness.next().body {
+        ServiceEventBody::Snapshot(snapshot) => {
+            let metrics = snapshot
+                .metrics
+                .expect("the stopped snapshot keeps metrics");
+            assert_eq!(metrics.power_watts, None, "no stale watts");
+            assert_eq!(metrics.heart_rate_bpm, None, "no stale beats");
+            assert_eq!(metrics.cadence_rpm, None, "no stale cadence");
+            assert_eq!(metrics.speed_kph, None, "no stale speed");
+            assert_eq!(metrics.elapsed_s, 0.0);
+        }
+        other => panic!("expected the stopped snapshot, got {other:?}"),
     }
 }
 
@@ -308,4 +351,70 @@ fn a_sync_command_reaches_the_worker_only_after_attach() {
     );
 
     inbox.send(CoreMsg::Shutdown).expect("shutdown");
+}
+
+#[test]
+fn a_second_client_takes_over_and_the_first_is_detached() {
+    let (inbox, core) = mpsc::sync_channel(16);
+    thread::spawn(move || run_core(core, None));
+
+    let (tx_one, events_one) = mpsc::channel();
+    let (tx_two, events_two) = mpsc::channel();
+    for (id, tx) in [(1, tx_one), (2, tx_two)] {
+        inbox
+            .send(CoreMsg::Connected {
+                id,
+                tx,
+                attached: Arc::new(AtomicBool::new(false)),
+            })
+            .expect("connect");
+    }
+
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("first attach");
+    assert!(matches!(
+        events_one.recv_timeout(Duration::from_secs(2)),
+        Ok(UiEvent::ServiceEvent(ServiceEvent {
+            body: ServiceEventBody::Snapshot(_),
+            ..
+        }))
+    ));
+
+    inbox
+        .send(CoreMsg::Client {
+            id: 2,
+            command: Command::Attach,
+        })
+        .expect("second attach");
+    assert_eq!(
+        events_one
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the first client is told"),
+        UiEvent::Detached
+    );
+    assert!(matches!(
+        events_two.recv_timeout(Duration::from_secs(2)),
+        Ok(UiEvent::ServiceEvent(ServiceEvent {
+            body: ServiceEventBody::Snapshot(_),
+            ..
+        }))
+    ));
+    inbox.send(CoreMsg::Shutdown).expect("shutdown");
+}
+
+#[test]
+fn shutdown_detaches_every_attached_client() {
+    let harness = Harness::attach();
+    harness.inbox.send(CoreMsg::Shutdown).expect("shutdown");
+    assert_eq!(
+        harness
+            .events
+            .recv_timeout(Duration::from_secs(2))
+            .expect("the service ends the subscription"),
+        UiEvent::Detached
+    );
 }

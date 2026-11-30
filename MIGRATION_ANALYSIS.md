@@ -40,7 +40,7 @@ Checked models: `formalism/session.qnt`, `formalism/service_split.qnt`.
 | Upload status | None \| Loading \| Success \| Fail per service | re-read record from IDB before writing status | status from stale cached record |
 | Planned sync | stale/fresh + one today-workout selected | daily pull; break after first today workout | multiple today workouts selected |
 
-The BLE-device row covers two shapes. The trainer channel reconnects with bounded backoff after a dropout; a role link that drops goes to `Disconnected` and stays there, and the rider is told. An intentional disconnect is never retried for either.
+The BLE-device row covers two shapes. The trainer channel reconnects with bounded backoff after a dropout; a role link that drops goes to `Disconnected` and stays there, and the rider is told. An intentional disconnect is never retried for either. One pure reducer in `service/src/link.rs` owns both shapes (ADR-0004); the unused `auuki-ble::device` machine is deleted.
 
 **Liveness:** for every reachable state with the service alive, a heartbeat step is enabled regardless of UI attachment — checked structurally in `service_split.qnt`.
 

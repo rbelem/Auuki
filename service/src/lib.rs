@@ -5,6 +5,7 @@
 
 pub mod auth;
 mod controls;
+mod link;
 pub mod metrics;
 pub mod net;
 pub mod radio;
@@ -21,5 +22,5 @@ mod target;
 pub mod timer;
 
 pub use session::{
-    invariants_hold, transition, ControlMode, Effect, Event, Session, WatchStatus, WorkoutStatus,
+    invariants_hold, transition, Effect, Event, Session, WatchStatus, WorkoutStatus,
 };

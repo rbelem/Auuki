@@ -81,6 +81,7 @@ pub fn run_core_with_sync(
     let mut core = Core::new(paths, radio, sync);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {
+            core.shutdown();
             break;
         }
         core.handle(msg);

@@ -35,6 +35,22 @@ impl DeviceRole {
     pub fn from_services(profile: &crate::profile::ServiceProfile) -> Self {
         crate::profile::infer_role(profile)
     }
+
+    /// Whether this crate has a decoder for the role's input. A controller has
+    /// a codec that produces control messages; a role without one can be
+    /// discovered and labelled but not linked.
+    pub fn has_measurement_codec(self) -> bool {
+        match self {
+            Self::HeartRate
+            | Self::SpeedCadence
+            | Self::PowerMeter
+            | Self::SmO2
+            | Self::CoreTemp
+            | Self::OpenBikeControl
+            | Self::RaceController => true,
+            Self::Controllable | Self::Generic => false,
+        }
+    }
 }
 
 /// One device an adapter listed. `id` is the platform handle used to connect
@@ -87,19 +103,30 @@ pub enum SensorReading {
         cadence_rpm: Option<u32>,
         speed_kph: Option<f64>,
     },
-    /// A standalone power meter role link.
-    Power { watts: i32 },
+    /// A standalone power meter role link. CPS crank and wheel revolutions are
+    /// derived into cadence and speed at the boundary; either may be absent when
+    /// the meter does not report that counter.
+    Power {
+        watts: i32,
+        cadence_rpm: Option<u32>,
+        speed_kph: Option<f64>,
+    },
     /// A Moxy muscle-oxygen role link. SmO2 is a percentage; total haemoglobin is
-    /// the companion value the PWA graphs next to it.
+    /// the companion value the PWA graphs next to it. The previous sample is
+    /// decoded by the codec but deliberately not carried here: no view graphs it.
     SmO2 {
         sensor_count: u16,
         current_percent: f64,
-        previous_percent: f64,
         total_hemoglobin_gdl: f64,
     },
     /// A CORE body-temperature role link, in Celsius. Skin temperature is absent
-    /// when the frame does not carry it.
-    CoreTemp { core_c: f64, skin_c: Option<f64> },
+    /// when the frame does not carry it. Heart rate is the frame's own beats: a
+    /// lower-priority heart-rate source than a strap or the trainer.
+    CoreTemp {
+        core_c: f64,
+        skin_c: Option<f64>,
+        heart_rate_bpm: Option<u32>,
+    },
 }
 
 /// What a role link produced. Most roles produce a reading; a controller produces
@@ -139,7 +166,6 @@ impl From<crate::moxy::Smo2Measurement> for SensorReading {
         Self::SmO2 {
             sensor_count: measurement.sensor_count,
             current_percent: measurement.current_percent,
-            previous_percent: measurement.previous_percent,
             total_hemoglobin_gdl: measurement.total_hemoglobin_gdl,
         }
     }
@@ -150,6 +176,7 @@ impl From<crate::core_temp::CoreTempMeasurement> for SensorReading {
         Self::CoreTemp {
             core_c: measurement.core_c,
             skin_c: measurement.skin_c,
+            heart_rate_bpm: measurement.heart_rate_bpm.map(u32::from),
         }
     }
 }
@@ -203,6 +230,17 @@ impl core::fmt::Display for SourceError {
 }
 
 impl std::error::Error for SourceError {}
+
+/// Why a connection attempt ended without a link, or which service a device
+/// lacked. Reported by the radio; the service's link machine decides the status.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkError {
+    Timeout,
+    Refused,
+    AdapterUnavailable,
+    /// The device offered none of the services this crate can drive.
+    NoSupportedService,
+}
 
 /// Read side. Blocking on purpose: the service is a thread-per-role design, and a
 /// blocking call keeps async runtimes out of the session's way. Implementations

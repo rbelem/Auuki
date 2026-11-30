@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use auuki_ble::SensorReading;
 use auuki_protocol::Settings;
 use auuki_protocol::{
     Command, LapSummary, Metrics, RecordingState, Seq, ServiceEvent, ServiceEventBody,
@@ -80,8 +81,10 @@ impl Harness {
             .expect("send command");
     }
 
-    fn metrics(&self, metrics: Metrics) {
-        self.inbox.send(CoreMsg::Metrics(metrics)).expect("metrics");
+    fn sensor(&self, reading: SensorReading) {
+        self.inbox
+            .send(CoreMsg::SensorSample(reading))
+            .expect("sensor");
     }
 
     fn tick(&self, tick: u64) {
@@ -144,13 +147,12 @@ impl Harness {
     }
 }
 
-fn sample(power: i32, heart_rate: u32, cadence: u32) -> Metrics {
-    Metrics {
+fn sample(power: i32, heart_rate: u32, cadence: u32) -> SensorReading {
+    SensorReading::Trainer {
         power_watts: Some(power),
-        heart_rate_bpm: Some(heart_rate),
         cadence_rpm: Some(cadence),
         speed_kph: Some(36.0),
-        ..Metrics::default()
+        heart_rate_bpm: Some(heart_rate),
     }
 }
 
@@ -160,7 +162,7 @@ fn samples_and_a_lap_fill_every_statistic() {
     harness.start_recording();
 
     // Ten seconds at 200 W, 140 bpm and 88 rpm.
-    harness.metrics(sample(200, 140, 88));
+    harness.sensor(sample(200, 140, 88));
     for tick in 1..=10 {
         harness.tick(tick);
     }
@@ -189,7 +191,7 @@ fn samples_and_a_lap_fill_every_statistic() {
 
     // Three more seconds at 400 W and 150 bpm: the lap starts fresh, the whole
     // ride does not.
-    harness.metrics(sample(400, 150, 90));
+    harness.sensor(sample(400, 150, 90));
     for tick in 11..=13 {
         harness.tick(tick);
     }
@@ -217,7 +219,7 @@ fn gear_and_ftp_target_come_from_control_state_and_settings() {
         ..Settings::default()
     });
     harness.start_recording();
-    harness.metrics(sample(200, 140, 88));
+    harness.sensor(sample(200, 140, 88));
 
     harness.send(SessionCommand::SetTarget(Target::VirtualGear { gear: 7 }));
     harness.tick(1);

@@ -1,13 +1,11 @@
 //! Trainer radio for Auuki: a typed BLE device model, protocol codecs, and the
 //! seam where real power enters the service.
 //!
-//! Four layers, deliberately separate:
+//! Layers, deliberately separate:
 //!
-//! - [`device`]: the connection machine. Pure `transition(state, event) ->
-//!   (state, effects)`, ported from `src/ble/connectable.js` and the historical
-//!   fixes around it.
 //! - [`profile`]: which services a discovered device offers and which ones the
-//!   shell is allowed to set up.
+//!   shell is allowed to set up. Link status lives in the service's own
+//!   `link` machine (ticket #37); this crate decodes frames and drives a radio.
 //! - [`ftms`], [`fec`], [`cps`]: byte codecs for indoor bike data, trainer
 //!   pages and cycling power. Pure, no I/O, tested against frames taken from the
 //!   JavaScript reference.
@@ -23,8 +21,8 @@
 //!
 //! # What is verified here and what is not
 //!
-//! Verified offline: every codec against golden frames, the connection machine's
-//! invariants, the setup priority, and an end-to-end test that pushes decoded
+//! Verified offline: every codec against golden frames, the setup priority, and
+//! an end-to-end test that pushes decoded
 //! FTMS frames through the real session reducer (see `service/tests/live_power.rs`).
 //!
 //! Not verified: the `radio` feature with a physical trainer. It compiles on
@@ -47,7 +45,6 @@
 pub mod core_temp;
 pub mod cps;
 pub mod cscs;
-pub mod device;
 pub mod fec;
 pub mod ftms;
 pub mod hrs;
@@ -67,7 +64,6 @@ pub mod sensor_radio;
 
 mod reader;
 
-pub use device::{transition, DeviceEvent, DeviceState, Effect, LinkError};
 pub use open_bike_control::{ButtonAction, ButtonKind, ButtonMessage, ButtonState};
 pub use profile::{
     infer_role, plan_services, ControlService, ServiceKind, ServiceProfile, SetupPlan,
@@ -76,8 +72,8 @@ pub use race_controller::RaceControllerMessage;
 #[cfg(feature = "radio")]
 pub use sensor_radio::SensorRadio;
 pub use source::{
-    pump_samples, ControlMessage, DeviceInfo, DeviceRole, LinkEvent, PowerSample, PowerSampler,
-    PowerSource, SensorReading, SimulatedPowerSource, SourceError, TrainerControl,
+    pump_samples, ControlMessage, DeviceInfo, DeviceRole, LinkError, LinkEvent, PowerSample,
+    PowerSampler, PowerSource, SensorReading, SimulatedPowerSource, SourceError, TrainerControl,
 };
 pub use target::{encode_target, request_control, SimulationParameters, TrainerTarget};
 

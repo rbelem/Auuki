@@ -4,10 +4,11 @@
 use std::fmt::Debug;
 
 use auuki_protocol::{
-    Command, ControlMode, ControlState, DeviceState, DeviceStatus, LapSummary, Metrics,
-    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, ServiceSync, SessionCommand,
-    SessionSnapshot, Settings, SettingsPatch, SyncAuthState, SyncCommand, SyncService,
-    SyncSnapshot, SyncUploadState, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
+    Command, ControlMode, ControlState, DeviceRejectReason, DeviceRole, DeviceState, DeviceStatus,
+    LapSummary, Metrics, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
+    ServiceSync, SessionCommand, SessionSnapshot, Settings, SettingsPatch, SyncAuthState,
+    SyncCommand, SyncService, SyncSnapshot, SyncUploadState, Target, Theme, TileSelection, UiEvent,
+    Units, WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -110,6 +111,11 @@ fn every_event_body_round_trips() {
             name: Some("KICKR CORE 8A2F".to_owned()),
             devices: vec![],
         }),
+        ServiceEventBody::DeviceRejected {
+            id: "AA:BB:CC:DD:EE:FF".to_owned(),
+            role: DeviceRole::Generic,
+            reason: DeviceRejectReason::NoCodec,
+        },
         ServiceEventBody::Control(ControlState {
             target: Some(Target::VirtualGear { gear: 7 }),
             locked: true,

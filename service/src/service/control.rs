@@ -6,8 +6,7 @@
 //! control point.
 
 use crate::radio::RadioRequest;
-use crate::rpc::{ControlState, ServiceEventBody, Target};
-use crate::session::ControlMode;
+use crate::rpc::{ControlMode, ControlState, ServiceEventBody, Target};
 
 use super::Core;
 
@@ -43,14 +42,11 @@ impl Core {
         self.publish(ServiceEventBody::Control(self.control));
     }
 
-    /// Apply a mode the reducer chose. The reducer carries the slope for SIM; ERG
-    /// and resistance have no amount in the effect, so an existing target of that
-    /// mode is re-sent and a missing one is left to the rider.
+    /// Enter a mode the reducer selected without an amount. ERG and resistance
+    /// keep the target already held when it belongs to that mode; a slope step
+    /// carries its amount through `Effect::SetControlTarget` instead.
     pub(super) fn apply_control_mode(&mut self, mode: ControlMode) {
         let target = match mode {
-            ControlMode::Sim => Target::Sim {
-                grade_pct: self.session.slope_target as f32,
-            },
             ControlMode::Erg => match self.control.target {
                 Some(target @ Target::Erg { .. }) => target,
                 _ => return,
@@ -59,7 +55,7 @@ impl Core {
                 Some(target @ Target::Resistance { .. }) => target,
                 _ => return,
             },
-            ControlMode::VirtualGear => return,
+            ControlMode::Sim | ControlMode::VirtualGear => return,
         };
         self.set_control_target(target);
     }
