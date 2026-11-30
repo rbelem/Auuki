@@ -14,6 +14,9 @@ become enums + pure transition functions; in Quint they become checkable models.
 - `session.qnt` — watch/recording session, workout status, auto-start and
   auto-pause counters, control-mode precedence. Encodes the bugs from commits
   `443c7f7`, `1c89d44`, `ac0ec21` as invariants.
+- `sync.qnt` — per-service cloud sync: auth and upload states, rate-limit queue
+  retention, and the FIT generation a send reads. Encodes the upload-race fix
+  (`dbe6bc8`) as `sentNeverAhead`.
 - `service_split.qnt` — UI ↔ persistent service. UI actions (attach, detach,
   crash, resync, deliver) must not mutate authoritative service state; service
   state is monotonic; liveness is structural (a heartbeat is always enabled
@@ -37,6 +40,7 @@ bash formalism/verify.sh
 | session | step (20 steps, 500 samples) | 7 invariants | PASS — no violation |
 | service_split | step (20 steps, 1000 samples) | committedMonotonic, absentUIOwnsNothing, queueBounded | PASS |
 | service_split | uiStep (20 steps, 500 samples) | uiStepDoesNotMutateService | PASS |
+| sync | step (20 steps, 1000 samples) | 5 auth/upload/queue invariants | PASS |
 
 ### Counterexample found and fixed during modeling
 

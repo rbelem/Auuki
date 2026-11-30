@@ -23,6 +23,13 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub mod sync;
+
+// Additive re-exports for the cloud-sync slice. No existing wire name changes.
+pub use sync::{
+    DownloadedActivity, ServiceSync, SyncAuthState, SyncService, SyncSnapshot, SyncUploadState,
+};
+
 /// Environment variable that names the token file. The service writes it; the UI reads it.
 /// On Android the host sets it to the app's private files directory before the library starts.
 pub const TOKEN_PATH_ENV: &str = "AUUKI_TOKEN_PATH";
