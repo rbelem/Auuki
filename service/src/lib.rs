@@ -9,11 +9,15 @@ pub mod metrics;
 pub mod net;
 pub mod radio;
 pub mod restore;
+pub mod ride;
 pub mod rpc;
 pub mod service;
 pub mod session;
+pub mod settings;
 pub mod state;
+pub mod stats;
 pub mod sync;
+mod target;
 pub mod timer;
 
 pub use session::{

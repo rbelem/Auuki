@@ -216,10 +216,10 @@ pub struct Summary {
     pub laps: u16,
     pub avg_power: u16,
     pub max_power: u16,
-    pub avg_cadence: u8,
-    pub max_cadence: u8,
-    pub avg_heart_rate: u8,
-    pub max_heart_rate: u8,
+    pub avg_cadence: Option<u8>,
+    pub max_cadence: Option<u8>,
+    pub avg_heart_rate: Option<u8>,
+    pub max_heart_rate: Option<u8>,
     pub avg_speed: Option<f64>,
     pub max_speed: Option<f64>,
     pub distance: Option<f64>,
@@ -427,12 +427,12 @@ impl Counts {
         self.max = self.max.max(value);
     }
 
-    fn mean(&self) -> u8 {
-        self.sum.checked_div(self.count).unwrap_or(0) as u8
+    fn mean(&self) -> Option<u8> {
+        (self.count > 0).then(|| (self.sum / self.count) as u8)
     }
 
-    fn max(&self) -> u8 {
-        self.max as u8
+    fn max(&self) -> Option<u8> {
+        (self.count > 0).then_some(self.max as u8)
     }
 }
 
@@ -490,6 +490,74 @@ mod tests {
         assert_eq!(activity.laps()[0].end, at(20));
         assert_eq!(activity.laps()[0].timer, 10);
         assert!(activity.invariants_hold());
+    }
+
+    /// A ride with no strap and no cadence sensor has no average or maximum for
+    /// either, and the FIT session writes the invalid sentinel, not zero.
+    #[test]
+    fn absent_sensor_averages_stay_absent_in_the_summary_and_file() {
+        let mut recording = Recording::start(at(0));
+        recording.record(
+            at(1),
+            Sample {
+                power: 200,
+                ..Sample::default()
+            },
+        );
+        recording.stop(at(2));
+
+        let activity = recording.finish();
+        let summary = activity.summary();
+        assert_eq!(summary.avg_heart_rate, None);
+        assert_eq!(summary.max_heart_rate, None);
+        assert_eq!(summary.avg_cadence, None);
+        assert_eq!(summary.max_cadence, None);
+        assert_eq!(summary.avg_power, 200);
+
+        let file = crate::decode::decode(&activity.encode()).expect("the file decodes");
+        let session = file
+            .records
+            .iter()
+            .find(|record| record.global == crate::messages::GLOBAL_SESSION)
+            .expect("session");
+        for field in [16u8, 17, 18, 19] {
+            assert_eq!(
+                session.raw(field),
+                Some(&[0xFF][..]),
+                "field {field} must use the invalid sentinel"
+            );
+        }
+    }
+
+    /// A strap and a cadence sensor that did report keep their real averages.
+    #[test]
+    fn reported_sensor_averages_are_written() {
+        let mut recording = Recording::start(at(0));
+        recording.record(
+            at(1),
+            Sample {
+                power: 200,
+                cadence: Some(90),
+                heart_rate: Some(150),
+                ..Sample::default()
+            },
+        );
+        recording.record(
+            at(2),
+            Sample {
+                power: 220,
+                cadence: Some(94),
+                heart_rate: Some(154),
+                ..Sample::default()
+            },
+        );
+        recording.stop(at(3));
+
+        let summary = recording.finish().summary();
+        assert_eq!(summary.avg_heart_rate, Some(152));
+        assert_eq!(summary.max_heart_rate, Some(154));
+        assert_eq!(summary.avg_cadence, Some(92));
+        assert_eq!(summary.max_cadence, Some(94));
     }
 
     /// The paused span is subtracted only where it overlaps the lap.

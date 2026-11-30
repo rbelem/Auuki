@@ -4,9 +4,9 @@
 use std::fmt::Debug;
 
 use auuki_protocol::{
-    Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Target,
-    UiEvent, WorkoutState,
+    Command, ControlMode, ControlState, DeviceState, DeviceStatus, LapSummary, Metrics,
+    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
+    Target, UiEvent, WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -61,6 +61,16 @@ fn every_event_body_round_trips() {
             },
             elapsed_s: 754.0,
             metrics: None,
+            laps: vec![LapSummary {
+                index: 0,
+                elapsed_s: 120.0,
+                power_avg_watts: Some(210),
+                power_max_watts: Some(330),
+                heart_rate_avg_bpm: Some(140),
+                heart_rate_max_bpm: Some(155),
+                cadence_avg_rpm: Some(90),
+                cadence_max_rpm: Some(98),
+            }],
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),
@@ -85,7 +95,34 @@ fn every_event_body_round_trips() {
             distance_km: Some(7.51),
             slope_pct: Some(3.5),
             elapsed_s: 120.0,
+            power_3s_watts: Some(246),
+            power_lap_avg_watts: Some(240),
+            power_avg_watts: Some(235),
+            power_max_watts: Some(410),
+            heart_rate_lap_avg_bpm: Some(140),
+            heart_rate_avg_bpm: Some(138),
+            heart_rate_max_bpm: Some(161),
+            cadence_lap_avg_rpm: Some(89),
+            cadence_avg_rpm: Some(88),
+            cadence_max_rpm: Some(101),
+            interval_s: 45.0,
+            energy_kcal: Some(128.0),
+            gear: Some(7),
+            target_ftp_percent: Some(95.0),
         }),
+        ServiceEventBody::Lap(LapSummary {
+            index: 1,
+            elapsed_s: 60.0,
+            power_avg_watts: Some(200),
+            power_max_watts: Some(250),
+            heart_rate_avg_bpm: Some(140),
+            heart_rate_max_bpm: Some(150),
+            cadence_avg_rpm: Some(88),
+            cadence_max_rpm: Some(92),
+        }),
+        ServiceEventBody::Error {
+            message: "trainer cannot express resistance".to_owned(),
+        },
     ];
     for (index, body) in bodies.into_iter().enumerate() {
         round_trip(UiEvent::ServiceEvent(ServiceEvent {
@@ -146,6 +183,20 @@ fn metrics_round_trip_and_keep_their_wire_names() {
         distance_km: Some(7.51),
         slope_pct: Some(3.5),
         elapsed_s: 120.0,
+        power_3s_watts: Some(246),
+        power_lap_avg_watts: Some(240),
+        power_avg_watts: Some(235),
+        power_max_watts: Some(410),
+        heart_rate_lap_avg_bpm: Some(140),
+        heart_rate_avg_bpm: Some(138),
+        heart_rate_max_bpm: Some(161),
+        cadence_lap_avg_rpm: Some(89),
+        cadence_avg_rpm: Some(88),
+        cadence_max_rpm: Some(101),
+        interval_s: 45.0,
+        energy_kcal: Some(128.0),
+        gear: Some(7),
+        target_ftp_percent: Some(95.0),
     };
     round_trip(metrics);
     assert_eq!(
@@ -162,7 +213,21 @@ fn metrics_round_trip_and_keep_their_wire_names() {
                 "skin_temp_c": 38.47,
                 "distance_km": 7.51,
                 "slope_pct": 3.5,
-                "elapsed_s": 120.0
+                "elapsed_s": 120.0,
+                "power_3s_watts": 246,
+                "power_lap_avg_watts": 240,
+                "power_avg_watts": 235,
+                "power_max_watts": 410,
+                "heart_rate_lap_avg_bpm": 140,
+                "heart_rate_avg_bpm": 138,
+                "heart_rate_max_bpm": 161,
+                "cadence_lap_avg_rpm": 89,
+                "cadence_avg_rpm": 88,
+                "cadence_max_rpm": 101,
+                "interval_s": 45.0,
+                "energy_kcal": 128.0,
+                "gear": 7,
+                "target_ftp_percent": 95.0
             }
         })
     );

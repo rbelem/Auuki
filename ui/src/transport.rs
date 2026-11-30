@@ -51,6 +51,10 @@ pub fn read_token(port: u16) -> Option<String> {
 }
 
 /// One message from the reader thread.
+// One decoded frame is a few hundred bytes and lives only until the view applies
+// it, so the size difference between an event and a failure is not worth an
+// allocation per frame.
+#[allow(clippy::large_enum_variant)]
 pub enum Incoming {
     /// A decoded service event.
     Event(ServiceEvent),

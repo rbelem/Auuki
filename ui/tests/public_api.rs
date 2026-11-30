@@ -82,6 +82,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
         },
         elapsed_s: 754.0,
         metrics: None,
+        laps: Vec::new(),
     };
     let json = serde_json::to_string(&snapshot).expect("serialize snapshot");
     let back: SessionSnapshot = serde_json::from_str(&json).expect("deserialize snapshot");

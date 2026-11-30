@@ -9,6 +9,7 @@
 //! answers scan and connect commands with an empty list and a disconnected device.
 
 //!      AUUKI_TOKEN_PATH=<file> overrides where the loopback token is written.
+//!      AUUKI_FTP_WATTS=<watts> sets FTP until the settings document (#34) lands.
 
 use std::net::TcpListener;
 use std::path::PathBuf;
@@ -17,7 +18,8 @@ use std::sync::{mpsc, Arc};
 
 use auuki_service::auth::{token_path, AuthToken};
 use auuki_service::net::spawn_acceptor;
-use auuki_service::service::{run_core_with, CoreMsg, Paths};
+use auuki_service::service::{run_core_with_settings, CoreMsg, Paths};
+use auuki_service::settings::Settings;
 use auuki_service::timer::spawn_timer;
 
 const DEFAULT_PORT: u16 = 41873;
@@ -40,6 +42,13 @@ fn main() {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
         ),
+    };
+    // Until #34 loads the settings document, the standalone binary takes FTP from
+    // the environment and leaves every FTP-relative value absent otherwise.
+    let settings = Settings {
+        ftp_watts: std::env::var("AUUKI_FTP_WATTS")
+            .ok()
+            .and_then(|watts| watts.parse().ok()),
     };
 
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| {
@@ -76,5 +85,5 @@ fn main() {
     );
     drop(inbox);
 
-    run_core_with(core, paths, radio);
+    run_core_with_settings(core, paths, radio, settings);
 }

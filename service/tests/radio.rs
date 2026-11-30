@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{PowerSample, SourceError};
+use auuki_ble::{PowerSample, SourceError, TrainerTarget};
 use auuki_protocol::{
     Command, DeviceInfo, DeviceRole, DeviceStatus, RecordingState, Seq, ServiceEvent,
     ServiceEventBody, SessionCommand, UiEvent, WorkoutState,
@@ -60,6 +60,10 @@ impl Radio for Scripted {
         } else {
             self.polls.remove(0)
         }
+    }
+
+    fn set_target(&mut self, _target: TrainerTarget) -> Result<(), SourceError> {
+        Ok(())
     }
 
     fn close(&mut self, reason: Disconnect) {

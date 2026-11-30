@@ -11,9 +11,12 @@ use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 
-use auuki_fit::{decode, verify};
-use auuki_protocol::{Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
-use auuki_service::service::{run_core_with, CoreMsg, Paths};
+use auuki_fit::{decode, verify, DecodedFile};
+use auuki_protocol::{
+    Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, Target, UiEvent,
+};
+use auuki_service::service::{run_core_with, run_core_with_settings, CoreMsg, Paths};
+use auuki_service::settings::Settings;
 
 const GLOBAL_RECORD: u16 = 20;
 const GLOBAL_SESSION: u16 = 18;
@@ -307,4 +310,254 @@ fn a_lap_command_splits_the_recording() {
     );
 
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// A minimal ride through the real core, for the tickets that changed what the
+/// FIT file carries. The channel is rendezvous, so the final tick is a barrier:
+/// the stop has been handled and the file written before it returns.
+struct RideHarness {
+    inbox: mpsc::SyncSender<CoreMsg>,
+    path: PathBuf,
+    dir: PathBuf,
+    /// Kept alive so the core's publishes do not drop the subscriber.
+    _events: mpsc::Receiver<UiEvent>,
+}
+
+impl RideHarness {
+    fn start(name: &str) -> Self {
+        Self::start_with_settings(name, Settings::default())
+    }
+
+    fn start_with_settings(name: &str, settings: Settings) -> Self {
+        let dir = scratch_dir(name);
+        let path = dir.join("ride.fit");
+        let (inbox, core) = mpsc::sync_channel(0);
+        let core_path = path.clone();
+        thread::spawn(move || {
+            run_core_with_settings(
+                core,
+                Paths {
+                    state: None,
+                    fit: Some(core_path),
+                },
+                None,
+                settings,
+            )
+        });
+
+        let (tx, events) = mpsc::channel::<UiEvent>();
+        inbox
+            .send(CoreMsg::Connected {
+                id: 1,
+                tx,
+                attached: Arc::new(AtomicBool::new(false)),
+            })
+            .expect("connect");
+        inbox
+            .send(CoreMsg::Client {
+                id: 1,
+                command: Command::Attach,
+            })
+            .expect("attach");
+        Self {
+            inbox,
+            path,
+            dir,
+            _events: events,
+        }
+    }
+
+    fn send(&self, command: SessionCommand) {
+        self.inbox
+            .send(CoreMsg::Client {
+                id: 1,
+                command: Command::SendCommand(command),
+            })
+            .expect("send command");
+    }
+
+    fn metrics(&self, metrics: Metrics) {
+        self.inbox.send(CoreMsg::Metrics(metrics)).expect("metrics");
+    }
+
+    fn sensor(&self, reading: auuki_ble::SensorReading) {
+        self.inbox
+            .send(CoreMsg::SensorSample(reading))
+            .expect("sensor");
+    }
+
+    fn tick(&self, tick: u64) {
+        self.inbox.send(CoreMsg::Tick { tick }).expect("tick");
+    }
+
+    fn ride(&self, drive: impl FnOnce(&Self)) -> DecodedFile {
+        self.send(SessionCommand::StartRecording);
+        drive(self);
+        self.send(SessionCommand::StopRecording);
+        self.tick(9_999);
+
+        let bytes = std::fs::read(&self.path).expect("the core wrote the activity");
+        verify(&bytes).expect("header crc, data size and file crc are valid");
+        decode(&bytes).expect("the file decodes")
+    }
+}
+
+impl Drop for RideHarness {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.dir).ok();
+    }
+}
+
+fn records(file: &DecodedFile) -> Vec<&auuki_fit::DecodedRecord> {
+    file.records
+        .iter()
+        .filter(|record| record.global == GLOBAL_RECORD)
+        .collect()
+}
+
+fn session(file: &DecodedFile) -> &auuki_fit::DecodedRecord {
+    file.records
+        .iter()
+        .find(|record| record.global == GLOBAL_SESSION)
+        .expect("session")
+}
+
+/// A power-meter ride records the meter's watts, not the trainer reducer's zero.
+#[test]
+fn a_power_meter_ride_records_the_meters_watts() {
+    let harness = RideHarness::start("meter-power");
+    let file = harness.ride(|harness| {
+        harness.sensor(auuki_ble::SensorReading::Power { watts: 260 });
+        for tick in 1..=3 {
+            harness.tick(tick);
+        }
+    });
+
+    let records = records(&file);
+    assert_eq!(records.len(), 3);
+    assert!(
+        records.iter().all(|record| record.u16(7) == Some(260)),
+        "every record carries the meter's watts"
+    );
+    assert_eq!(session(&file).u16(20), Some(260), "session average power");
+}
+
+/// Distance comes from the resolved speed through the real core and increases
+/// with each sample.
+#[test]
+fn a_ride_records_integrated_distance() {
+    let harness = RideHarness::start("distance");
+    let file = harness.ride(|harness| {
+        harness.metrics(Metrics {
+            speed_kph: Some(36.0),
+            ..Metrics::default()
+        });
+        for tick in 1..=3 {
+            harness.tick(tick);
+        }
+    });
+
+    let distance: Vec<u32> = records(&file)
+        .iter()
+        .filter_map(|record| record.u32(5))
+        .collect();
+    // 10 m/s from a standing start: (0+10)/2, then 10, then 10 metres. FIT
+    // writes centimetres.
+    assert_eq!(distance, vec![500, 1_500, 2_500]);
+    assert!(
+        distance.windows(2).all(|pair| pair[1] > pair[0]),
+        "distance must increase monotonically"
+    );
+    assert_eq!(session(&file).u32(9), Some(2_500));
+}
+
+/// A slope target reaches the record as a grade and moves the altitude.
+#[test]
+fn a_slope_ride_records_grade_and_altitude() {
+    let harness = RideHarness::start("slope");
+    let file = harness.ride(|harness| {
+        harness.send(SessionCommand::SetTarget(Target::Sim { grade_pct: 4.0 }));
+        harness.metrics(Metrics {
+            speed_kph: Some(36.0),
+            ..Metrics::default()
+        });
+        for tick in 1..=3 {
+            harness.tick(tick);
+        }
+    });
+
+    let records = records(&file);
+    assert!(
+        records
+            .iter()
+            .all(|record| record.raw(9) == Some(&[0x90, 0x01][..])),
+        "4 percent is grade 400, little-endian"
+    );
+    let altitude: Vec<u16> = records.iter().filter_map(|record| record.u16(2)).collect();
+    assert_eq!(altitude.len(), 3);
+    assert!(
+        altitude.windows(2).all(|pair| pair[1] > pair[0]),
+        "climbing 4 percent must raise altitude: {altitude:?}"
+    );
+}
+
+/// A ride with no strap and no cadence sensor writes the invalid sentinel for
+/// both averages and maxima, not zero.
+#[test]
+fn absent_heart_rate_and_cadence_write_the_invalid_sentinel() {
+    let harness = RideHarness::start("absent-sensors");
+    let file = harness.ride(|harness| {
+        harness.metrics(Metrics {
+            power_watts: Some(200),
+            ..Metrics::default()
+        });
+        for tick in 1..=3 {
+            harness.tick(tick);
+        }
+    });
+
+    let session = session(&file);
+    for field in [16u8, 17, 18, 19] {
+        assert_eq!(
+            session.raw(field),
+            Some(&[0xFF][..]),
+            "field {field} must be absent, not zero"
+        );
+    }
+    assert_eq!(session.u16(20), Some(200), "power was still recorded");
+}
+
+/// The FIT session carries threshold power only when FTP is configured.
+#[test]
+fn configured_ftp_sets_the_session_threshold_power() {
+    let harness = RideHarness::start_with_settings(
+        "ftp",
+        Settings {
+            ftp_watts: Some(250),
+        },
+    );
+    let file = harness.ride(|harness| {
+        harness.metrics(Metrics {
+            power_watts: Some(200),
+            ..Metrics::default()
+        });
+        harness.tick(1);
+    });
+
+    assert_eq!(session(&file).u16(45), Some(250));
+}
+
+/// Without FTP the threshold field is absent, not zero.
+#[test]
+fn missing_ftp_leaves_threshold_power_absent() {
+    let harness = RideHarness::start("no-ftp");
+    let file = harness.ride(|harness| {
+        harness.metrics(Metrics {
+            power_watts: Some(200),
+            ..Metrics::default()
+        });
+        harness.tick(1);
+    });
+
+    assert_eq!(session(&file).raw(45), Some(&[0xFF, 0xFF][..]));
 }

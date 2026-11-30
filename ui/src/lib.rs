@@ -364,6 +364,12 @@ impl State {
                 self.session.elapsed_s = metrics.elapsed_s;
                 self.session.metrics = Some(metrics);
             }
+            // A closed lap reaches the wire now; the Home lap counters that read it
+            // land with the advanced-metrics UI ticket.
+            ServiceEventBody::Lap(_) => {}
+            // A trainer refusal is shown by the control ticket; keep the view
+            // compiling against the additive wire event.
+            ServiceEventBody::Error { .. } => {}
         }
     }
 }
@@ -474,6 +480,7 @@ pub fn attached(s: &mut State) {
                 target: Some(Target::Erg { watts: 180 }),
             },
             elapsed_s: 754.0,
+            laps: Vec::new(),
             metrics: Some(Metrics {
                 power_watts: Some(179),
                 cadence_rpm: Some(82),

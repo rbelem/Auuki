@@ -126,6 +126,14 @@ pub enum ServiceEventBody {
     },
     /// The latest live ride metrics, as one coherent sample.
     Metrics(Metrics),
+    /// A lap closed by the rider or a controller. Carries the index and summary so
+    /// a view can announce it without waiting for the next snapshot.
+    Lap(LapSummary),
+    /// The trainer refused a control write. The rider can see it instead of the
+    /// command vanishing.
+    Error {
+        message: String,
+    },
     /// What the adapter saw on the last scan. An empty list is a real answer.
     Devices(Vec<DeviceInfo>),
 }
@@ -137,6 +145,7 @@ pub enum ServiceEventBody {
 /// Units are in the field names. The service converts from sensor units (m/s, m) once, so a
 /// view only formats for display.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Metrics {
     pub power_watts: Option<i32>,
     pub cadence_rpm: Option<u32>,
@@ -153,6 +162,43 @@ pub struct Metrics {
     pub distance_km: Option<f64>,
     pub slope_pct: Option<f64>,
     pub elapsed_s: f64,
+    /// Mean of the last three power samples.
+    pub power_3s_watts: Option<i32>,
+    /// Mean and maximum power over the open lap.
+    pub power_lap_avg_watts: Option<i32>,
+    pub power_avg_watts: Option<i32>,
+    pub power_max_watts: Option<i32>,
+    /// Lap and recording-wide heart rate.
+    pub heart_rate_lap_avg_bpm: Option<u32>,
+    pub heart_rate_avg_bpm: Option<u32>,
+    pub heart_rate_max_bpm: Option<u32>,
+    /// Lap and recording-wide cadence.
+    pub cadence_lap_avg_rpm: Option<u32>,
+    pub cadence_avg_rpm: Option<u32>,
+    pub cadence_max_rpm: Option<u32>,
+    /// Seconds in the current workout interval.
+    pub interval_s: f64,
+    /// Energy from power and moving time, the same value the FIT session writes.
+    pub energy_kcal: Option<f64>,
+    /// The OBC-reported virtual gear, only while a gear target is active.
+    pub gear: Option<u8>,
+    /// The active ERG target as a percentage of FTP, absent until FTP is set.
+    pub target_ftp_percent: Option<f64>,
+}
+
+/// A closed lap, with the numbers a view and a FIT consumer share.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LapSummary {
+    /// Zero-based index of the lap in this recording.
+    pub index: u16,
+    /// Moving seconds in the lap.
+    pub elapsed_s: f64,
+    pub power_avg_watts: Option<i32>,
+    pub power_max_watts: Option<i32>,
+    pub heart_rate_avg_bpm: Option<u32>,
+    pub heart_rate_max_bpm: Option<u32>,
+    pub cadence_avg_rpm: Option<u32>,
+    pub cadence_max_rpm: Option<u32>,
 }
 
 /// Everything the view draws. Only the service writes it.
@@ -166,6 +212,9 @@ pub struct SessionSnapshot {
     pub elapsed_s: f64,
     /// The last metrics sample, or `None` before the service has one.
     pub metrics: Option<Metrics>,
+    /// Every lap closed in the open recording, so a reattach recovers them.
+    #[serde(default)]
+    pub laps: Vec<LapSummary>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".

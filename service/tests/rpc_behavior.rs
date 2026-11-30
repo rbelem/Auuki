@@ -104,6 +104,8 @@ fn a_tick_counts_seconds_and_stop_republishes_the_reset_snapshot() {
         harness.next().body,
         ServiceEventBody::Tick { elapsed_s: 1.0 }
     );
+    // The 1 Hz statistics sample follows the clock.
+    assert!(matches!(harness.next().body, ServiceEventBody::Metrics(_)));
 
     harness.send(SessionCommand::StopRecording);
     assert_eq!(
@@ -127,8 +129,6 @@ fn a_published_metrics_sample_reaches_clients_and_the_next_snapshot() {
         cadence_rpm: Some(91),
         speed_kph: Some(31.4),
         heart_rate_bpm: Some(142),
-        distance_km: Some(7.51),
-        slope_pct: Some(3.5),
         elapsed_s: 0.0,
         ..Metrics::default()
     };
@@ -164,6 +164,8 @@ fn a_metrics_sample_takes_its_elapsed_time_from_the_service_clock() {
     harness.send(SessionCommand::StartRecording);
     harness.next();
     harness.tick(1);
+    harness.next();
+    // Drain the statistics sample the tick published.
     harness.next();
 
     harness
