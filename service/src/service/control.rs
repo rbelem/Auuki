@@ -19,11 +19,28 @@ impl Core {
         if self.control.target == Some(target) {
             return;
         }
+        // The lock blocks a mode change, not a change of amount inside the
+        // active mode. A controller cannot bypass the rider's lock either.
+        if self.control.locked && self.control.target.map(|held| held.mode()) != Some(target.mode())
+        {
+            return;
+        }
         self.control = ControlState {
             target: Some(target),
+            locked: self.control.locked,
         };
         self.publish(ServiceEventBody::Control(self.control));
         self.send_target(target);
+    }
+
+    /// Lock or unlock mode selection. Only a change is published, so a repeated
+    /// request does not churn the event stream.
+    pub(super) fn set_control_lock(&mut self, locked: bool) {
+        if self.control.locked == locked {
+            return;
+        }
+        self.control.locked = locked;
+        self.publish(ServiceEventBody::Control(self.control));
     }
 
     /// Apply a mode the reducer chose. The reducer carries the slope for SIM; ERG

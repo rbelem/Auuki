@@ -36,7 +36,7 @@ use std::net::SocketAddr;
 
 use protocol::{
     Command, DeviceInfo, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, SessionSnapshot,
+    SessionCommand, SessionSnapshot, Target,
 };
 use rune::{AppSpec, Cx, El, Tx, Waker, col};
 use transport::{Incoming, Transport};
@@ -47,6 +47,30 @@ const OUTBOX_LIMIT: usize = 64;
 
 /// Seconds between reconnect attempts after a failure.
 const RETRY_AFTER: f64 = 1.0;
+
+/// The ERG target the first stepper press starts from.
+pub(crate) const DEFAULT_WATTS: u16 = 180;
+
+/// The last target the rider held in each mode. ControlState carries only the
+/// active target, so switching ERG -> RESISTANCE -> ERG must return to the watts
+/// the rider last chose rather than to zero. View-local by design: the service
+/// owns the active target, and a fresh UI starts from the design defaults.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TargetMemory {
+    pub(crate) erg_watts: u16,
+    pub(crate) resistance_level: u8,
+    pub(crate) slope_pct: f32,
+}
+
+impl Default for TargetMemory {
+    fn default() -> Self {
+        Self {
+            erg_watts: DEFAULT_WATTS,
+            resistance_level: 0,
+            slope_pct: 0.0,
+        }
+    }
+}
 
 /// The three top-level screens. `Default` is the screen the app opens on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -117,6 +141,8 @@ pub struct State {
     pub(crate) small_stat: usize,
     /// Indices into each big tile's z-stack. View-local.
     pub(crate) tile_stack: [usize; 4],
+    /// The last target held in each mode, so switching back restores it.
+    pub(crate) target_memory: TargetMemory,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -143,6 +169,7 @@ impl Default for State {
             screen: Screen::Home,
             small_stat: 0,
             tile_stack: [0; 4],
+            target_memory: TargetMemory::default(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -157,6 +184,25 @@ impl State {
             self.outbox.remove(0);
         }
         self.outbox.push(Command::SendCommand(command));
+    }
+
+    /// Send a target and remember it for its mode, so the next switch back to that
+    /// mode restores the rider's last value.
+    pub(crate) fn request_target(&mut self, target: Target) {
+        self.remember_target(target);
+        self.send(SessionCommand::SetTarget(target));
+    }
+
+    /// Record the value a mode should restore. A target the service reports (a
+    /// controller press, another client) updates the memory too.
+    pub(crate) fn remember_target(&mut self, target: Target) {
+        match target {
+            Target::Erg { watts } => self.target_memory.erg_watts = watts,
+            Target::Resistance { level } => self.target_memory.resistance_level = level,
+            Target::Sim { grade_pct } => self.target_memory.slope_pct = grade_pct,
+            // Virtual gear is an OBC display value, not a target to restore.
+            Target::VirtualGear { .. } => {}
+        }
     }
 
     /// True once the service answered on the current connection.
@@ -348,6 +394,9 @@ impl State {
         match event.body {
             ServiceEventBody::Snapshot(snapshot) => {
                 self.session = snapshot;
+                if let Some(target) = self.session.control.target {
+                    self.remember_target(target);
+                }
                 self.needs_resync = false;
                 self.resync_in_flight = false;
             }
@@ -356,7 +405,12 @@ impl State {
             ServiceEventBody::Device(state) => self.session.device = state,
             // What the last scan saw. The Home switch picks its candidate from here.
             ServiceEventBody::Devices(devices) => self.devices = devices,
-            ServiceEventBody::Control(state) => self.session.control = state,
+            ServiceEventBody::Control(state) => {
+                if let Some(target) = state.target {
+                    self.remember_target(target);
+                }
+                self.session.control = state;
+            }
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
             // A metrics sample carries the service's clock with it, so the tiles and the
             // elapsed tile stay on the same authoritative time.
@@ -478,6 +532,7 @@ pub fn attached(s: &mut State) {
             workout: WorkoutState::Started,
             control: ControlState {
                 target: Some(Target::Erg { watts: 180 }),
+                locked: false,
             },
             elapsed_s: 754.0,
             laps: Vec::new(),
@@ -489,6 +544,20 @@ pub fn attached(s: &mut State) {
                 distance_km: Some(13.78),
                 slope_pct: Some(2.1),
                 elapsed_s: 754.0,
+                power_3s_watts: Some(182),
+                power_lap_avg_watts: Some(190),
+                power_avg_watts: Some(181),
+                power_max_watts: Some(310),
+                heart_rate_lap_avg_bpm: Some(118),
+                heart_rate_avg_bpm: Some(115),
+                heart_rate_max_bpm: Some(131),
+                cadence_lap_avg_rpm: Some(84),
+                cadence_avg_rpm: Some(82),
+                cadence_max_rpm: Some(96),
+                interval_s: 348.0,
+                energy_kcal: Some(425.0),
+                gear: Some(4),
+                target_ftp_percent: Some(72.0),
                 ..Metrics::default()
             }),
         }),

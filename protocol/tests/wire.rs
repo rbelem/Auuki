@@ -40,6 +40,7 @@ fn every_command_round_trips() {
         SessionCommand::ConnectDevice,
         SessionCommand::DisconnectDevice,
         SessionCommand::SetTarget(Target::Sim { grade_pct: 4.5 }),
+        SessionCommand::SetControlLock { locked: true },
     ] {
         round_trip(Command::SendCommand(command));
     }
@@ -58,6 +59,7 @@ fn every_event_body_round_trips() {
             workout: WorkoutState::Started,
             control: ControlState {
                 target: Some(Target::Sim { grade_pct: 4.5 }),
+                locked: false,
             },
             elapsed_s: 754.0,
             metrics: None,
@@ -81,6 +83,7 @@ fn every_event_body_round_trips() {
         }),
         ServiceEventBody::Control(ControlState {
             target: Some(Target::VirtualGear { gear: 7 }),
+            locked: true,
         }),
         ServiceEventBody::Tick { elapsed_s: 1.5 },
         ServiceEventBody::Metrics(Metrics {
@@ -155,6 +158,12 @@ fn command_names_and_target_encoding_are_pinned() {
             Target::Resistance { level: 3 }
         ))),
         serde_json::json!({ "send_command": { "set_target": { "resistance": { "level": 3 } } } })
+    );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::SetControlLock {
+            locked: true
+        })),
+        serde_json::json!({ "send_command": { "set_control_lock": { "locked": true } } })
     );
 }
 
@@ -258,7 +267,8 @@ fn a_target_carries_exactly_one_mode() {
         assert_eq!(target.mode(), mode, "target {target:?}");
         assert_eq!(
             ControlState {
-                target: Some(target)
+                target: Some(target),
+                locked: false
             }
             .mode(),
             Some(mode)

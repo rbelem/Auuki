@@ -205,6 +205,7 @@ fn target_and_device_commands_reach_their_own_state_field() {
         harness.next().body,
         ServiceEventBody::Control(ControlState {
             target: Some(Target::Erg { watts: 210 }),
+            locked: false,
         })
     );
 

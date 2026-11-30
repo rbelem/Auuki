@@ -321,6 +321,10 @@ pub enum DeviceStatus {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ControlState {
     pub target: Option<Target>,
+    /// While true, the rider has locked mode selection. A target in the already
+    /// active mode may still change; switching ERG/RESISTANCE/SLOPE cannot.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 impl ControlState {
@@ -390,6 +394,11 @@ pub enum SessionCommand {
     /// Ask the adapter what it sees. The answer is `ServiceEventBody::Devices`.
     ScanDevices,
     SetTarget(Target),
+    /// Lock or unlock mode selection. The desired state is sent, so a retry is
+    /// idempotent and cannot toggle the lock back.
+    SetControlLock {
+        locked: bool,
+    },
 }
 
 /// Failure modes of the RPC layer.

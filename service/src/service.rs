@@ -351,6 +351,7 @@ impl Core {
             // The rider's target is the control state; the matching mode is derived
             // from the target, so a power and a slope target cannot both be held.
             SessionCommand::SetTarget(target) => self.set_control_target(target),
+            SessionCommand::SetControlLock { locked } => self.set_control_lock(locked),
         }
     }
 

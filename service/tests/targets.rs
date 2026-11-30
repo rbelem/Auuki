@@ -241,6 +241,43 @@ fn erg_slope_resistance_and_workout_done_write_their_frames() {
 }
 
 #[test]
+fn a_locked_control_blocks_mode_changes_but_allows_same_mode_targets() {
+    let mut harness = Harness::start();
+    harness.connect();
+    harness.target(Target::Erg { watts: 200 });
+    assert_eq!(harness.wait_for_writes(1)[0], vec![0x05, 0xC8, 0x00]);
+
+    harness.send(SessionCommand::SetControlLock { locked: true });
+    match harness.next().body {
+        ServiceEventBody::Control(control) => assert!(control.locked),
+        other => panic!("expected a control event, got {other:?}"),
+    }
+
+    // A different mode is ignored, with no event and no control write.
+    harness.send(SessionCommand::SetTarget(Target::Resistance { level: 30 }));
+    assert!(
+        harness
+            .events
+            .recv_timeout(Duration::from_millis(100))
+            .is_err(),
+        "a locked mode change publishes nothing"
+    );
+    assert_eq!(harness.writes().len(), 1, "and writes nothing");
+
+    // The amount inside the active mode still changes.
+    harness.target(Target::Erg { watts: 210 });
+    assert_eq!(harness.wait_for_writes(2)[1], vec![0x05, 0xD2, 0x00]);
+
+    harness.send(SessionCommand::SetControlLock { locked: false });
+    match harness.next().body {
+        ServiceEventBody::Control(control) => assert!(!control.locked),
+        other => panic!("expected a control event, got {other:?}"),
+    }
+    harness.target(Target::Resistance { level: 30 });
+    assert_eq!(harness.wait_for_writes(3)[2], vec![0x04, 0x2C, 0x01]);
+}
+
+#[test]
 fn virtual_gear_is_not_a_control_write() {
     let mut harness = Harness::start();
     harness.connect();

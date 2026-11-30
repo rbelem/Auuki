@@ -31,10 +31,15 @@ fn every_target_supplies_the_matching_control_mode() {
         assert_eq!(target.mode(), expected, "target {target:?}");
         let control = ControlState {
             target: Some(target),
+            locked: false,
         };
         assert_eq!(control.mode(), Some(expected), "control for {target:?}");
     }
     assert_eq!(ControlState::default().mode(), None);
+    assert!(
+        !ControlState::default().locked,
+        "the initial control is unlocked"
+    );
 }
 
 #[test]
@@ -79,6 +84,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
         workout: WorkoutState::Started,
         control: ControlState {
             target: Some(Target::Sim { grade_pct: 4.5 }),
+            locked: false,
         },
         elapsed_s: 754.0,
         metrics: None,
