@@ -6,16 +6,25 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use auuki_fit as fit;
 
 use crate::restore::restore;
-use crate::rpc::{RecordingState, WorkoutState};
+use crate::rpc::{Metrics, RecordingState, WorkoutState};
 use crate::session::{Effect, Session};
 use crate::session::{WatchStatus, WorkoutStatus};
 
-/// One second of ride data. Only power reaches the service today; cadence,
-/// heart rate and speed would first have to arrive on `CoreMsg`. They stay
-/// None, which `Sample` treats as absent rather than zero.
-pub(crate) fn sample(session: &Session) -> fit::Sample {
+/// One second of ride data. Power stays the trainer reducer's value, so the file
+/// agrees with what auto-pause counted. Cadence, heart rate, speed and distance come
+/// from the merged metrics sample, which carries them once a sensor reports them; a
+/// metric no sensor reported stays None, which `Sample` treats as absent, not zero.
+pub(crate) fn sample(session: &Session, metrics: Option<Metrics>) -> fit::Sample {
+    let metrics = metrics.unwrap_or_default();
     fit::Sample {
         power: session.power.clamp(0, i32::from(u16::MAX)) as u16,
+        cadence: metrics.cadence_rpm.and_then(|rpm| u8::try_from(rpm).ok()),
+        heart_rate: metrics
+            .heart_rate_bpm
+            .and_then(|bpm| u8::try_from(bpm).ok()),
+        // FIT record fields are metres per second and metres.
+        speed: metrics.speed_kph.map(|kph| kph / 3.6),
+        distance: metrics.distance_km.map(|km| km * 1000.0),
         ..fit::Sample::default()
     }
 }

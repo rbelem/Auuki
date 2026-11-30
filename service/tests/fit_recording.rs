@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::thread;
 
 use auuki_fit::{decode, verify};
-use auuki_protocol::{Command, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
+use auuki_protocol::{Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
 use auuki_service::service::{run_core_with, CoreMsg, Paths};
 
 const GLOBAL_RECORD: u16 = 20;
@@ -66,8 +66,17 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
     inbox
         .send(command(SessionCommand::StartRecording))
         .expect("start");
-    // The rider pushes 200 W, then the clock fires three times.
+    // The rider pushes 200 W with a strap and a cadence sensor live, then the clock
+    // fires three times.
     inbox.send(CoreMsg::PowerSample(200)).expect("power");
+    inbox
+        .send(CoreMsg::Metrics(Metrics {
+            cadence_rpm: Some(88),
+            speed_kph: Some(36.0),
+            heart_rate_bpm: Some(142),
+            ..Metrics::default()
+        }))
+        .expect("sensor metrics");
     for tick in 1..=3 {
         inbox.send(CoreMsg::Tick { tick }).expect("tick");
     }
@@ -92,6 +101,15 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
         .collect();
     assert_eq!(records.len(), 3, "one record per tick");
     assert!(records.iter().all(|record| record.u16(7) == Some(200)));
+    // Field 3 is heart rate, 4 is cadence (both U8), 6 is enhanced speed in m/s
+    // scaled by 1000; 36 km/h is 10 m/s.
+    assert!(records
+        .iter()
+        .all(|record| record.raw(3) == Some(&[142u8][..])));
+    assert!(records
+        .iter()
+        .all(|record| record.raw(4) == Some(&[88u8][..])));
+    assert!(records.iter().all(|record| record.u16(6) == Some(10_000)));
     assert_eq!(file.count(GLOBAL_LAP), 1);
     assert_eq!(file.count(GLOBAL_SESSION), 1);
 

@@ -11,15 +11,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
+use auuki_ble::PowerSample;
 use auuki_fit as fit;
 
-use crate::radio::RadioRequest;
+use crate::metrics::SensorReading;
+use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
-    Command, ControlState, DeviceInfo, DeviceState, DeviceStatus, Metrics, RpcError, Seq,
+    Command, ControlState, DeviceInfo, DeviceRole, DeviceState, Metrics, RpcError, Seq,
     ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
+
+mod links;
 
 /// Files the process owns. The core takes them as data, so only `main` reads
 /// the environment and a test picks its own temp paths.
@@ -54,6 +58,16 @@ pub enum CoreMsg {
     /// One coherent live sample from the sensor transport. Stored for the next
     /// snapshot and broadcast to every attached client.
     Metrics(Metrics),
+    /// One 1 Hz report from a role link, carrying the role it came from. Merged with
+    /// the other live readings by `metrics::resolve`.
+    SensorSample {
+        role: DeviceRole,
+        sample: PowerSample,
+    },
+    /// A role link came up. `name` is what the device advertised.
+    SensorConnected { id: String, name: String },
+    /// A role link is down. The other links and the trainer stay as they were.
+    SensorDisconnected { id: String },
     /// The adapter's scan result, in the order it was seen. An empty list is a real
     /// answer, not an error.
     Devices(Vec<DeviceInfo>),
@@ -88,8 +102,11 @@ struct Core {
     last_tick: u64,
     fit_path: Option<PathBuf>,
     state_path: Option<PathBuf>,
-    /// The trainer thread, or `None` in a build without a radio.
-    radio: Option<Sender<RadioRequest>>,
+    /// The trainer and role-link threads, or `None` in a build without a radio.
+    radio: Option<Radios>,
+    /// The last report from each role link, keyed by role. Replaced on every report
+    /// and dropped when its link goes, so a silent sensor keeps no stale value alive.
+    readings: HashMap<DeviceRole, SensorReading>,
     /// The last scan the adapter answered. Re-published to a client that asks while
     /// a link is up, because the adapter cannot scan and pump at the same time.
     devices: Vec<DeviceInfo>,
@@ -115,7 +132,7 @@ impl Ride {
 }
 
 impl Core {
-    fn new(paths: Paths, radio: Option<Sender<RadioRequest>>) -> Self {
+    fn new(paths: Paths, radio: Option<Radios>) -> Self {
         let session = match paths.state.as_deref() {
             Some(path) => load_session(path),
             None => Session::new(),
@@ -133,6 +150,7 @@ impl Core {
             fit_path: paths.fit,
             state_path: paths.state,
             radio,
+            readings: HashMap::new(),
             devices: Vec::new(),
         }
     }
@@ -149,16 +167,19 @@ impl Core {
             CoreMsg::Shutdown => {}
             CoreMsg::Tick { tick } => self.on_tick(tick),
             CoreMsg::PowerSample(power) => {
-                self.record_power(power);
+                self.trainer_power(power);
                 self.step(Event::PowerSample(power));
             }
             CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
+            CoreMsg::SensorSample { role, sample } => self.sensor_sample(role, sample),
+            CoreMsg::SensorConnected { id, name } => self.link_connected(&id, name),
+            CoreMsg::SensorDisconnected { id } => self.link_disconnected(&id),
             CoreMsg::Devices(devices) => {
                 self.devices = devices.clone();
                 self.publish(ServiceEventBody::Devices(devices));
             }
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
-            CoreMsg::DeviceDisconnected => self.set_device(DeviceState::default()),
+            CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
         }
     }
 
@@ -166,17 +187,6 @@ impl Core {
     /// sample carries the core's elapsed time regardless of what the sender
     /// counted.
     fn set_metrics(&mut self, mut metrics: Metrics) {
-        metrics.elapsed_s = self.elapsed_s;
-        self.metrics = Some(metrics);
-        self.publish(ServiceEventBody::Metrics(metrics));
-    }
-
-    /// A power sample is also the power the view shows. The session reducer still
-    /// owns auto-pause and auto-start; this only mirrors the same number into the
-    /// metrics stream so the Home tile tracks a live ride.
-    fn record_power(&mut self, power: i32) {
-        let mut metrics = self.metrics.unwrap_or_default();
-        metrics.power_watts = Some(power);
         metrics.elapsed_s = self.elapsed_s;
         self.metrics = Some(metrics);
         self.publish(ServiceEventBody::Metrics(metrics));
@@ -202,7 +212,7 @@ impl Core {
         if let Some(metrics) = self.metrics.as_mut() {
             metrics.elapsed_s = self.elapsed_s;
         }
-        let sample = sample(&self.session);
+        let sample = sample(&self.session, self.metrics);
         if let Some(ride) = self.ride.as_mut() {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);
@@ -260,6 +270,8 @@ impl Core {
             SessionCommand::ConnectDevice => self.connect(RadioRequest::ConnectFirst),
             SessionCommand::ConnectDeviceById(id) => self.connect(RadioRequest::Connect(id)),
             SessionCommand::DisconnectDevice => self.disconnect(),
+            SessionCommand::ConnectDeviceWithRole { id, role } => self.connect_role(id, role),
+            SessionCommand::DisconnectDeviceById(id) => self.disconnect_id(&id),
             SessionCommand::ScanDevices => self.scan(),
             // The rider's target is the control state; the matching mode is derived
             // from the target, so a power and a slope target cannot both be held.
@@ -270,89 +282,6 @@ impl Core {
                 self.publish(ServiceEventBody::Control(self.control));
             }
         }
-    }
-
-    /// Ask the adapter to connect. A build without a radio says so instead of
-    /// leaving the client on a spinner.
-    fn connect(&mut self, request: RadioRequest) {
-        if self.radio.is_none() {
-            eprintln!("connect refused: this build has no trainer radio");
-            self.publish(ServiceEventBody::Device(DeviceState::default()));
-            return;
-        }
-        self.set_device(DeviceState {
-            status: DeviceStatus::Connecting,
-            name: None,
-        });
-        if !self.request_radio(request) {
-            self.set_device(DeviceState::default());
-        }
-    }
-
-    fn disconnect(&mut self) {
-        if self.device.status == DeviceStatus::Disconnected {
-            return;
-        }
-        let name = self.device.name.clone();
-        self.set_device(DeviceState {
-            status: DeviceStatus::Disconnecting,
-            name,
-        });
-        if !self.request_radio(RadioRequest::Disconnect) {
-            self.set_device(DeviceState::default());
-        }
-    }
-
-    fn scan(&mut self) {
-        if self.device.status != DeviceStatus::Disconnected {
-            let devices = self.devices.clone();
-            self.publish(ServiceEventBody::Devices(devices));
-            return;
-        }
-        if !self.request_radio(RadioRequest::Scan) {
-            // No radio in this build: an empty list is the honest answer.
-            self.publish(ServiceEventBody::Devices(Vec::new()));
-        }
-    }
-
-    /// A link that came up after the rider cancelled it is closed, not adopted: the
-    /// core owns the intent, so the radio converges on it instead of resurrecting a
-    /// connection the rider ended.
-    fn on_device_connected(&mut self, name: String) {
-        match self.device.status {
-            // A reconnect of a link the core already believes in changes nothing
-            // visible: the name is the same and the status stays Connected.
-            DeviceStatus::Connecting | DeviceStatus::Connected => {
-                self.set_device(DeviceState {
-                    status: DeviceStatus::Connected,
-                    name: Some(name),
-                });
-            }
-            DeviceStatus::Disconnecting | DeviceStatus::Disconnected => {
-                eprintln!("trainer connected after the rider left; closing it");
-                let _ = self.request_radio(RadioRequest::Disconnect);
-            }
-        }
-    }
-
-    /// Replace the device state, publishing only when it changed.
-    fn set_device(&mut self, device: DeviceState) {
-        if device == self.device {
-            return;
-        }
-        self.device = device;
-        self.publish(ServiceEventBody::Device(self.device.clone()));
-    }
-
-    fn request_radio(&self, request: RadioRequest) -> bool {
-        let Some(radio) = &self.radio else {
-            return false;
-        };
-        if let Err(error) = radio.send(request) {
-            eprintln!("trainer thread is gone: {error}");
-            return false;
-        }
-        true
     }
 
     /// The only place the authoritative session changes.
@@ -532,7 +461,7 @@ pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
 pub fn run_core_with_radio(
     inbox: Receiver<CoreMsg>,
     state_path: Option<PathBuf>,
-    radio: Option<Sender<RadioRequest>>,
+    radio: Option<Radios>,
 ) {
     run_core_with(
         inbox,
@@ -546,7 +475,7 @@ pub fn run_core_with_radio(
 
 /// Run the core loop with both destinations: the session snapshot and the
 /// finished activity.
-pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths, radio: Option<Sender<RadioRequest>>) {
+pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths, radio: Option<Radios>) {
     let mut core = Core::new(paths, radio);
     while let Ok(msg) = inbox.recv() {
         if matches!(msg, CoreMsg::Shutdown) {

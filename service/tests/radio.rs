@@ -12,10 +12,10 @@ use std::time::Duration;
 
 use auuki_ble::{PowerSample, SourceError};
 use auuki_protocol::{
-    Command, DeviceInfo, DeviceStatus, RecordingState, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, UiEvent, WorkoutState,
+    Command, DeviceInfo, DeviceRole, DeviceStatus, RecordingState, Seq, ServiceEvent,
+    ServiceEventBody, SessionCommand, UiEvent, WorkoutState,
 };
-use auuki_service::radio::{spawn_radio, Disconnect, Radio, RadioConfig};
+use auuki_service::radio::{spawn_radio, Disconnect, Radio, RadioConfig, Radios};
 use auuki_service::service::{run_core_with_radio, CoreMsg};
 
 const ID: &str = "AA:BB:CC:DD:EE:FF";
@@ -77,6 +77,7 @@ fn device() -> DeviceInfo {
     DeviceInfo {
         id: ID.to_string(),
         name: NAME.to_string(),
+        role: DeviceRole::Controllable,
     }
 }
 
@@ -85,6 +86,7 @@ fn watts(value: i16) -> Option<PowerSample> {
         watts: value,
         cadence_rpm: Some(88.0),
         speed_kph: None,
+        heart_rate_bpm: None,
     })
 }
 
@@ -122,7 +124,16 @@ impl Harness {
                 backoff: vec![Duration::ZERO, Duration::ZERO],
             },
         );
-        thread::spawn(move || run_core_with_radio(core, None, Some(commands)));
+        thread::spawn(move || {
+            run_core_with_radio(
+                core,
+                None,
+                Some(Radios {
+                    trainer: Some(commands),
+                    sensors: None,
+                }),
+            )
+        });
 
         let (tx, events) = mpsc::channel();
         inbox

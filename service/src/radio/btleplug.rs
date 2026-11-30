@@ -6,10 +6,13 @@
 use std::time::Duration;
 
 use auuki_ble::radio::{BtleplugTrainer, TrainerRadio};
-use auuki_ble::{DeviceInfo as BleDeviceInfo, PowerSample, SourceError, TrainerControl};
+use auuki_ble::{
+    DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, PowerSample, SourceError, TrainerControl,
+};
 
+use super::sensor::SensorLink;
 use super::{Disconnect, Radio};
-use crate::rpc::DeviceInfo;
+use crate::rpc::{DeviceInfo, DeviceRole};
 
 /// How long a connect waits for the adapter to list the chosen id. A device the
 /// adapter already knows appears on the first poll.
@@ -63,11 +66,72 @@ impl Radio for BtleplugRadio {
     }
 }
 
+/// The platform role-link radio: `SensorRadio` behind the service's seam. One
+/// instance holds one link, because the sensor thread builds one per role.
+pub struct PlatformSensors(auuki_ble::SensorRadio);
+
+impl SensorLink for PlatformSensors {
+    fn connect(
+        &mut self,
+        id: &str,
+        role: DeviceRole,
+        timeout: Duration,
+    ) -> Result<String, SourceError> {
+        self.0.connect(id, role_to_ble(role), timeout)
+    }
+
+    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError> {
+        self.0.poll_samples(wait)
+    }
+
+    fn close(&mut self, id: &str) {
+        if let Err(error) = self.0.close(id) {
+            eprintln!("radio: close {id} failed: {error}");
+        }
+    }
+}
+
+/// Build one fresh role-link radio for the sensor thread.
+pub fn platform_sensor() -> Result<Box<dyn SensorLink>, SourceError> {
+    Ok(Box::new(PlatformSensors(auuki_ble::SensorRadio::new()?)))
+}
+
 /// The wire type is the service boundary type; the adapter own type lives with the
 /// transport so `auuki-ble` keeps no dependency on the protocol crate.
 fn from_ble(device: BleDeviceInfo) -> DeviceInfo {
     DeviceInfo {
         id: device.id,
         name: device.name,
+        role: role_from_ble(device.role),
+    }
+}
+
+/// The two crates name the same roles. An explicit match keeps a new role a compile
+/// error here instead of a silently wrong number on the wire.
+fn role_from_ble(role: BleRole) -> DeviceRole {
+    match role {
+        BleRole::Controllable => DeviceRole::Controllable,
+        BleRole::SpeedCadence => DeviceRole::SpeedCadence,
+        BleRole::PowerMeter => DeviceRole::PowerMeter,
+        BleRole::HeartRate => DeviceRole::HeartRate,
+        BleRole::SmO2 => DeviceRole::SmO2,
+        BleRole::CoreTemp => DeviceRole::CoreTemp,
+        BleRole::OpenBikeControl => DeviceRole::OpenBikeControl,
+        BleRole::RaceController => DeviceRole::RaceController,
+        BleRole::Generic => DeviceRole::Generic,
+    }
+}
+
+fn role_to_ble(role: DeviceRole) -> BleRole {
+    match role {
+        DeviceRole::Controllable => BleRole::Controllable,
+        DeviceRole::SpeedCadence => BleRole::SpeedCadence,
+        DeviceRole::PowerMeter => BleRole::PowerMeter,
+        DeviceRole::HeartRate => BleRole::HeartRate,
+        DeviceRole::SmO2 => BleRole::SmO2,
+        DeviceRole::CoreTemp => BleRole::CoreTemp,
+        DeviceRole::OpenBikeControl => BleRole::OpenBikeControl,
+        DeviceRole::RaceController => BleRole::RaceController,
+        DeviceRole::Generic => BleRole::Generic,
     }
 }

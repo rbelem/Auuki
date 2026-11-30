@@ -10,12 +10,16 @@
 //! reach a second connect once the rider has left. [`Disconnect`] carries the reason
 //! across the adapter boundary, because a dropout must not be written to while an
 //! intentional disconnect resets the trainer first (6ee9082).
+//!
+//! Role links are the other shape and live in [`sensor`]: one worker per sensor, no
+//! reconnect, and no control writes. [`Radios`] is the core's handle on both.
 
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
 use auuki_ble::{PowerSample, SourceError};
+use auuki_protocol::DeviceRole;
 
 use crate::rpc::DeviceInfo;
 use crate::service::CoreMsg;
@@ -55,6 +59,22 @@ pub enum RadioRequest {
     Connect(String),
     /// Reset, close, and do not reconnect.
     Disconnect,
+    /// Connect to one listed id as a specific role. Answered with
+    /// `CoreMsg::SensorConnected`.
+    ConnectRole { id: String, role: DeviceRole },
+    /// Drop one role link by id, leaving the other links alone.
+    DisconnectId(String),
+}
+
+/// The service's handles on the threads that own Bluetooth.
+///
+/// A trainer link has its own lifecycle (control writes, bounded reconnects) and a
+/// role link is an independent read-only stream, so each kind has its own thread and
+/// channel. A build or a test can hold one without the other.
+#[derive(Debug)]
+pub struct Radios {
+    pub trainer: Option<Sender<RadioRequest>>,
+    pub sensors: Option<Sender<RadioRequest>>,
 }
 
 /// Timing for the trainer thread. Injected so a test never sleeps.
@@ -99,24 +119,36 @@ pub fn spawn_radio(
     commands
 }
 
-/// Spawn the platform radio, or `None` when this build has no transport.
+/// Spawn the platform radios, or `None` when this build has no transport.
 #[cfg(feature = "radio")]
-pub fn spawn_available_radio(inbox: SyncSender<CoreMsg>) -> Option<Sender<RadioRequest>> {
-    Some(spawn_radio(
+pub fn spawn_available_radio(inbox: SyncSender<CoreMsg>) -> Option<Radios> {
+    let trainer = spawn_radio(
         crate::radio::btleplug::BtleplugRadio::default(),
+        inbox.clone(),
+        RadioConfig::default(),
+    );
+    let sensors = spawn_sensor_radio(
+        Box::new(crate::radio::btleplug::platform_sensor),
         inbox,
         RadioConfig::default(),
-    ))
+    );
+    Some(Radios {
+        trainer: Some(trainer),
+        sensors: Some(sensors),
+    })
 }
 
-/// Spawn the platform radio, or `None` when this build has no transport.
+/// Spawn the platform radios, or `None` when this build has no transport.
 #[cfg(not(feature = "radio"))]
-pub fn spawn_available_radio(_inbox: SyncSender<CoreMsg>) -> Option<Sender<RadioRequest>> {
+pub fn spawn_available_radio(_inbox: SyncSender<CoreMsg>) -> Option<Radios> {
     None
 }
 
 #[cfg(feature = "radio")]
 mod btleplug;
+
+pub mod sensor;
+pub use sensor::{spawn_sensor_radio, SensorFactory, SensorLink};
 
 /// Why `serve` returned early.
 enum Flow {
@@ -182,6 +214,8 @@ fn serve(
             RadioRequest::Connect(id) => ride(radio, &id, inbox, requests, config),
             // Idle already: the core published the disconnection itself.
             RadioRequest::Disconnect => Flow::Idle,
+            // Role links belong to the sensor thread; the core routes them there.
+            RadioRequest::ConnectRole { .. } | RadioRequest::DisconnectId(_) => Flow::Idle,
         };
         if let Flow::Stop = flow {
             return;
@@ -274,6 +308,20 @@ fn pump(
 
         match radio.poll_sample(config.poll_wait) {
             Ok(Some(sample)) => {
+                // FTMS carries a heart rate only on some trainers. When it does, the
+                // full sample goes to the metric merge first so the beats survive the
+                // watts-only message below; a watts-only ride keeps one event a second.
+                if sample.heart_rate_bpm.is_some() {
+                    let message = CoreMsg::SensorSample {
+                        role: DeviceRole::Controllable,
+                        sample,
+                    };
+                    if inbox.send(message).is_err() {
+                        radio.close(Disconnect::Intentional);
+                        return Pump::Ended(Flow::Stop);
+                    }
+                }
+                // Watts drive auto-pause, auto-resume and auto-start in the reducer.
                 if inbox
                     .send(CoreMsg::PowerSample(i32::from(sample.watts)))
                     .is_err()
