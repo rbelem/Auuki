@@ -50,6 +50,7 @@ impl RideHarness {
                     state: Some(state),
                     fit: Some(core_path),
                     credentials: None,
+                    workouts: None,
                 },
                 None,
                 None,

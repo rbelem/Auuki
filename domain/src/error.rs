@@ -86,3 +86,32 @@ impl From<xml::XmlError> for ParseError {
         Self::Xml(error)
     }
 }
+
+/// Why a typed workout could not become a ZWO document.
+#[derive(Debug, Clone, PartialEq)]
+pub enum WriteError {
+    /// The element has no ZWO representation, such as a heart-rate target.
+    UnsupportedTarget { element: String },
+    /// The duration cannot be expressed by the element it sits in.
+    UnsupportedDuration { element: String },
+    /// A value the typed model allows but a ZWO document cannot carry.
+    InvalidValue { element: String, reason: String },
+}
+
+impl fmt::Display for WriteError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedTarget { element } => {
+                write!(f, "<{element}> has no ZWO target encoding")
+            }
+            Self::UnsupportedDuration { element } => {
+                write!(f, "<{element}> has no ZWO duration encoding")
+            }
+            Self::InvalidValue { element, reason } => {
+                write!(f, "<{element}> cannot be written: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for WriteError {}

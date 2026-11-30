@@ -6,7 +6,10 @@
 use std::sync::atomic::Ordering;
 
 use crate::restore::{encode, RecordedRide, Restored};
-use crate::rpc::{Seq, ServiceEvent, ServiceEventBody, SessionSnapshot, SyncSnapshot, UiEvent};
+use crate::rpc::{
+    Seq, ServiceEvent, ServiceEventBody, SessionSnapshot, SettingsPatch, SyncSnapshot, UiEvent,
+};
+use crate::settings as settings_doc;
 use crate::state::{recording, workout};
 
 use super::Core;
@@ -31,6 +34,12 @@ impl Core {
         if self.sync_state != SyncSnapshot::default() {
             let sync = self.sync_state.clone();
             self.publish(ServiceEventBody::Sync(sync));
+        }
+        // The snapshot already carries the library; the explicit event keeps the
+        // "published on attach" contract. An empty library needs no second frame.
+        let workouts = self.workouts.wire();
+        if !workouts.workouts.is_empty() {
+            self.publish(ServiceEventBody::Workouts(workouts));
         }
     }
 
@@ -87,6 +96,8 @@ impl Core {
             settings: self.settings.clone(),
             laps: self.laps.clone(),
             course: self.course_state(),
+            workouts: self.workouts.wire(),
+            timeline: self.timeline_wire(),
         }
     }
 
@@ -166,6 +177,35 @@ impl Core {
             .collect();
         for id in dead {
             self.subscribers.remove(&id);
+        }
+    }
+    /// Merge a patch over the current document, validate the result, then replace it. An
+    /// invalid patch is logged and dropped whole, so the previous document stays in force.
+    /// The reducer's two switches follow the document, and the physics model follows its mass.
+    pub(super) fn update_settings(&mut self, patch: SettingsPatch) {
+        let next = patch.apply(&self.settings);
+        if let Err(error) = next.validate() {
+            eprintln!("settings patch rejected: {error}");
+            return;
+        }
+        if next == self.settings {
+            return;
+        }
+        self.settings = next;
+        settings_doc::apply_to_session(&mut self.session, &self.settings);
+        self.physics = settings_doc::physics_model(&self.settings);
+        self.persist_settings();
+        // The reducer's flags changed, so the persisted session must agree with them.
+        self.persist();
+        self.publish(ServiceEventBody::Settings(self.settings.clone()));
+    }
+
+    pub(super) fn persist_settings(&self) {
+        let Some(path) = &self.settings_path else {
+            return;
+        };
+        if let Err(error) = settings_doc::persist(path, &self.settings) {
+            eprintln!("persist settings failed: {error}");
         }
     }
 }

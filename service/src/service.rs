@@ -22,7 +22,7 @@ use crate::radio::{RadioRequest, Radios};
 use crate::restore::RecordedRide;
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
-    ServiceEventBody, SessionCommand, Settings, SettingsPatch, SyncSnapshot, UiEvent,
+    ServiceEventBody, SessionCommand, Settings, SyncSnapshot, UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::settings as settings_doc;
@@ -39,6 +39,7 @@ mod publish;
 mod ride;
 mod runner;
 mod sync_wire;
+mod workout;
 
 pub use runner::{run_core, run_core_with, run_core_with_radio, run_core_with_sync};
 
@@ -53,6 +54,9 @@ pub struct Paths {
     /// Protected credential directory. `None` runs the core with no cloud sync, which is
     /// what unit tests and a build without a Strava app want.
     pub credentials: Option<PathBuf>,
+    /// Directory holding the `.zwo` workout library. `None` runs with an empty
+    /// library, so a test with no files has an honest empty state.
+    pub workouts: Option<PathBuf>,
 }
 
 /// Everything that can reach the core, from any thread.
@@ -163,6 +167,10 @@ struct Core {
     lap_started_s: f64,
     /// The loaded FIT course, if any. It owns the Sim target while active.
     course: Option<course::LoadedCourse>,
+    /// The workout files and the selected plan.
+    workouts: crate::workout::Library,
+    /// The interval clock of the selected workout while it is being ridden.
+    timeline: Option<crate::workout::Timeline>,
 }
 
 impl Core {
@@ -222,6 +230,8 @@ impl Core {
             interval_started_s: restored.interval_started_s,
             lap_started_s: restored.lap_started_s,
             course: None,
+            workouts: crate::workout::Library::load(paths.workouts),
+            timeline: None,
         }
     }
 
@@ -320,6 +330,9 @@ impl Core {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);
         }
+        // The workout clock follows the same started second the recorder wrote, so
+        // its interval boundary and the FIT record share one clock.
+        self.advance_workout();
         // A live recording is its own persistence trigger. Without this write the
         // samples taken since the last session change would die with the process.
         self.persist();
@@ -380,6 +393,7 @@ impl Core {
                     self.elapsed_s = 0.0;
                     self.interval_started_s = 0.0;
                     self.lap_started_s = 0.0;
+                    self.timeline = None;
                     if let Some(mut metrics) = self.metrics.take() {
                         // A stopped ride must not present the last live watts,
                         // beats or cadence as current. The statistics above were
@@ -394,9 +408,14 @@ impl Core {
                     self.publish(ServiceEventBody::Snapshot(snapshot));
                 }
             }
-            SessionCommand::StartWorkout => self.step(Event::UiWorkoutStart),
-            SessionCommand::FinishWorkout => self.step(Event::WorkoutDone),
+            SessionCommand::StartWorkout => self.start_workout(),
+            SessionCommand::FinishWorkout => self.finish_workout(),
             SessionCommand::Lap => self.mark_lap(),
+            SessionCommand::PreviousInterval => self.previous_interval(),
+            SessionCommand::NextInterval => self.next_interval(),
+            SessionCommand::SelectWorkout { id } => self.select_workout(&id),
+            SessionCommand::LoadWorkout { name, contents } => self.load_workout(&name, &contents),
+            SessionCommand::SaveWorkout(draft) => self.save_workout(&draft),
             // Device commands are hardware, not session state: the core records the
             // intent and the trainer thread does the work.
             SessionCommand::ConnectDevice => self.connect(RadioRequest::ConnectFirst),
@@ -414,37 +433,6 @@ impl Core {
             SessionCommand::UpdateSettings(patch) => self.update_settings(patch),
         }
     }
-
-    /// Merge a patch over the current document, validate the result, then replace it. An
-    /// invalid patch is logged and dropped whole, so the previous document stays in force.
-    /// The reducer's two switches follow the document, and the physics model follows its mass.
-    fn update_settings(&mut self, patch: SettingsPatch) {
-        let next = patch.apply(&self.settings);
-        if let Err(error) = next.validate() {
-            eprintln!("settings patch rejected: {error}");
-            return;
-        }
-        if next == self.settings {
-            return;
-        }
-        self.settings = next;
-        settings_doc::apply_to_session(&mut self.session, &self.settings);
-        self.physics = settings_doc::physics_model(&self.settings);
-        self.persist_settings();
-        // The reducer's flags changed, so the persisted session must agree with them.
-        self.persist();
-        self.publish(ServiceEventBody::Settings(self.settings.clone()));
-    }
-
-    fn persist_settings(&self) {
-        let Some(path) = &self.settings_path else {
-            return;
-        };
-        if let Err(error) = settings_doc::persist(path, &self.settings) {
-            eprintln!("persist settings failed: {error}");
-        }
-    }
-
     /// The only place the authoritative session changes.
     fn step(&mut self, event: Event) {
         let (next, effects) = transition(self.session.clone(), event);
@@ -560,6 +548,7 @@ impl Core {
             ride.recorder.apply(fit::Effect::Lap(at));
         }
         self.close_lap(true);
+        self.publish_timeline();
     }
 
     /// Encode the finished activity and land it atomically, like persist().

@@ -119,12 +119,20 @@ fn ride_actions(s: &State) -> El {
 }
 
 /// The word on the left of the action row. A finished activity's save result replaces the
-/// workout name; the private activity path is never part of it.
-pub(crate) fn save_status_text(s: &State) -> &'static str {
+/// selected workout's name, and an empty library shows the app name rather than a sample.
+/// The private activity path is never part of it.
+pub(crate) fn save_status_text(s: &State) -> String {
     match s.save_status {
-        SaveStatus::Idle => "DIJON",
-        SaveStatus::Saved => "SAVED",
-        SaveStatus::Failed => "SAVE FAILED",
+        SaveStatus::Idle => s
+            .session
+            .workouts
+            .workouts
+            .iter()
+            .find(|workout| workout.selected)
+            .map(|workout| workout.name.clone())
+            .unwrap_or_else(|| "AUUKI".to_owned()),
+        SaveStatus::Saved => "SAVED".to_owned(),
+        SaveStatus::Failed => "SAVE FAILED".to_owned(),
     }
 }
 

@@ -74,6 +74,7 @@ impl CourseHarness {
                     state: None,
                     fit: Some(core_path),
                     credentials: None,
+                    workouts: None,
                 },
                 None,
                 None,

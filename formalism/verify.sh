@@ -7,6 +7,8 @@ QUINT="${QUINT:-npx --yes @informalsystems/quint@0.35.0}"
 echo "== session.qnt: typecheck + invariants =="
 $QUINT typecheck formalism/session.qnt
 $QUINT run formalism/session.qnt --main=session --step=step \
+  --invariants=testWorkoutNeverAutoPauses noDuplicateWorkoutStart validStatePair \
+  autoStartLatched counterBounds stopResetsWorkout \
   --max-steps=20 --max-samples=500 --verbosity=1
 
 echo "== service_split.qnt: typecheck =="

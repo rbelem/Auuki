@@ -41,7 +41,7 @@ Determinism rules that matter: `RUNE_SYSTEM_FONTS=off` for identical text metric
 ## Patterns worth adopting in Auuki, in order
 
 1. **Golden a projection, not the whole tree.** Snapshot `key/role/label/text/name/value/level` per element. Full documents churn on every Rune rev; a projection stays stable and still catches dead controls.
-2. **Scene coverage gate.** Every scene in `SCENES` must have a golden. Auuki now goldens `home/settings/workouts` and `attached/paused/desynced`.
+2. **Scene coverage gate.** Every scene in `SCENES` must have a golden. Auuki now goldens `home/settings/workouts/workouts_empty/editor` and `attached/paused/desynced/finished`.
 3. **Tree health assertions.** Duplicate keys, empty `warnings`, visible nodes off-screen. This is how hex catches structural regressions without pixels.
 4. **`--settle` + `RUNE_SYSTEM_FONTS=off`** on every snapshot run.
 5. **`check_screen_not_black` on every snap**, not only Android. A blank render currently passes.
@@ -59,7 +59,7 @@ Determinism rules that matter: `RUNE_SYSTEM_FONTS=off` for identical text metric
 
 ## Auuki gaps this audit exposed
 
-- Six scenes are golden-checked; `desynced` now differs from `attached` in the status strip, so the golden catches a regression there.
+- Nine scenes are golden-checked; `desynced` differs from `attached` in the status strip and `workouts_empty` proves the honest empty library, so the goldens catch both.
 - Tree assertions cover screen structure, but no assertion yet drives an interactive control (SET dials, 3-dot menus, toggles) through a scripted press.
 - No accessibility-name assertion.
 - `check_screen_not_black` runs only in the Android device path.

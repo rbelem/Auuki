@@ -83,6 +83,7 @@ fn a_ride_started_and_stopped_writes_a_fit_file_at_the_host_destination() {
             state: None,
             fit: Some(fit.clone()),
             credentials: None,
+            workouts: None,
         },
     )
     .expect("start");

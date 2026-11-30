@@ -4,8 +4,9 @@
 
 use crate::protocol;
 use crate::protocol::{
-    DeviceRole, DeviceSlot, DeviceStatus, RecordingState, Seq, ServiceEvent, ServiceEventBody,
-    SessionSnapshot, Settings,
+    DeviceRole, DeviceSlot, DeviceStatus, PlanInterval, PlanTarget, RecordingState, Seq,
+    ServiceEvent, ServiceEventBody, SessionSnapshot, Settings, WorkoutLibrary, WorkoutMeta,
+    WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
 };
 use crate::{Screen, State};
 
@@ -32,9 +33,122 @@ pub fn settings_scene(s: &mut State) {
     ];
 }
 
-/// `--scene workouts`: the Workouts screen.
+/// `--scene workouts`: the Workouts screen with a library on the wire.
 pub fn workouts_scene(s: &mut State) {
     s.screen = Screen::Workouts;
+    s.session.workouts = workout_library();
+}
+
+/// `--scene workouts_empty`: the honest empty state of a library with no files.
+pub fn workouts_empty_scene(s: &mut State) {
+    s.screen = Screen::Workouts;
+    s.session.workouts = WorkoutLibrary::default();
+}
+
+/// `--scene editor`: the workout editor on the EDITOR tab.
+pub fn editor_scene(s: &mut State) {
+    s.screen = Screen::Workouts;
+    s.session.workouts = workout_library();
+    s.workouts.tab = crate::workouts::WorkoutsTab::Editor;
+    s.workouts.editor = crate::workouts::Editor::from_summary(&workout_library().workouts[0]);
+}
+
+fn plan_interval(duration_s: f64, kind: WorkoutStepKind, ftp: f64) -> PlanInterval {
+    PlanInterval {
+        duration_s,
+        distance_m: None,
+        kind,
+        target: PlanTarget {
+            ftp_percent: Some(ftp),
+            ..PlanTarget::default()
+        },
+        end_target: None,
+        messages: Vec::new(),
+    }
+}
+
+fn dijon_plan() -> WorkoutPlan {
+    WorkoutPlan {
+        intervals: vec![
+            plan_interval(300.0, WorkoutStepKind::Warmup, 55.0),
+            plan_interval(60.0, WorkoutStepKind::Interval, 121.0),
+            plan_interval(60.0, WorkoutStepKind::Recovery, 60.0),
+            plan_interval(60.0, WorkoutStepKind::Interval, 121.0),
+            plan_interval(60.0, WorkoutStepKind::Recovery, 60.0),
+            plan_interval(300.0, WorkoutStepKind::Cooldown, 50.0),
+        ],
+    }
+}
+
+fn workout_library() -> WorkoutLibrary {
+    WorkoutLibrary {
+        workouts: vec![
+            WorkoutSummary {
+                id: "dijon".to_owned(),
+                name: "Dijon".to_owned(),
+                category: "VO2 Max".to_owned(),
+                duration_s: 840.0,
+                selected: true,
+                error: None,
+                meta: WorkoutMeta {
+                    author: "Auuki".to_owned(),
+                    name: "Dijon".to_owned(),
+                    description: "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF."
+                        .to_owned(),
+                    category: "VO2 Max".to_owned(),
+                    subcategory: String::new(),
+                    sport_type: "bike".to_owned(),
+                    tags: String::new(),
+                },
+                plan: dijon_plan(),
+            },
+            WorkoutSummary {
+                id: "chili".to_owned(),
+                name: "Chili Pepper".to_owned(),
+                category: "VO2 Max".to_owned(),
+                duration_s: 1800.0,
+                selected: false,
+                error: None,
+                meta: WorkoutMeta {
+                    name: "Chili Pepper".to_owned(),
+                    category: "VO2 Max".to_owned(),
+                    sport_type: "bike".to_owned(),
+                    ..WorkoutMeta::default()
+                },
+                plan: WorkoutPlan {
+                    intervals: vec![plan_interval(1800.0, WorkoutStepKind::Steady, 88.0)],
+                },
+            },
+            WorkoutSummary {
+                id: "broken".to_owned(),
+                name: "broken".to_owned(),
+                category: String::new(),
+                duration_s: 0.0,
+                selected: false,
+                error: Some("missing <workout> element".to_owned()),
+                meta: WorkoutMeta {
+                    name: "broken".to_owned(),
+                    ..WorkoutMeta::default()
+                },
+                plan: WorkoutPlan::default(),
+            },
+        ],
+        selected: Some("dijon".to_owned()),
+    }
+}
+
+fn live_timeline() -> WorkoutTimeline {
+    WorkoutTimeline {
+        workout_id: "dijon".to_owned(),
+        plan: dijon_plan(),
+        interval_index: 1,
+        interval_elapsed_s: 20.0,
+        interval_remaining_s: 40.0,
+        text: Some("Hold 121%".to_owned()),
+        auto_start_s: None,
+        lap_index: 1,
+        finished: false,
+    }
 }
 
 fn event(snapshot: SessionSnapshot) -> ServiceEvent {
@@ -105,6 +219,8 @@ fn live_snapshot() -> SessionSnapshot {
         settings: Settings::default(),
         laps: Vec::new(),
         course: Default::default(),
+        workouts: workout_library(),
+        timeline: Some(live_timeline()),
     }
 }
 

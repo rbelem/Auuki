@@ -41,7 +41,7 @@ EXPECTED: dict[str, list[str]] = {
         "SLOPE",
         "POWER LAP",
         "GRAPH",
-        "DIJON",
+        "WORKOUT",
         "ERG",
         "RESISTANCE",
         "SETTINGS",

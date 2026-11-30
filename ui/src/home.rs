@@ -11,19 +11,20 @@
 
 use crate::chart;
 use crate::design::{
-    BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, HEADER_LABEL, RED, TILE_LABEL, TILE_VALUE,
-    TILE_VALUE_SMALL, WHITE, YELLOW,
+    BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, HEADER_LABEL, TILE_LABEL, TILE_VALUE,
+    TILE_VALUE_SMALL, WHITE,
 };
 use crate::protocol::{
-    DeviceRole, DeviceStatus, RpcError, SessionCommand, SettingsPatch, TileSelection,
+    DeviceRole, DeviceStatus, PlanTarget, SessionCommand, SettingsPatch, TileSelection,
 };
 use crate::units;
 use crate::widgets;
 use crate::{State, clock};
-use rune::{Color, El, col, el, row, text};
+use rune::{El, col, el, row, text};
 
 pub(crate) mod controls;
 pub(crate) mod metrics;
+pub(crate) mod status;
 
 use metrics::{
     advance_small_stat, cadence_avg_text, cadence_lap_text, cadence_max_text, cadence_text,
@@ -48,7 +49,7 @@ pub fn view(s: &State) -> El {
         .w_full()
         .h_full()
         .child(header(s))
-        .child(status_strip(s))
+        .child(status::strip(s))
         .child(course_bar(s))
         .child(tiles(s).grow(2.5).min_h(0.0))
         .child(
@@ -57,10 +58,14 @@ pub fn view(s: &State) -> El {
                 .min_h(0.0),
         )
         .child(
-            graph_card("Dijon", chart::chart(420.0, 1.0, true))
-                .grow(1.0)
-                .min_h(0.0),
+            graph_card(
+                &workout_heading(s),
+                chart::chart(420.0, 1.0, workout_progress(s)),
+            )
+            .grow(1.0)
+            .min_h(0.0),
         )
+        .child(interval_row(s))
         .child(controls::view(s))
         .child(widgets::bottom_bar(s))
 }
@@ -114,62 +119,6 @@ pub(crate) fn trainer_word(s: &State) -> String {
         status => crate::devices::status_label(status).to_owned(),
     }
 }
-
-/// A one-line state strip. Attached, detached, resyncing and error each read differently, and
-/// every non-live state offers a retry.
-fn status_strip(s: &State) -> El {
-    let (label, tint, retry) = status_state(s);
-    let mut strip = row()
-        .key("status-strip")
-        .role("status")
-        .label(label.clone())
-        .w_full()
-        .h(22.0)
-        .fill(CHROME)
-        .items_center()
-        .justify_center()
-        .child(text(label).font(HEADER_LABEL).color(tint));
-    if retry {
-        strip = strip.child(
-            row()
-                .key("status-retry")
-                .role("button")
-                .label("Retry connection")
-                .focusable(true)
-                .px(8.0)
-                .h_full()
-                .center()
-                .on_press(|s: &mut State| s.retry())
-                .child(text("RETRY").font(HEADER_LABEL).color(WHITE)),
-        );
-    }
-    strip
-}
-
-fn status_state(s: &State) -> (String, Color, bool) {
-    if let Some(error) = &s.service_error {
-        (format!("SERVICE: {error}"), RED, false)
-    } else if let Some(error) = s.last_error() {
-        (format!("SERVICE ERROR: {}", error_label(error)), RED, true)
-    } else if s.needs_resync() {
-        ("OUT OF SYNC - RESYNCING".to_owned(), YELLOW, true)
-    } else if !s.attached() {
-        ("NO SERVICE - NOT ATTACHED".to_owned(), GRAY, true)
-    } else {
-        ("LIVE - SERVICE ATTACHED".to_owned(), GRAY, false)
-    }
-}
-
-fn error_label(error: &RpcError) -> &'static str {
-    match error {
-        RpcError::Disconnected => "DISCONNECTED",
-        RpcError::Io { .. } => "CONNECTION FAILED",
-        RpcError::FrameTooLarge { .. } | RpcError::MalformedJson { .. } => "PROTOCOL ERROR",
-        RpcError::NotAttached => "NOT ATTACHED",
-        RpcError::Unauthorized => "UNAUTHORIZED",
-    }
-}
-
 /// The heart-rate link's status, when the service reports one for that role.
 /// The course row: the loaded route's name and progress, with a host picker to
 /// load one and a clear action once one is loaded. It is always present so the
@@ -408,7 +357,185 @@ fn switch_row(s: &State) -> El {
     row_el
 }
 
-fn graph_card(heading: &'static str, body: El) -> El {
+/// The graph heading names the plan being ridden, or the selected plan when idle.
+fn workout_heading(s: &State) -> String {
+    if let Some(timeline) = &s.session.timeline {
+        if timeline.finished {
+            return "WORKOUT DONE".to_owned();
+        }
+        if let Some(active) = s
+            .session
+            .workouts
+            .workouts
+            .iter()
+            .find(|workout| workout.id == timeline.workout_id)
+        {
+            return active.name.clone();
+        }
+    }
+    s.session
+        .workouts
+        .workouts
+        .iter()
+        .find(|workout| workout.selected)
+        .map(|workout| workout.name.clone())
+        .unwrap_or_else(|| "WORKOUT".to_owned())
+}
+
+/// The fraction of the plan the playhead marks: whole intervals behind the current
+/// one plus its elapsed part.
+fn workout_progress(s: &State) -> Option<f64> {
+    let timeline = s.session.timeline.as_ref()?;
+    let count = timeline.plan.intervals.len();
+    if count == 0 {
+        return Some(0.0);
+    }
+    if timeline.finished {
+        return Some(1.0);
+    }
+    let current = timeline.plan.intervals.get(timeline.interval_index)?;
+    let fraction = if current.duration_s > 0.0 {
+        (timeline.interval_elapsed_s / current.duration_s).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    Some(((timeline.interval_index as f64) + fraction) / count as f64)
+}
+
+fn interval_row(s: &State) -> El {
+    let Some(timeline) = s.session.timeline.as_ref() else {
+        return el().h(0.0);
+    };
+    let count = timeline.plan.intervals.len().max(1);
+    let index = timeline.interval_index;
+    let current = timeline.plan.intervals.get(index);
+    let next = timeline.plan.intervals.get(index + 1);
+    let heading = match timeline.auto_start_s {
+        Some(countdown) => format!("STARTING IN {countdown}"),
+        None => format!("INTERVAL {}/{}", (index + 1).min(count), count),
+    };
+    col()
+        .w_full()
+        .h(62.0)
+        .fill(CHROME)
+        .border_sides([1.0, 0.0, 0.0, 0.0], BORDER)
+        .border_layout()
+        .child(
+            row()
+                .w_full()
+                .h(30.0)
+                .items_center()
+                .justify_between()
+                .pl(10.0)
+                .pr(10.0)
+                .child(
+                    text(heading)
+                        .key("interval-heading")
+                        .font(HEADER_LABEL)
+                        .color(WHITE),
+                )
+                .child(
+                    text(format!(
+                        "NOW {}",
+                        target_line(current.map(|interval| &interval.target))
+                    ))
+                    .key("interval-target")
+                    .font(HEADER_LABEL)
+                    .color(WHITE),
+                )
+                .child(
+                    text(format!(
+                        "NEXT {}",
+                        target_line(next.map(|interval| &interval.target))
+                    ))
+                    .key("interval-next")
+                    .font(HEADER_LABEL)
+                    .color(GRAY),
+                )
+                .child(
+                    text(format!("LAP {}", timeline.lap_index + 1))
+                        .key("interval-lap")
+                        .font(HEADER_LABEL)
+                        .color(GRAY),
+                ),
+        )
+        .child(
+            row()
+                .w_full()
+                .h(32.0)
+                .items_center()
+                .gap(6.0)
+                .pl(10.0)
+                .pr(10.0)
+                .child(interval_button(
+                    "interval-prev",
+                    "Previous interval",
+                    "PREV",
+                    SessionCommand::PreviousInterval,
+                ))
+                .child(interval_button(
+                    "interval-mark",
+                    "Mark lap",
+                    "LAP",
+                    SessionCommand::Lap,
+                ))
+                .child(interval_button(
+                    "interval-next-button",
+                    "Next interval",
+                    "NEXT",
+                    SessionCommand::NextInterval,
+                ))
+                .child(
+                    text(timeline.text.clone().unwrap_or_default())
+                        .key("coach-text")
+                        .font(TILE_LABEL)
+                        .color(WHITE)
+                        .grow(1.0),
+                ),
+        )
+}
+
+fn target_line(target: Option<&PlanTarget>) -> String {
+    let Some(target) = target else {
+        return "--".to_owned();
+    };
+    if let Some(percent) = target.ftp_percent {
+        return match target.watts {
+            Some(watts) => format!("{percent:.0}% / {watts}W"),
+            None => format!("{percent:.0}%"),
+        };
+    }
+    if let Some(slope) = target.slope_percent {
+        return format!("{slope:.1}% GRADE");
+    }
+    if let Some(cadence) = target.cadence_rpm {
+        return format!("{cadence} RPM");
+    }
+    "FREE RIDE".to_owned()
+}
+
+fn interval_button(
+    key: &'static str,
+    label: &'static str,
+    caption: &'static str,
+    command: SessionCommand,
+) -> El {
+    row()
+        .key(key)
+        .role("button")
+        .label(label)
+        .focusable(true)
+        .h(24.0)
+        .px(8.0)
+        .radius(3.0)
+        .border(1.0, BORDER)
+        .border_layout()
+        .center()
+        .on_press(move |s: &mut State| s.send(command.clone()))
+        .child(text(caption).font(HEADER_LABEL).color(WHITE))
+}
+
+fn graph_card(heading: &str, body: El) -> El {
     col()
         .w_full()
         .h_full()
@@ -419,7 +546,7 @@ fn graph_card(heading: &'static str, body: El) -> El {
                 .w_full()
                 .h(14.0)
                 .center()
-                .child(text(heading).font(GRAPH_HEADING).color(WHITE)),
+                .child(text(heading.to_owned()).font(GRAPH_HEADING).color(WHITE)),
         )
         .child(col().w_full().grow(1.0).min_h(0.0).child(body))
 }
