@@ -7,11 +7,12 @@ use std::time::Duration;
 
 use auuki_ble::radio::{BtleplugTrainer, TrainerRadio};
 use auuki_ble::{
-    DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, PowerSample, SourceError, TrainerControl,
+    DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, PowerSample, SensorReading, SourceError,
+    TrainerControl,
 };
 
 use super::sensor::SensorLink;
-use super::{Disconnect, Radio};
+use super::{role_from_ble, Disconnect, Radio};
 use crate::rpc::{DeviceInfo, DeviceRole};
 
 /// How long a connect waits for the adapter to list the chosen id. A device the
@@ -80,7 +81,7 @@ impl SensorLink for PlatformSensors {
         self.0.connect(id, role_to_ble(role), timeout)
     }
 
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError> {
+    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError> {
         self.0.poll_samples(wait)
     }
 
@@ -103,22 +104,6 @@ fn from_ble(device: BleDeviceInfo) -> DeviceInfo {
         id: device.id,
         name: device.name,
         role: role_from_ble(device.role),
-    }
-}
-
-/// The two crates name the same roles. An explicit match keeps a new role a compile
-/// error here instead of a silently wrong number on the wire.
-fn role_from_ble(role: BleRole) -> DeviceRole {
-    match role {
-        BleRole::Controllable => DeviceRole::Controllable,
-        BleRole::SpeedCadence => DeviceRole::SpeedCadence,
-        BleRole::PowerMeter => DeviceRole::PowerMeter,
-        BleRole::HeartRate => DeviceRole::HeartRate,
-        BleRole::SmO2 => DeviceRole::SmO2,
-        BleRole::CoreTemp => DeviceRole::CoreTemp,
-        BleRole::OpenBikeControl => DeviceRole::OpenBikeControl,
-        BleRole::RaceController => DeviceRole::RaceController,
-        BleRole::Generic => DeviceRole::Generic,
     }
 }
 

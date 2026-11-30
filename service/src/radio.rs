@@ -77,6 +77,23 @@ pub struct Radios {
     pub sensors: Option<Sender<RadioRequest>>,
 }
 
+/// The transport role and the wire role name the same thing. An explicit match
+/// keeps a new role a compile error here instead of a silently wrong number on
+/// the wire.
+pub fn role_from_ble(role: auuki_ble::DeviceRole) -> DeviceRole {
+    match role {
+        auuki_ble::DeviceRole::Controllable => DeviceRole::Controllable,
+        auuki_ble::DeviceRole::SpeedCadence => DeviceRole::SpeedCadence,
+        auuki_ble::DeviceRole::PowerMeter => DeviceRole::PowerMeter,
+        auuki_ble::DeviceRole::HeartRate => DeviceRole::HeartRate,
+        auuki_ble::DeviceRole::SmO2 => DeviceRole::SmO2,
+        auuki_ble::DeviceRole::CoreTemp => DeviceRole::CoreTemp,
+        auuki_ble::DeviceRole::OpenBikeControl => DeviceRole::OpenBikeControl,
+        auuki_ble::DeviceRole::RaceController => DeviceRole::RaceController,
+        auuki_ble::DeviceRole::Generic => DeviceRole::Generic,
+    }
+}
+
 /// Timing for the trainer thread. Injected so a test never sleeps.
 #[derive(Clone, Debug)]
 pub struct RadioConfig {
@@ -308,20 +325,8 @@ fn pump(
 
         match radio.poll_sample(config.poll_wait) {
             Ok(Some(sample)) => {
-                // FTMS carries a heart rate only on some trainers. When it does, the
-                // full sample goes to the metric merge first so the beats survive the
-                // watts-only message below; a watts-only ride keeps one event a second.
-                if sample.heart_rate_bpm.is_some() {
-                    let message = CoreMsg::SensorSample {
-                        role: DeviceRole::Controllable,
-                        sample,
-                    };
-                    if inbox.send(message).is_err() {
-                        radio.close(Disconnect::Intentional);
-                        return Pump::Ended(Flow::Stop);
-                    }
-                }
-                // Watts drive auto-pause, auto-resume and auto-start in the reducer.
+                // The trainer channel emits PowerSample only. Watts drive auto-pause,
+                // auto-resume and auto-start in the reducer.
                 if inbox
                     .send(CoreMsg::PowerSample(i32::from(sample.watts)))
                     .is_err()

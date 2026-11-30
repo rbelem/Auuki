@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{PowerSample, SourceError};
+use auuki_ble::{SensorReading, SourceError};
 use auuki_protocol::{
     Command, DeviceRole, DeviceStatus, Seq, ServiceEvent, ServiceEventBody, SessionCommand, UiEvent,
 };
@@ -23,16 +23,16 @@ const ID: &str = "C4:5B:00:00:00:01";
 const NAME: &str = "Polar H10 8B2C";
 
 /// An H10 notification: beats only, no power, as `hrs` decodes it.
-fn beats(bpm: u16) -> PowerSample {
-    PowerSample {
-        heart_rate_bpm: Some(bpm),
-        ..PowerSample::default()
+fn beats(bpm: u16) -> SensorReading {
+    SensorReading::HeartRate {
+        bpm: u32::from(bpm),
+        rr_interval_s: Vec::new(),
     }
 }
 
 /// One scripted link. An exhausted script is a quiet link, not a dropout.
 struct Scripted {
-    polls: Vec<PowerSample>,
+    polls: Vec<SensorReading>,
     role: DeviceRole,
     name: String,
     closes: Arc<AtomicUsize>,
@@ -51,7 +51,7 @@ impl SensorLink for Scripted {
         Ok(self.name.clone())
     }
 
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError> {
+    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError> {
         thread::sleep(wait);
         if self.closed {
             return Err(SourceError::LinkClosed);
@@ -81,7 +81,7 @@ impl Harness {
         closes: Arc<AtomicUsize>,
         role: DeviceRole,
         name: &str,
-        polls: Vec<PowerSample>,
+        polls: Vec<SensorReading>,
     ) -> Self {
         let name = name.to_owned();
         let (inbox, core) = mpsc::sync_channel(64);
@@ -235,12 +235,42 @@ fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
     assert_eq!(closes.load(Ordering::SeqCst), 1, "the link was closed once");
 }
 #[test]
+fn a_cadence_only_link_reports_cadence_and_no_speed() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let sample = SensorReading::SpeedCadence {
+        cadence_rpm: Some(82),
+        speed_kph: None,
+    };
+    let mut harness = Harness::start(
+        closes.clone(),
+        DeviceRole::SpeedCadence,
+        "Wahoo CADENCE",
+        vec![sample],
+    );
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::SpeedCadence,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Metrics(metrics) = harness.next().body else {
+        panic!("a cadence-only report still becomes a metric");
+    };
+    assert_eq!(metrics.cadence_rpm, Some(82));
+    assert_eq!(
+        metrics.speed_kph, None,
+        "a cadence-only sensor reports no speed"
+    );
+}
+
+#[test]
 fn a_speed_cadence_link_reaches_cadence_and_speed_tiles() {
     let closes = Arc::new(AtomicUsize::new(0));
-    let sample = PowerSample {
-        cadence_rpm: Some(82.0),
+    let sample = SensorReading::SpeedCadence {
+        cadence_rpm: Some(82),
         speed_kph: Some(30.31),
-        ..PowerSample::default()
     };
     let mut harness = Harness::start(
         closes.clone(),

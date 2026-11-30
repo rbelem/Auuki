@@ -11,7 +11,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::Arc;
 
-use auuki_ble::PowerSample;
 use auuki_fit as fit;
 
 use crate::metrics::SensorReading;
@@ -58,12 +57,9 @@ pub enum CoreMsg {
     /// One coherent live sample from the sensor transport. Stored for the next
     /// snapshot and broadcast to every attached client.
     Metrics(Metrics),
-    /// One 1 Hz report from a role link, carrying the role it came from. Merged with
-    /// the other live readings by `metrics::resolve`.
-    SensorSample {
-        role: DeviceRole,
-        sample: PowerSample,
-    },
+    /// One 1 Hz report from a role link, tagged with the role that produced it.
+    /// Merged with the other live readings by `metrics::resolve`.
+    SensorSample(SensorReading),
     /// A role link came up. `name` is what the device advertised.
     SensorConnected { id: String, name: String },
     /// A role link is down. The other links and the trainer stay as they were.
@@ -171,7 +167,7 @@ impl Core {
                 self.step(Event::PowerSample(power));
             }
             CoreMsg::Metrics(metrics) => self.set_metrics(metrics),
-            CoreMsg::SensorSample { role, sample } => self.sensor_sample(role, sample),
+            CoreMsg::SensorSample(reading) => self.sensor_sample(reading),
             CoreMsg::SensorConnected { id, name } => self.link_connected(&id, name),
             CoreMsg::SensorDisconnected { id } => self.link_disconnected(&id),
             CoreMsg::Devices(devices) => {

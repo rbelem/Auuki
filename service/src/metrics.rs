@@ -9,81 +9,54 @@
 //! Pure by design: the radio thread hands in the values it decoded, this module decides which
 //! one the view sees, and the service publishes the result.
 
-use auuki_protocol::{DeviceRole, DeviceSlot, Metrics};
+// The transport crate owns the reading; the service consumes it unchanged.
+pub use auuki_ble::SensorReading;
 
-/// One 1 Hz report from one role link. A tagged union makes a recognised role
-/// and a usable role different things: only a variant with a codec can be produced.
-/// The trainer channel keeps emitting its own PowerSample and is projected into
-/// the Trainer variant at the service boundary.
-#[derive(Clone, Debug, PartialEq)]
-pub enum SensorReading {
-    /// The trainer channel. It is the only link that owns control writes, and
-    /// FTMS frames may carry power plus companion metrics in one report.
-    Trainer {
-        power_watts: Option<i32>,
-        cadence_rpm: Option<u32>,
-        speed_kph: Option<f64>,
-        heart_rate_bpm: Option<u32>,
-    },
-    /// A heart-rate role link. RR intervals are an owned series, not a scalar.
-    HeartRate { bpm: u32, rr_interval_s: Vec<f64> },
-    /// A cycling speed and cadence role link.
-    SpeedCadence { cadence_rpm: u32, speed_kph: f64 },
-    /// A standalone power meter role link.
-    Power { watts: i32 },
-}
+use auuki_ble::DeviceRole as BleRole;
+use auuki_protocol::{DeviceSlot, Metrics};
+
 /// Highest-priority live role that reported a given metric, in PWA order.
-const POWER_PRIORITY: [DeviceRole; 2] = [DeviceRole::PowerMeter, DeviceRole::Controllable];
-const CADENCE_PRIORITY: [DeviceRole; 4] = [
-    DeviceRole::SpeedCadence,
-    DeviceRole::PowerMeter,
-    DeviceRole::Controllable,
-    DeviceRole::HeartRate,
+const POWER_PRIORITY: [BleRole; 2] = [BleRole::PowerMeter, BleRole::Controllable];
+const CADENCE_PRIORITY: [BleRole; 4] = [
+    BleRole::SpeedCadence,
+    BleRole::PowerMeter,
+    BleRole::Controllable,
+    BleRole::HeartRate,
 ];
-const HEART_RATE_PRIORITY: [DeviceRole; 2] = [DeviceRole::HeartRate, DeviceRole::Controllable];
-const SPEED_PRIORITY: [DeviceRole; 2] = [DeviceRole::SpeedCadence, DeviceRole::Controllable];
+const HEART_RATE_PRIORITY: [BleRole; 2] = [BleRole::HeartRate, BleRole::Controllable];
+const SPEED_PRIORITY: [BleRole; 2] = [BleRole::SpeedCadence, BleRole::Controllable];
 
 fn pick<T: Copy>(
     readings: &[SensorReading],
-    order: &[DeviceRole],
-    role_of: impl Fn(&SensorReading) -> Option<DeviceRole> + Copy,
+    order: &[BleRole],
     field: impl Fn(&SensorReading) -> Option<T> + Copy,
 ) -> Option<T> {
     order.iter().find_map(|wanted| {
         readings
             .iter()
-            .filter(|reading| role_of(reading) == Some(*wanted))
+            .filter(|reading| reading.role() == *wanted)
             .find_map(field)
     })
 }
 
-fn reading_role(reading: &SensorReading) -> Option<DeviceRole> {
-    match reading {
-        SensorReading::Trainer { .. } => Some(DeviceRole::Controllable),
-        SensorReading::HeartRate { .. } => Some(DeviceRole::HeartRate),
-        SensorReading::SpeedCadence { .. } => Some(DeviceRole::SpeedCadence),
-        SensorReading::Power { .. } => Some(DeviceRole::PowerMeter),
-    }
-}
-
 pub fn resolve(readings: &[SensorReading]) -> Metrics {
     Metrics {
-        power_watts: pick(readings, &POWER_PRIORITY, reading_role, |r| match r {
+        power_watts: pick(readings, &POWER_PRIORITY, |r| match r {
             SensorReading::Trainer { power_watts, .. } => *power_watts,
             SensorReading::Power { watts } => Some(*watts),
             _ => None,
         }),
-        cadence_rpm: pick(readings, &CADENCE_PRIORITY, reading_role, |r| match r {
+        cadence_rpm: pick(readings, &CADENCE_PRIORITY, |r| match r {
             SensorReading::Trainer { cadence_rpm, .. } => *cadence_rpm,
-            SensorReading::SpeedCadence { cadence_rpm, .. } => Some(*cadence_rpm),
+            SensorReading::SpeedCadence { cadence_rpm, .. } => *cadence_rpm,
             _ => None,
         }),
-        speed_kph: pick(readings, &SPEED_PRIORITY, reading_role, |r| match r {
+        speed_kph: pick(readings, &SPEED_PRIORITY, |r| match r {
             SensorReading::Trainer { speed_kph, .. } => *speed_kph,
-            SensorReading::SpeedCadence { speed_kph, .. } => Some(*speed_kph),
+            SensorReading::SpeedCadence { speed_kph, .. } => *speed_kph,
             _ => None,
         }),
-        heart_rate_bpm: pick(readings, &HEART_RATE_PRIORITY, reading_role, |r| match r {
+        heart_rate_bpm: pick(readings, &HEART_RATE_PRIORITY, |r| match r {
             SensorReading::Trainer { heart_rate_bpm, .. } => *heart_rate_bpm,
             SensorReading::HeartRate { bpm, .. } => Some(*bpm),
             _ => None,
@@ -91,6 +64,7 @@ pub fn resolve(readings: &[SensorReading]) -> Metrics {
         ..Metrics::default()
     }
 }
+
 /// Update one role's slot, preserving the order slots were first seen in. A disconnect
 /// removes the slot; a connect replaces the slot for the same role only when ids differ.
 pub fn update_slot(slots: &mut Vec<DeviceSlot>, slot: DeviceSlot) {
@@ -108,6 +82,7 @@ pub fn remove_slot(slots: &mut Vec<DeviceSlot>, id: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use auuki_protocol::DeviceRole;
 
     fn trainer(hr: Option<u32>, watts: Option<i32>) -> SensorReading {
         SensorReading::Trainer {
@@ -150,8 +125,8 @@ mod tests {
     #[test]
     fn cadence_comes_from_the_speed_sensor_before_the_trainer() {
         let speed = SensorReading::SpeedCadence {
-            cadence_rpm: 88,
-            speed_kph: 30.0,
+            cadence_rpm: Some(88),
+            speed_kph: Some(30.0),
         };
         let trainer = SensorReading::Trainer {
             power_watts: Some(200),
@@ -161,6 +136,20 @@ mod tests {
         };
         let metrics = resolve(&[trainer, speed]);
         assert_eq!(metrics.cadence_rpm, Some(88));
+    }
+
+    #[test]
+    fn a_cadence_only_reading_projects_cadence_without_speed() {
+        let reading = SensorReading::SpeedCadence {
+            cadence_rpm: Some(82),
+            speed_kph: None,
+        };
+        let metrics = resolve(&[reading]);
+        assert_eq!(metrics.cadence_rpm, Some(82));
+        assert_eq!(
+            metrics.speed_kph, None,
+            "a cadence-only reading must not invent a speed"
+        );
     }
 
     #[test]

@@ -70,7 +70,7 @@ pub use profile::{
 #[cfg(feature = "radio")]
 pub use sensor_radio::SensorRadio;
 pub use source::{
-    pump_samples, DeviceInfo, DeviceRole, PowerSample, PowerSampler, PowerSource,
+    pump_samples, DeviceInfo, DeviceRole, PowerSample, PowerSampler, PowerSource, SensorReading,
     SimulatedPowerSource, SourceError, TrainerControl,
 };
 pub use target::{encode_target, request_control, SimulationParameters, TrainerTarget};
