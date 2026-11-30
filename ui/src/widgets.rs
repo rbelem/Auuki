@@ -244,14 +244,25 @@ fn nav_button(
         .child(text(label).font(NAV_LABEL).color(tint))
 }
 
+/// The command the play control sends for a recording state. The button and the keyboard's
+/// Space both go through this, so they cannot disagree.
+pub(crate) fn play_command(recording: RecordingState) -> SessionCommand {
+    match recording {
+        RecordingState::Started => SessionCommand::PauseRecording,
+        RecordingState::Paused => SessionCommand::ResumeRecording,
+        RecordingState::Stopped => SessionCommand::StartRecording,
+    }
+}
+
 /// Start, pause and resume are one control whose command follows the service's recording
 /// state. The UI holds no playback state of its own.
 fn play_button(s: &State) -> El {
-    let (glyph, label, command) = match s.session.recording {
-        RecordingState::Started => (&icons::PAUSE, "Pause", SessionCommand::PauseRecording),
-        RecordingState::Paused => (&icons::PLAY, "Resume", SessionCommand::ResumeRecording),
-        RecordingState::Stopped => (&icons::PLAY, "Start", SessionCommand::StartRecording),
+    let (glyph, label) = match s.session.recording {
+        RecordingState::Started => (&icons::PAUSE, "Pause"),
+        RecordingState::Paused => (&icons::PLAY, "Resume"),
+        RecordingState::Stopped => (&icons::PLAY, "Start"),
     };
+    let command = play_command(s.session.recording);
     icon(glyph, 24.0)
         .key("watch-start")
         .role("button")

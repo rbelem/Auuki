@@ -1,0 +1,1563 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["scroll-down", "scroll-up", "set-scroll-offset"],
+      "key": "workouts-scroll",
+      "role": "scroll-view",
+      "states": ["clips"]
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-workouts",
+      "name": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-editor",
+      "name": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-report",
+      "name": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-name",
+      "name": "Workout name",
+      "role": "text-input",
+      "value": "Dijon"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-description",
+      "name": "Workout description",
+      "role": "multiline-text-input",
+      "value": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF."
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-category",
+      "name": "Workout category",
+      "role": "text-input",
+      "value": "VO2 Max"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-author",
+      "name": "Workout author",
+      "role": "text-input",
+      "value": "Auuki"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-new",
+      "name": "New workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "NEW",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-save",
+      "name": "Save workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "SAVE",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-0",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-0",
+      "name": "Interval 1 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "WARMUP",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-0-dec",
+      "name": "Decrease editor-duration-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "300S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-0-inc",
+      "name": "Increase editor-duration-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-0",
+      "name": "Interval 1 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-0-dec",
+      "name": "Decrease editor-target-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "55%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-0-inc",
+      "name": "Increase editor-target-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-end-0-dec",
+      "name": "Decrease editor-end-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "END 55%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-end-0-inc",
+      "name": "Increase editor-end-0",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-0",
+      "name": "Remove interval 1",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-0",
+      "name": "Coach message 1",
+      "role": "text-input"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-1",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-1",
+      "name": "Interval 2 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "INTERVAL",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-1-dec",
+      "name": "Decrease editor-duration-1",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-1-inc",
+      "name": "Increase editor-duration-1",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-1",
+      "name": "Interval 2 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-1-dec",
+      "name": "Decrease editor-target-1",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "121%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-1-inc",
+      "name": "Increase editor-target-1",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-1",
+      "name": "Remove interval 2",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-1",
+      "name": "Coach message 2",
+      "role": "text-input"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-2",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-2",
+      "name": "Interval 3 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "RECOVERY",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-2-dec",
+      "name": "Decrease editor-duration-2",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-2-inc",
+      "name": "Increase editor-duration-2",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-2",
+      "name": "Interval 3 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-2-dec",
+      "name": "Decrease editor-target-2",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-2-inc",
+      "name": "Increase editor-target-2",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-2",
+      "name": "Remove interval 3",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-2",
+      "name": "Coach message 3",
+      "role": "text-input"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-3",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-3",
+      "name": "Interval 4 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "INTERVAL",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-3-dec",
+      "name": "Decrease editor-duration-3",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-3-inc",
+      "name": "Increase editor-duration-3",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-3",
+      "name": "Interval 4 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-3-dec",
+      "name": "Decrease editor-target-3",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "121%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-3-inc",
+      "name": "Increase editor-target-3",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-3",
+      "name": "Remove interval 4",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-3",
+      "name": "Coach message 4",
+      "role": "text-input"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-4",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-4",
+      "name": "Interval 5 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "RECOVERY",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-4-dec",
+      "name": "Decrease editor-duration-4",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-4-inc",
+      "name": "Increase editor-duration-4",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-4",
+      "name": "Interval 5 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-4-dec",
+      "name": "Decrease editor-target-4",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-4-inc",
+      "name": "Increase editor-target-4",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-4",
+      "name": "Remove interval 5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-4",
+      "name": "Coach message 5",
+      "role": "text-input"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-interval-5",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-kind-5",
+      "name": "Interval 6 kind",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "COOLDOWN",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-5-dec",
+      "name": "Decrease editor-duration-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "300S",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-duration-5-inc",
+      "name": "Increase editor-duration-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-mode-5",
+      "name": "Interval 6 target mode",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-5-dec",
+      "name": "Decrease editor-target-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "50%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-target-5-inc",
+      "name": "Increase editor-target-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-end-5-dec",
+      "name": "Decrease editor-end-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "END 50%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-end-5-inc",
+      "name": "Increase editor-end-5",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-remove-5",
+      "name": "Remove interval 6",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "X",
+      "role": "label"
+    },
+    {
+      "actions": [
+        "click",
+        "focus",
+        "replace-selected-text",
+        "scroll-into-view",
+        "set-text-selection",
+        "set-value"
+      ],
+      "key": "editor-message-5",
+      "name": "Coach message 6",
+      "role": "text-input"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "editor-add",
+      "name": "Add interval",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "+ INTERVAL",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "editor-status",
+      "role": "label"
+    },
+    {
+      "key": "save-status",
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Start",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-scroll",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-tab-workouts",
+      "label": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "WORKOUTS"
+    },
+    {
+      "key": "workouts-tab-editor",
+      "label": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "EDITOR"
+    },
+    {
+      "key": "workouts-tab-report",
+      "label": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "RIDE REPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-name",
+      "label": "Workout name",
+      "role": "textbox",
+      "text": "Dijon"
+    },
+    {
+      "key": "editor-description",
+      "label": "Workout description",
+      "role": "textbox",
+      "text": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-category",
+      "label": "Workout category",
+      "role": "textbox",
+      "text": "VO2 Max"
+    },
+    {
+      "key": "editor-author",
+      "label": "Workout author",
+      "role": "textbox",
+      "text": "Auuki"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-new",
+      "label": "New workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "NEW"
+    },
+    {
+      "key": "editor-save",
+      "label": "Save workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "SAVE"
+    },
+    {
+      "key": "editor-interval-0",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-0",
+      "label": "Interval 1 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "WARMUP"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-0-dec",
+      "label": "Decrease editor-duration-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "300S"
+    },
+    {
+      "key": "editor-duration-0-inc",
+      "label": "Increase editor-duration-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-0",
+      "label": "Interval 1 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-0-dec",
+      "label": "Decrease editor-target-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "55%"
+    },
+    {
+      "key": "editor-target-0-inc",
+      "label": "Increase editor-target-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-end-0-dec",
+      "label": "Decrease editor-end-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "END 55%"
+    },
+    {
+      "key": "editor-end-0-inc",
+      "label": "Increase editor-end-0",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-remove-0",
+      "label": "Remove interval 1",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-0",
+      "label": "Coach message 1",
+      "role": "textbox"
+    },
+    {
+      "key": "editor-interval-1",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-1",
+      "label": "Interval 2 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "INTERVAL"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-1-dec",
+      "label": "Decrease editor-duration-1",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60S"
+    },
+    {
+      "key": "editor-duration-1-inc",
+      "label": "Increase editor-duration-1",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-1",
+      "label": "Interval 2 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-1-dec",
+      "label": "Decrease editor-target-1",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "121%"
+    },
+    {
+      "key": "editor-target-1-inc",
+      "label": "Increase editor-target-1",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-remove-1",
+      "label": "Remove interval 2",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-1",
+      "label": "Coach message 2",
+      "role": "textbox"
+    },
+    {
+      "key": "editor-interval-2",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-2",
+      "label": "Interval 3 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "RECOVERY"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-2-dec",
+      "label": "Decrease editor-duration-2",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60S"
+    },
+    {
+      "key": "editor-duration-2-inc",
+      "label": "Increase editor-duration-2",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-2",
+      "label": "Interval 3 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-2-dec",
+      "label": "Decrease editor-target-2",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60%"
+    },
+    {
+      "key": "editor-target-2-inc",
+      "label": "Increase editor-target-2",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-remove-2",
+      "label": "Remove interval 3",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-2",
+      "label": "Coach message 3",
+      "role": "textbox"
+    },
+    {
+      "key": "editor-interval-3",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-3",
+      "label": "Interval 4 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "INTERVAL"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-3-dec",
+      "label": "Decrease editor-duration-3",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60S"
+    },
+    {
+      "key": "editor-duration-3-inc",
+      "label": "Increase editor-duration-3",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-3",
+      "label": "Interval 4 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-3-dec",
+      "label": "Decrease editor-target-3",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "121%"
+    },
+    {
+      "key": "editor-target-3-inc",
+      "label": "Increase editor-target-3",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-remove-3",
+      "label": "Remove interval 4",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-3",
+      "label": "Coach message 4",
+      "role": "textbox"
+    },
+    {
+      "key": "editor-interval-4",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-4",
+      "label": "Interval 5 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "RECOVERY"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-4-dec",
+      "label": "Decrease editor-duration-4",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60S"
+    },
+    {
+      "key": "editor-duration-4-inc",
+      "label": "Increase editor-duration-4",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-4",
+      "label": "Interval 5 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-4-dec",
+      "label": "Decrease editor-target-4",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "60%"
+    },
+    {
+      "key": "editor-target-4-inc",
+      "label": "Increase editor-target-4",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-remove-4",
+      "label": "Remove interval 5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-4",
+      "label": "Coach message 5",
+      "role": "textbox"
+    },
+    {
+      "key": "editor-interval-5",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-kind-5",
+      "label": "Interval 6 kind",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "COOLDOWN"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-duration-5-dec",
+      "label": "Decrease editor-duration-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "300S"
+    },
+    {
+      "key": "editor-duration-5-inc",
+      "label": "Increase editor-duration-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-mode-5",
+      "label": "Interval 6 target mode",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-target-5-dec",
+      "label": "Decrease editor-target-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "50%"
+    },
+    {
+      "key": "editor-target-5-inc",
+      "label": "Increase editor-target-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-end-5-dec",
+      "label": "Decrease editor-end-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "role": "text",
+      "text": "END 50%"
+    },
+    {
+      "key": "editor-end-5-inc",
+      "label": "Increase editor-end-5",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "editor-remove-5",
+      "label": "Remove interval 6",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "X"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-message-5",
+      "label": "Coach message 6",
+      "role": "textbox"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-add",
+      "label": "Add interval",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+ INTERVAL"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "editor-status",
+      "role": "text"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Start",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

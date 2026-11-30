@@ -98,6 +98,7 @@ impl Core {
             course: self.course_state(),
             workouts: self.workouts.wire(),
             timeline: self.timeline_wire(),
+            series: self.series.points().to_vec(),
         }
     }
 

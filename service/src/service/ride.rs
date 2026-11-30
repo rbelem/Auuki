@@ -68,6 +68,7 @@ impl Core {
     pub(super) fn begin_ride(&mut self) {
         self.path.reset();
         self.stats.reset();
+        self.series.clear();
         self.laps.clear();
         self.interval_started_s = 0.0;
         self.lap_started_s = 0.0;

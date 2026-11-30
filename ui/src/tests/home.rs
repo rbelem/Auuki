@@ -3,8 +3,8 @@
 use super::event;
 use crate::State;
 use crate::protocol::{
-    Command, ControlMode, ControlState, Metrics, ServiceEventBody, SessionCommand, SessionSnapshot,
-    Target,
+    Command, ControlMode, ControlState, Metrics, RecordingState, SeriesPoint, ServiceEventBody,
+    SessionCommand, SessionSnapshot, Target,
 };
 
 #[test]
@@ -75,6 +75,110 @@ fn the_interval_tile_falls_back_to_the_timeline_before_the_first_sample() {
         ..crate::protocol::WorkoutTimeline::default()
     });
     assert_eq!(crate::home::metrics::interval_text(&s), "00:07");
+}
+
+#[test]
+fn a_snapshot_seeds_the_live_graph_history() {
+    let mut s = State::default();
+    s.apply(event(
+        1,
+        ServiceEventBody::Snapshot(SessionSnapshot {
+            series: vec![
+                SeriesPoint {
+                    elapsed_s: 1.0,
+                    power_watts: Some(180),
+                    ..SeriesPoint::default()
+                },
+                SeriesPoint {
+                    elapsed_s: 2.0,
+                    power_watts: Some(190),
+                    ..SeriesPoint::default()
+                },
+            ],
+            ..SessionSnapshot::default()
+        }),
+    ));
+
+    assert_eq!(s.series.len(), 2);
+    assert_eq!(s.series[0].power_watts, Some(180));
+}
+
+#[test]
+fn metrics_samples_extend_the_graph_at_one_point_per_second() {
+    let mut s = State::default();
+    s.session.recording = RecordingState::Started;
+    s.apply(event(
+        1,
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(180),
+            elapsed_s: 1.0,
+            ..Metrics::default()
+        }),
+    ));
+    // A second sample in the same second updates the point instead of drawing a spike.
+    s.apply(event(
+        2,
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(240),
+            elapsed_s: 1.0,
+            ..Metrics::default()
+        }),
+    ));
+    assert_eq!(s.series.len(), 1);
+    assert_eq!(s.series[0].power_watts, Some(240));
+
+    s.apply(event(
+        3,
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(200),
+            elapsed_s: 2.0,
+            ..Metrics::default()
+        }),
+    ));
+    assert_eq!(s.series.len(), 2);
+    assert_eq!(s.series[1].elapsed_s, 2.0);
+}
+
+#[test]
+fn a_stopped_view_does_not_grow_the_graph() {
+    let mut s = State::default();
+    s.apply(event(
+        1,
+        ServiceEventBody::Metrics(Metrics {
+            power_watts: Some(180),
+            elapsed_s: 0.0,
+            ..Metrics::default()
+        }),
+    ));
+    assert!(
+        s.series.is_empty(),
+        "the graph is a ride history, not an idle feed"
+    );
+}
+
+#[test]
+fn a_new_ride_clears_the_previous_graph() {
+    let mut s = State::default();
+    s.session.recording = RecordingState::Started;
+    s.series = vec![SeriesPoint {
+        elapsed_s: 1.0,
+        power_watts: Some(180),
+        ..SeriesPoint::default()
+    }];
+
+    s.apply(event(
+        1,
+        ServiceEventBody::Recording(RecordingState::Stopped),
+    ));
+    s.apply(event(
+        2,
+        ServiceEventBody::Recording(RecordingState::Started),
+    ));
+
+    assert!(
+        s.series.is_empty(),
+        "a fresh ride starts with an empty graph"
+    );
 }
 
 #[test]

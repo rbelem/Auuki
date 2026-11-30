@@ -1,0 +1,512 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["scroll-down", "scroll-up", "set-scroll-offset"],
+      "key": "workouts-scroll",
+      "role": "scroll-view",
+      "states": ["clips"]
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-workouts",
+      "name": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-editor",
+      "name": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-report",
+      "name": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "PLANNED",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "You have no planned workouts for today.",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LIBRARY",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-import",
+      "name": "Import a ZWO workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "IMPORT",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "scroll-into-view"],
+      "name": "Dijon VO2 Max 14 min",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "VO2 Max",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "14 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-0",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-1",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-2",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-3",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-4",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-preview-5",
+      "role": "group"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workout-start",
+      "name": "Start workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "START",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workout-edit",
+      "name": "Edit workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "EDIT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF.",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "scroll-into-view"],
+      "name": "Chili Pepper VO2 Max 30 min",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Chili Pepper",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "VO2 Max",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "30 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "broken",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "0 min",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "key": "workout-row-error",
+      "role": "group"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "missing <workout> element",
+      "role": "label"
+    },
+    {
+      "key": "save-status",
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Start",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-scroll",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-tab-workouts",
+      "label": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "WORKOUTS"
+    },
+    {
+      "key": "workouts-tab-editor",
+      "label": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "EDITOR"
+    },
+    {
+      "key": "workouts-tab-report",
+      "label": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "RIDE REPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "PLANNED"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "You have no planned workouts for today."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "ACTIVITIES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LIBRARY"
+    },
+    {
+      "key": "workouts-import",
+      "label": "Import a ZWO workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "IMPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "text",
+      "text": "VO2 Max"
+    },
+    {
+      "role": "text",
+      "text": "14 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-0",
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-1",
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-2",
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-3",
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-4",
+      "role": "group"
+    },
+    {
+      "key": "workout-preview-5",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workout-start",
+      "label": "Start workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "START"
+    },
+    {
+      "key": "workout-edit",
+      "label": "Edit workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "EDIT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "Chili Pepper"
+    },
+    {
+      "role": "text",
+      "text": "VO2 Max"
+    },
+    {
+      "role": "text",
+      "text": "30 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "broken"
+    },
+    {
+      "role": "text"
+    },
+    {
+      "role": "text",
+      "text": "0 min"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "key": "workout-row-error",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "missing <workout> element"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Start",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

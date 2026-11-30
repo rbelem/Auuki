@@ -95,6 +95,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
         course: Default::default(),
         workouts: Default::default(),
         timeline: None,
+        series: Vec::new(),
     };
     let json = serde_json::to_string(&snapshot).expect("serialize snapshot");
     let back: SessionSnapshot = serde_json::from_str(&json).expect("deserialize snapshot");

@@ -5,8 +5,8 @@
 use crate::protocol;
 use crate::protocol::{
     DeviceRole, DeviceSlot, DeviceStatus, PlanInterval, PlanTarget, RecordingState, Seq,
-    ServiceEvent, ServiceEventBody, SessionSnapshot, Settings, WorkoutLibrary, WorkoutMeta,
-    WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
+    SeriesPoint, ServiceEvent, ServiceEventBody, SessionSnapshot, Settings, WorkoutLibrary,
+    WorkoutMeta, WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
 };
 use crate::{Screen, State};
 
@@ -197,6 +197,23 @@ fn live_metrics() -> protocol::Metrics {
     }
 }
 
+/// A deterministic 90-second graph history for the Headless scenes. The shape repeats, so a
+/// regenerated golden differs only when the renderer changes, never because a clock moved.
+fn live_series() -> Vec<SeriesPoint> {
+    let points = 90;
+    (0..points)
+        .map(|index| {
+            let i = index as i64;
+            SeriesPoint {
+                elapsed_s: 754.0 - f64::from(points - 1 - index),
+                power_watts: Some(179 + (i * 7 % 41) as i32 - 20),
+                heart_rate_bpm: Some(u32::try_from(115 + i * 3 % 20).unwrap()),
+                smo2_percent: Some(53.3 + (i % 7) as f64 * 0.1),
+            }
+        })
+        .collect()
+}
+
 fn live_snapshot() -> SessionSnapshot {
     SessionSnapshot {
         device: protocol::DeviceState {
@@ -221,6 +238,7 @@ fn live_snapshot() -> SessionSnapshot {
         course: Default::default(),
         workouts: workout_library(),
         timeline: Some(live_timeline()),
+        series: live_series(),
     }
 }
 

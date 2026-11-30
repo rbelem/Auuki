@@ -22,8 +22,9 @@ use crate::radio::{RadioRequest, Radios};
 use crate::restore::RecordedRide;
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
-    ServiceEventBody, SessionCommand, Settings, SyncSnapshot, UiEvent,
+    SeriesPoint, ServiceEventBody, SessionCommand, Settings, SyncSnapshot, UiEvent,
 };
+use crate::series::LiveSeries;
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::settings as settings_doc;
 use crate::state::{
@@ -35,6 +36,7 @@ use crate::sync::runtime::Request as SyncRequest;
 mod control;
 mod course;
 mod links;
+mod observe;
 mod publish;
 mod ride;
 mod runner;
@@ -110,7 +112,13 @@ pub enum CoreMsg {
     SyncSnapshot(SyncSnapshot),
     /// The trainer refused a control write, or could not express the target.
     TargetRefused(String),
+    /// Install the host's recording observer. The host uses it to hold a wake lock while a
+    /// ride is in progress; the observer is told the current state immediately, so a session
+    /// restored after a process death starts awake.
+    ObserveRecording(RecordingObserver),
 }
+
+pub use observe::RecordingObserver;
 
 struct Subscriber {
     tx: Sender<UiEvent>,
@@ -125,6 +133,10 @@ struct Core {
     control: ControlState,
     elapsed_s: f64,
     metrics: Option<Metrics>,
+    /// The bounded 1 Hz graph history, delivered in every snapshot.
+    series: LiveSeries,
+    /// The host's recording observer, or None in a build with no wake lock.
+    recording_observer: Option<RecordingObserver>,
     seq: Seq,
     subscribers: HashMap<u64, Subscriber>,
     /// Some while a ride is recorded. The FIT writer only exists between a
@@ -209,6 +221,8 @@ impl Core {
             control: restored.control,
             elapsed_s: restored.elapsed_s,
             metrics: None,
+            series: LiveSeries::new(),
+            recording_observer: None,
             seq: Seq(0),
             subscribers: HashMap::new(),
             ride,
@@ -263,6 +277,7 @@ impl Core {
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
             CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
             CoreMsg::TargetRefused(message) => self.report_error(message),
+            CoreMsg::ObserveRecording(observer) => self.install_observer(observer),
         }
     }
 
@@ -273,6 +288,9 @@ impl Core {
         metrics.elapsed_s = self.elapsed_s;
         self.decorate(&mut metrics);
         self.metrics = Some(metrics);
+        if self.session.watch_status != WatchStatus::Stopped {
+            self.series.push(SeriesPoint::sample(&metrics));
+        }
         self.publish(ServiceEventBody::Metrics(metrics));
     }
 
@@ -317,6 +335,7 @@ impl Core {
         live.elapsed_s = self.elapsed_s;
         self.decorate(&mut live);
         self.metrics = Some(live);
+        self.series.push(SeriesPoint::sample(&live));
 
         let rr_interval_s = self.rr_interval_s();
         let sample = sample(
@@ -458,6 +477,7 @@ impl Core {
         self.run_effects(effects, was_recording);
 
         if was_recording != self.session.watch_status {
+            self.notify_recording();
             let recording = recording(self.session.watch_status);
             self.publish(ServiceEventBody::Recording(recording));
         }

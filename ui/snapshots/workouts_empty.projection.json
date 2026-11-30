@@ -1,0 +1,278 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["scroll-down", "scroll-up", "set-scroll-offset"],
+      "key": "workouts-scroll",
+      "role": "scroll-view",
+      "states": ["clips"]
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-workouts",
+      "name": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-editor",
+      "name": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-tab-report",
+      "name": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "PLANNED",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "You have no planned workouts for today.",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "ACTIVITIES",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "LIBRARY",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus", "scroll-into-view"],
+      "key": "workouts-import",
+      "name": "Import a ZWO workout",
+      "role": "button"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "IMPORT",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "NO WORKOUTS",
+      "role": "label"
+    },
+    {
+      "actions": ["scroll-into-view"],
+      "name": "Import a ZWO file to build your library.",
+      "role": "label"
+    },
+    {
+      "key": "save-status",
+      "name": "AUUKI",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Start",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-scroll",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "workouts-tab-workouts",
+      "label": "WORKOUTS",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "WORKOUTS"
+    },
+    {
+      "key": "workouts-tab-editor",
+      "label": "EDITOR",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "EDITOR"
+    },
+    {
+      "key": "workouts-tab-report",
+      "label": "RIDE REPORT",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "RIDE REPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "PLANNED"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "You have no planned workouts for today."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "ACTIVITIES"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "LIBRARY"
+    },
+    {
+      "key": "workouts-import",
+      "label": "Import a ZWO workout",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "IMPORT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "NO WORKOUTS"
+    },
+    {
+      "role": "text",
+      "text": "Import a ZWO file to build your library."
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "AUUKI"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Start",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

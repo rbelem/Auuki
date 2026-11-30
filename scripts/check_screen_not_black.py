@@ -94,13 +94,18 @@ def decode_png(path: str) -> tuple[int, int, int, bytes]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print("usage: check_screen_not_black.py <screencap.png>", file=sys.stderr)
+    allow_monochrome = "--allow-monochrome" in argv[1:]
+    paths = [value for value in argv[1:] if not value.startswith("--")]
+    if len(paths) != 1:
+        print(
+            "usage: check_screen_not_black.py [--allow-monochrome] <screencap.png>",
+            file=sys.stderr,
+        )
         return 2
     try:
-        width, height, channels, pixels = decode_png(argv[1])
+        width, height, channels, pixels = decode_png(paths[0])
     except (OSError, ValueError, IndexError, struct.error, zlib.error) as error:
-        print(f"screen: cannot read {argv[1]}: {error}", file=sys.stderr)
+        print(f"screen: cannot read {paths[0]}: {error}", file=sys.stderr)
         return 1
     total = width * height
     bright = 0
@@ -116,7 +121,10 @@ def main(argv: list[str]) -> int:
         if high - low > COLOR_LEVEL:
             colored += 1
     bright_fraction = bright / total
-    ok = bright_fraction >= MIN_BRIGHT_FRACTION and peak >= NEAR_WHITE and colored > 0
+    # A headless Rune scene can be legitimately monochrome (the editor is all
+    # greys); the tree and projection goldens already prove it drew something.
+    has_colour = colored > 0 or allow_monochrome
+    ok = bright_fraction >= MIN_BRIGHT_FRACTION and peak >= NEAR_WHITE and has_colour
     print(
         f"screen: {'content' if ok else 'blank'} {width}x{height} "
         f"bright={bright_fraction:.3f} colored={colored / total:.3f} peak={peak}"

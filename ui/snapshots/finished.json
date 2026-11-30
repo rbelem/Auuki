@@ -251,6 +251,12 @@
         "role": "label"
       },
       {
+        "bounds": [0.0, 411.2, 420.0, 106.9],
+        "key": "live-graph",
+        "name": "Live sensor graph",
+        "role": "image"
+      },
+      {
         "bounds": [197.7, 519.9, 24.7, 12.5],
         "name": "Dijon",
         "role": "label"
@@ -1887,13 +1893,15 @@
       "focusable": false,
       "focused": false,
       "inert": false,
+      "key": "live-graph",
+      "label": "Live sensor graph",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#4/#1/#0",
+      "path": "#0/#0/#4/#1/live-graph",
       "radius": 0.0,
       "rect": [0.0, 411.22, 420.0, 106.89],
-      "role": "group",
+      "role": "image",
       "scale": 1.0
     },
     {

@@ -265,6 +265,18 @@
         "role": "label"
       },
       {
+        "bounds": [0.0, 445.7, 420.0, 120.7],
+        "children": [
+          {
+            "bounds": [145.6, 498.5, 128.9, 15.0],
+            "name": "WAITING FOR DATA",
+            "role": "label"
+          }
+        ],
+        "key": "live-graph-empty",
+        "role": "group"
+      },
+      {
         "bounds": [183.8, 568.1, 52.6, 12.5],
         "name": "WORKOUT",
         "role": "label"
@@ -1856,14 +1868,42 @@
       "focusable": false,
       "focused": false,
       "inert": false,
+      "key": "live-graph-empty",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#4/#1/#0",
+      "path": "#0/#0/#4/#1/live-graph-empty",
       "radius": 0.0,
       "rect": [0.0, 445.67, 420.0, 120.67],
       "role": "group",
       "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#aaaaaaff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "#0/#0/#4/#1/live-graph-empty/#0",
+      "radius": 0.0,
+      "rect": [145.58, 498.5, 128.86, 15.0],
+      "role": "text",
+      "scale": 1.0,
+      "text": "WAITING FOR DATA",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 1.0,
+        "weight": 400.0
+      }
     },
     {
       "backdropBlur": 0.0,

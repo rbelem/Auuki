@@ -68,6 +68,7 @@ fn metadata(editor: &Editor) -> El {
         .child(
             text_input(&editor.name, WORKOUT_NAME)
                 .key("editor-name")
+                .label("Workout name")
                 .single_line()
                 .w_full()
                 .on_edit(|s: &mut State| &mut s.workouts.editor.name),
@@ -75,6 +76,7 @@ fn metadata(editor: &Editor) -> El {
         .child(
             text_input(&editor.description, TextStyle::new(11.0, 400.0))
                 .key("editor-description")
+                .label("Workout description")
                 .w_full()
                 .on_edit(|s: &mut State| &mut s.workouts.editor.description),
         )
@@ -85,6 +87,7 @@ fn metadata(editor: &Editor) -> El {
                 .child(
                     text_input(&editor.category, WORKOUT_TYPE)
                         .key("editor-category")
+                        .label("Workout category")
                         .single_line()
                         .w(160.0)
                         .on_edit(|s: &mut State| &mut s.workouts.editor.category),
@@ -92,6 +95,7 @@ fn metadata(editor: &Editor) -> El {
                 .child(
                     text_input(&editor.author, WORKOUT_TYPE)
                         .key("editor-author")
+                        .label("Workout author")
                         .single_line()
                         .grow(1.0)
                         .on_edit(|s: &mut State| &mut s.workouts.editor.author),
@@ -197,6 +201,7 @@ fn interval_row(interval: &EditorInterval, index: usize) -> El {
             row().w_full().px(10.0).pb(6.0).child(
                 text_input(&interval.message, TextStyle::new(11.0, 400.0))
                     .key(format!("editor-message-{index}"))
+                    .label(format!("Coach message {}", index + 1))
                     .single_line()
                     .w_full()
                     .on_edit(move |s: &mut State| &mut s.workouts.editor.intervals[index].message),

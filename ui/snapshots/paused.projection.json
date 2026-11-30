@@ -1,0 +1,1076 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "connect-controllable",
+      "name": "Trainer connection",
+      "role": "button"
+    },
+    {
+      "name": "CONTROLLABLE",
+      "role": "label"
+    },
+    {
+      "name": "KICKR CORE 8A2F",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "connect-hrm",
+      "name": "Heart rate monitor connection",
+      "role": "button"
+    },
+    {
+      "name": "HRM",
+      "role": "label"
+    },
+    {
+      "name": "CONNECTED",
+      "role": "label"
+    },
+    {
+      "key": "status-strip",
+      "name": "LIVE - SERVICE ATTACHED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "name": "LIVE - SERVICE ATTACHED",
+      "role": "label"
+    },
+    {
+      "key": "course-bar",
+      "role": "group"
+    },
+    {
+      "name": "COURSE",
+      "role": "label"
+    },
+    {
+      "name": "NONE",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "course-load",
+      "name": "Load FIT course",
+      "role": "button"
+    },
+    {
+      "name": "LOAD",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "POWER 179",
+      "role": "button"
+    },
+    {
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "name": "179",
+      "role": "label"
+    },
+    {
+      "name": "INTERVAL TIME",
+      "role": "label"
+    },
+    {
+      "name": "05:48",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "HEART RATE 115",
+      "role": "button"
+    },
+    {
+      "name": "HEART RATE",
+      "role": "label"
+    },
+    {
+      "name": "115",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "TARGET 180",
+      "role": "button"
+    },
+    {
+      "name": "TARGET",
+      "role": "label"
+    },
+    {
+      "name": "180",
+      "role": "label"
+    },
+    {
+      "name": "ELAPSED TIME",
+      "role": "label"
+    },
+    {
+      "name": "12:34",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "CADENCE 82",
+      "role": "button"
+    },
+    {
+      "name": "CADENCE",
+      "role": "label"
+    },
+    {
+      "name": "82",
+      "role": "label"
+    },
+    {
+      "name": "SPEED KM/H",
+      "role": "label"
+    },
+    {
+      "name": "18.8",
+      "role": "label"
+    },
+    {
+      "name": "DISTANCE KM",
+      "role": "label"
+    },
+    {
+      "name": "13.78",
+      "role": "label"
+    },
+    {
+      "name": "SLOPE",
+      "role": "label"
+    },
+    {
+      "name": "2.1",
+      "role": "label"
+    },
+    {
+      "name": "POWER LAP",
+      "role": "label"
+    },
+    {
+      "name": "190",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-0",
+      "name": "Show POWER LAP",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-1",
+      "name": "Show POWER AVG",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-2",
+      "name": "Show KCAL",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-3",
+      "name": "Show GEAR",
+      "role": "button"
+    },
+    {
+      "name": "Graph",
+      "role": "label"
+    },
+    {
+      "key": "live-graph",
+      "name": "Live sensor graph",
+      "role": "image"
+    },
+    {
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "key": "chart-playhead",
+      "role": "group"
+    },
+    {
+      "key": "interval-heading",
+      "name": "INTERVAL 2/6",
+      "role": "label"
+    },
+    {
+      "key": "interval-target",
+      "name": "NOW 121%",
+      "role": "label"
+    },
+    {
+      "key": "interval-next",
+      "name": "NEXT 60%",
+      "role": "label"
+    },
+    {
+      "key": "interval-lap",
+      "name": "LAP 2",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "interval-prev",
+      "name": "Previous interval",
+      "role": "button"
+    },
+    {
+      "name": "PREV",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "interval-mark",
+      "name": "Mark lap",
+      "role": "button"
+    },
+    {
+      "name": "LAP",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "interval-next-button",
+      "name": "Next interval",
+      "role": "button"
+    },
+    {
+      "name": "NEXT",
+      "role": "label"
+    },
+    {
+      "key": "coach-text",
+      "name": "Hold 121%",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-erg",
+      "name": "ERG",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-resistance",
+      "name": "RESISTANCE",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-slope",
+      "name": "SLOPE",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-dec",
+      "name": "Decrease target",
+      "role": "button"
+    },
+    {
+      "name": "-",
+      "role": "label"
+    },
+    {
+      "key": "target-value",
+      "role": "group"
+    },
+    {
+      "name": "180",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-inc",
+      "name": "Increase target",
+      "role": "button"
+    },
+    {
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-lock",
+      "name": "Lock mode controls",
+      "role": "switch",
+      "states": ["unchecked"]
+    },
+    {
+      "key": "save-status",
+      "name": "Dijon",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Resume",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "ride-stop",
+      "name": "Stop ride",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "connect-controllable",
+      "label": "Trainer connection",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CONTROLLABLE"
+    },
+    {
+      "role": "text",
+      "text": "KICKR CORE 8A2F"
+    },
+    {
+      "key": "connect-hrm",
+      "label": "Heart rate monitor connection",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "HRM"
+    },
+    {
+      "role": "text",
+      "text": "CONNECTED"
+    },
+    {
+      "key": "status-strip",
+      "label": "LIVE - SERVICE ATTACHED",
+      "role": "status"
+    },
+    {
+      "role": "text",
+      "text": "LIVE - SERVICE ATTACHED"
+    },
+    {
+      "key": "course-bar",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "COURSE"
+    },
+    {
+      "role": "text",
+      "text": "NONE"
+    },
+    {
+      "key": "course-load",
+      "label": "Load FIT course",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "LOAD"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "text",
+      "text": "179"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "INTERVAL TIME"
+    },
+    {
+      "role": "text",
+      "text": "05:48"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "HEART RATE"
+    },
+    {
+      "role": "text",
+      "text": "115"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "TARGET"
+    },
+    {
+      "role": "text",
+      "text": "180"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "ELAPSED TIME"
+    },
+    {
+      "role": "text",
+      "text": "12:34"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "CADENCE"
+    },
+    {
+      "role": "text",
+      "text": "82"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SPEED KM/H"
+    },
+    {
+      "role": "text",
+      "text": "18.8"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "DISTANCE KM"
+    },
+    {
+      "role": "text",
+      "text": "13.78"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SLOPE"
+    },
+    {
+      "role": "text",
+      "text": "2.1"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "POWER LAP"
+    },
+    {
+      "role": "text",
+      "text": "190"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-0",
+      "label": "Show POWER LAP",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-1",
+      "label": "Show POWER AVG",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-2",
+      "label": "Show KCAL",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-3",
+      "label": "Show GEAR",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Graph"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "live-graph",
+      "label": "Live sensor graph",
+      "role": "image"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "chart-playhead",
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "interval-heading",
+      "role": "text",
+      "text": "INTERVAL 2/6"
+    },
+    {
+      "key": "interval-target",
+      "role": "text",
+      "text": "NOW 121%"
+    },
+    {
+      "key": "interval-next",
+      "role": "text",
+      "text": "NEXT 60%"
+    },
+    {
+      "key": "interval-lap",
+      "role": "text",
+      "text": "LAP 2"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "interval-prev",
+      "label": "Previous interval",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "PREV"
+    },
+    {
+      "key": "interval-mark",
+      "label": "Mark lap",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "LAP"
+    },
+    {
+      "key": "interval-next-button",
+      "label": "Next interval",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "NEXT"
+    },
+    {
+      "key": "coach-text",
+      "role": "text",
+      "text": "Hold 121%"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "mode-erg",
+      "label": "ERG",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "ERG"
+    },
+    {
+      "key": "mode-resistance",
+      "label": "RESISTANCE",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "RESISTANCE"
+    },
+    {
+      "key": "mode-slope",
+      "label": "SLOPE",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "SLOPE"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "target-dec",
+      "label": "Decrease target",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "key": "target-value",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "180"
+    },
+    {
+      "key": "target-inc",
+      "label": "Increase target",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "target-lock",
+      "label": "Lock mode controls",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "Dijon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Resume",
+      "role": "button"
+    },
+    {
+      "key": "ride-stop",
+      "label": "Stop ride",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

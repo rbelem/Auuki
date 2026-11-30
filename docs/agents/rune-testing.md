@@ -59,9 +59,15 @@ Determinism rules that matter: `RUNE_SYSTEM_FONTS=off` for identical text metric
 
 ## Auuki gaps this audit exposed
 
-- Nine scenes are golden-checked; `desynced` differs from `attached` in the status strip and `workouts_empty` proves the honest empty library, so the goldens catch both.
-- Tree assertions cover screen structure, but no assertion yet drives an interactive control (SET dials, 3-dot menus, toggles) through a scripted press.
-- No accessibility-name assertion.
-- `check_screen_not_black` runs only in the Android device path.
+- Every scene in `SCENES` (nine today, including `workouts_empty` and `editor`) commits both a
+  full-tree golden and a projection golden (`ui/snapshots/<scene>.projection.json`). `attached`,
+  `paused` and `desynced` must differ in the projection, so a state that stops drawing its
+  difference fails the gate.
+- The tree gate asserts duplicate keys, empty warnings, visible nodes outside the viewport
+  without a scroll ancestor, an accessible name on every pressable or focusable control, and a
+  click action on every interactive role.
+- `check_screen_not_black` runs on every headless snapshot, not only in the Android device path.
+- Still missing: a scripted press that drives a control through `--script` and asserts the
+  resulting tree (SET dials, toggles), and recorded input replay over the ride state machine.
 
 Full per-repo reports (repo map, excerpts, CI commands) were produced under `/tmp/opencode/rune-research/` and are intentionally not committed; this file is the durable summary.

@@ -29,8 +29,10 @@ mod course;
 mod design;
 mod devices;
 mod export;
+mod graph;
 mod home;
 mod icons;
+mod keys;
 mod screens;
 mod settings;
 mod units;
@@ -120,6 +122,8 @@ pub struct State {
     pub(crate) target_memory: TargetMemory,
     /// The Workouts page tab, the editor draft and the last import error.
     pub(crate) workouts: workouts::WorkoutsState,
+    /// The bounded live graph history the Home card draws.
+    pub(crate) series: Vec<protocol::SeriesPoint>,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -153,6 +157,7 @@ impl Default for State {
             settings_draft: settings::SettingsDraft::default(),
             target_memory: TargetMemory::default(),
             workouts: workouts::WorkoutsState::default(),
+            series: Vec::new(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -422,6 +427,7 @@ impl State {
                     self.save_status = export::SaveStatus::Idle;
                 }
                 let stopped = snapshot.recording == RecordingState::Stopped;
+                graph::apply_snapshot(&mut self.series, &snapshot);
                 self.session = snapshot;
                 if stopped {
                     self.stop_prompt = widgets::StopPrompt::Idle;
@@ -435,6 +441,7 @@ impl State {
                 settings::sync_draft(self);
             }
             ServiceEventBody::Recording(state) => {
+                graph::recording_changed(&mut self.series, self.session.recording, state);
                 self.session.recording = state;
                 if state == RecordingState::Stopped {
                     self.stop_prompt = widgets::StopPrompt::Idle;
@@ -464,6 +471,9 @@ impl State {
             // A metrics sample carries the service's clock with it, so the tiles and the
             // elapsed tile stay on the same authoritative time.
             ServiceEventBody::Metrics(metrics) => {
+                if self.session.recording != RecordingState::Stopped {
+                    graph::apply_metrics(&mut self.series, &metrics);
+                }
                 self.session.elapsed_s = metrics.elapsed_s;
                 self.session.metrics = Some(metrics);
             }
@@ -529,6 +539,7 @@ pub fn app_spec() -> AppSpec<State> {
         scenes: SCENES,
         setup: Some(setup),
         poll: Some(poll),
+        on_key: Some(keys::on_key),
         ..AppSpec::new("Auuki", (420.0, 900.0), State::default, view)
     }
 }

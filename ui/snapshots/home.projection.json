@@ -1,0 +1,966 @@
+{
+  "accessibility": [
+    {
+      "name": "Auuki",
+      "role": "window"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "connect-controllable",
+      "name": "Trainer connection",
+      "role": "button"
+    },
+    {
+      "name": "CONTROLLABLE",
+      "role": "label"
+    },
+    {
+      "name": "DISCONNECTED",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "connect-hrm",
+      "name": "Heart rate monitor connection",
+      "role": "button"
+    },
+    {
+      "name": "HRM",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "key": "status-strip",
+      "name": "NO SERVICE - NOT ATTACHED",
+      "role": "status",
+      "states": ["live-polite"]
+    },
+    {
+      "name": "NO SERVICE - NOT ATTACHED",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "status-retry",
+      "name": "Retry connection",
+      "role": "button"
+    },
+    {
+      "name": "RETRY",
+      "role": "label"
+    },
+    {
+      "key": "course-bar",
+      "role": "group"
+    },
+    {
+      "name": "COURSE",
+      "role": "label"
+    },
+    {
+      "name": "NONE",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "course-load",
+      "name": "Load FIT course",
+      "role": "button"
+    },
+    {
+      "name": "LOAD",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "POWER --",
+      "role": "button"
+    },
+    {
+      "name": "POWER",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "INTERVAL TIME",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "HEART RATE --",
+      "role": "button"
+    },
+    {
+      "name": "HEART RATE",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "TARGET --",
+      "role": "button"
+    },
+    {
+      "name": "TARGET",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "ELAPSED TIME",
+      "role": "label"
+    },
+    {
+      "name": "00:00",
+      "role": "label"
+    },
+    {
+      "actions": ["click"],
+      "name": "CADENCE --",
+      "role": "button"
+    },
+    {
+      "name": "CADENCE",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "SPEED KM/H",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "DISTANCE KM",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "SLOPE",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "name": "POWER LAP",
+      "role": "label"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-0",
+      "name": "Show POWER LAP",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-1",
+      "name": "Show POWER AVG",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-2",
+      "name": "Show KCAL",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "small-stat-3",
+      "name": "Show GEAR",
+      "role": "button"
+    },
+    {
+      "name": "Graph",
+      "role": "label"
+    },
+    {
+      "key": "live-graph-empty",
+      "role": "group"
+    },
+    {
+      "name": "WAITING FOR DATA",
+      "role": "label"
+    },
+    {
+      "name": "WORKOUT",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-erg",
+      "name": "ERG",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-resistance",
+      "name": "RESISTANCE",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "mode-slope",
+      "name": "SLOPE",
+      "role": "tab"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-dec",
+      "name": "Decrease target",
+      "role": "button"
+    },
+    {
+      "name": "-",
+      "role": "label"
+    },
+    {
+      "key": "target-value",
+      "role": "group"
+    },
+    {
+      "name": "--",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-inc",
+      "name": "Increase target",
+      "role": "button"
+    },
+    {
+      "name": "+",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "target-lock",
+      "name": "Lock mode controls",
+      "role": "switch",
+      "states": ["unchecked"]
+    },
+    {
+      "key": "save-status",
+      "name": "AUUKI",
+      "role": "label"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "watch-start",
+      "name": "Start",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-settings",
+      "name": "Settings",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-home",
+      "name": "Home",
+      "role": "button"
+    },
+    {
+      "actions": ["click", "focus"],
+      "key": "tab-workouts",
+      "name": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "status",
+      "states": ["live-polite"]
+    }
+  ],
+  "elements": [
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "connect-controllable",
+      "label": "Trainer connection",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "CONTROLLABLE"
+    },
+    {
+      "role": "text",
+      "text": "DISCONNECTED"
+    },
+    {
+      "key": "connect-hrm",
+      "label": "Heart rate monitor connection",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "HRM"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "key": "status-strip",
+      "label": "NO SERVICE - NOT ATTACHED",
+      "role": "status"
+    },
+    {
+      "role": "text",
+      "text": "NO SERVICE - NOT ATTACHED"
+    },
+    {
+      "key": "status-retry",
+      "label": "Retry connection",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "RETRY"
+    },
+    {
+      "key": "course-bar",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "COURSE"
+    },
+    {
+      "role": "text",
+      "text": "NONE"
+    },
+    {
+      "key": "course-load",
+      "label": "Load FIT course",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "LOAD"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "POWER"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "INTERVAL TIME"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "HEART RATE"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "TARGET"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "ELAPSED TIME"
+    },
+    {
+      "role": "text",
+      "text": "00:00"
+    },
+    {
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "CADENCE"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SPEED KM/H"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "DISTANCE KM"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "SLOPE"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "POWER LAP"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-0",
+      "label": "Show POWER LAP",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-1",
+      "label": "Show POWER AVG",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-2",
+      "label": "Show KCAL",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "small-stat-3",
+      "label": "Show GEAR",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "Graph"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "live-graph-empty",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "WAITING FOR DATA"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "WORKOUT"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "mode-erg",
+      "label": "ERG",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "ERG"
+    },
+    {
+      "key": "mode-resistance",
+      "label": "RESISTANCE",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "RESISTANCE"
+    },
+    {
+      "key": "mode-slope",
+      "label": "SLOPE",
+      "role": "tab"
+    },
+    {
+      "role": "text",
+      "text": "SLOPE"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "target-dec",
+      "label": "Decrease target",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "-"
+    },
+    {
+      "key": "target-value",
+      "role": "group"
+    },
+    {
+      "role": "text",
+      "text": "--"
+    },
+    {
+      "key": "target-inc",
+      "label": "Increase target",
+      "role": "button"
+    },
+    {
+      "role": "text",
+      "text": "+"
+    },
+    {
+      "key": "target-lock",
+      "label": "Lock mode controls",
+      "role": "switch"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "save-status",
+      "role": "text",
+      "text": "AUUKI"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "watch-start",
+      "label": "Start",
+      "role": "button"
+    },
+    {
+      "role": "group"
+    },
+    {
+      "key": "tab-settings",
+      "label": "Settings",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Settings"
+    },
+    {
+      "key": "tab-home",
+      "label": "Home",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Home"
+    },
+    {
+      "key": "tab-workouts",
+      "label": "Workouts",
+      "role": "button"
+    },
+    {
+      "role": "icon"
+    },
+    {
+      "role": "text",
+      "text": "Workouts"
+    }
+  ]
+}

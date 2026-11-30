@@ -24,6 +24,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+pub mod series;
 pub mod settings;
 pub mod sync;
 pub mod workout;
@@ -44,6 +45,8 @@ pub use workout::{
     DraftInterval, PlanInterval, PlanMessage, PlanTarget, WorkoutDraft, WorkoutLibrary,
     WorkoutMeta, WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
 };
+
+pub use series::{LIVE_SERIES_LEN, SeriesPoint};
 
 /// Environment variable that names the token file. The service writes it; the UI reads it.
 /// On Android the host sets it to the app's private files directory before the library starts.
@@ -287,6 +290,10 @@ pub struct SessionSnapshot {
     /// The interval clock of the workout being ridden, when one is.
     #[serde(default)]
     pub timeline: Option<WorkoutTimeline>,
+    /// The last LIVE_SERIES_LEN one-second graph points, oldest first. A reattach draws
+    /// immediately from this; a live client appends as samples arrive.
+    #[serde(default)]
+    pub series: Vec<SeriesPoint>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".

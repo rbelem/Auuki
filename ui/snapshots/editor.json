@@ -38,6 +38,7 @@
             ],
             "bounds": [10.0, 93.0, 400.0, 17.5],
             "key": "editor-name",
+            "name": "Workout name",
             "role": "text-input",
             "selection": [1, 5, 1, 5],
             "value": "Dijon"
@@ -53,6 +54,7 @@
             ],
             "bounds": [10.0, 114.5, 400.0, 13.8],
             "key": "editor-description",
+            "name": "Workout description",
             "role": "multiline-text-input",
             "selection": [1, 58, 1, 58],
             "value": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF."
@@ -68,6 +70,7 @@
             ],
             "bounds": [10.0, 132.3, 160.0, 17.5],
             "key": "editor-category",
+            "name": "Workout category",
             "role": "text-input",
             "selection": [1, 7, 1, 7],
             "value": "VO2 Max"
@@ -83,6 +86,7 @@
             ],
             "bounds": [178.0, 132.3, 232.0, 17.5],
             "key": "editor-author",
+            "name": "Workout author",
             "role": "text-input",
             "selection": [1, 5, 1, 5],
             "value": "Auuki"
@@ -261,6 +265,7 @@
                 ],
                 "bounds": [10.0, 229.8, 400.0, 13.8],
                 "key": "editor-message-0",
+                "name": "Coach message 1",
                 "role": "text-input",
                 "value": ""
               }
@@ -384,6 +389,7 @@
                 ],
                 "bounds": [10.0, 292.5, 400.0, 13.8],
                 "key": "editor-message-1",
+                "name": "Coach message 2",
                 "role": "text-input",
                 "value": ""
               }
@@ -507,6 +513,7 @@
                 ],
                 "bounds": [10.0, 355.3, 400.0, 13.8],
                 "key": "editor-message-2",
+                "name": "Coach message 3",
                 "role": "text-input",
                 "value": ""
               }
@@ -630,6 +637,7 @@
                 ],
                 "bounds": [10.0, 418.0, 400.0, 13.8],
                 "key": "editor-message-3",
+                "name": "Coach message 4",
                 "role": "text-input",
                 "value": ""
               }
@@ -753,6 +761,7 @@
                 ],
                 "bounds": [10.0, 480.8, 400.0, 13.8],
                 "key": "editor-message-4",
+                "name": "Coach message 5",
                 "role": "text-input",
                 "value": ""
               }
@@ -904,6 +913,7 @@
                 ],
                 "bounds": [10.0, 543.5, 400.0, 13.8],
                 "key": "editor-message-5",
+                "name": "Coach message 6",
                 "role": "text-input",
                 "value": ""
               }
@@ -1254,6 +1264,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-name",
+      "label": "Workout name",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -1282,6 +1293,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-description",
+      "label": "Workout description",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -1327,6 +1339,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-category",
+      "label": "Workout category",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -1355,6 +1368,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-author",
+      "label": "Workout author",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -2095,6 +2109,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-0",
+      "label": "Coach message 1",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -2605,6 +2620,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-1",
+      "label": "Coach message 2",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -3115,6 +3131,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-2",
+      "label": "Coach message 3",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -3625,6 +3642,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-3",
+      "label": "Coach message 4",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -4135,6 +4153,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-4",
+      "label": "Coach message 5",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
@@ -4764,6 +4783,7 @@
       "focused": false,
       "inert": false,
       "key": "editor-message-5",
+      "label": "Coach message 6",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
