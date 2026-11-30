@@ -19,7 +19,6 @@ import subprocess
 import time
 
 PACKAGE = "dev.rune.hello"
-ACTIVITY_FILE = "auuki-activity.fit"
 SERVICE_PORT = 41873
 TOKEN_FILE = "files/auuki-rpc.token"
 TOKEN = re.compile(r"[0-9a-f]{32}")
@@ -116,34 +115,48 @@ def detach_taken_over(frame) -> bool:
 
 
 def ride(host_port, token):
-    """Attach, start a recording, let the service clock tick, then stop."""
+    """Attach, start a recording, let the service clock tick, then stop.
+
+    The running app resyncs periodically and takes the subscription back, which
+    detaches this client and drops any command already in flight. So every
+    re-attach resends the current intent (start or stop) instead of assuming the
+    first send landed.
+    """
     sock = socket.create_connection(("127.0.0.1", host_port), timeout=10)
     sock.settimeout(10)
+
+    def send_command(command):
+        send(sock, {"send_command": command})
+
     try:
         send(sock, {"auth": {"token": token}})
         send(sock, "attach")
-        # End any recording an earlier run left open, so this ride owns the new file.
-        send(sock, {"send_command": "stop_recording"})
-        send(sock, {"send_command": "start_recording"})
+        # End any recording an earlier run left open, then own this ride.
+        send_command("stop_recording")
+        send_command("start_recording")
         ticks = 0
-        while ticks < 2:
-            frame = receive(sock)
-            if detach_taken_over(frame):
-                # The running app resynced and took the subscription back. Re-attach
-                # and keep waiting for the two ticks instead of crashing.
-                send(sock, "attach")
-                continue
-            if "tick" in event_body(frame):
-                ticks += 1
-        send(sock, {"send_command": "stop_recording"})
-        deadline = time.monotonic() + 10
+        stopping = False
+        deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             frame = receive(sock)
             if detach_taken_over(frame):
                 send(sock, "attach")
+                send_command("stop_recording" if stopping else "start_recording")
                 continue
-            if event_body(frame).get("recording") == "stopped":
-                return
+            body = event_body(frame)
+            snapshot = body.get("snapshot")
+            recording = body.get("recording")
+            if recording is None and isinstance(snapshot, dict):
+                recording = snapshot.get("recording")
+            if stopping:
+                if recording == "stopped":
+                    return
+            else:
+                if "tick" in body:
+                    ticks += 1
+                if ticks >= 2:
+                    send_command("stop_recording")
+                    stopping = True
         raise SystemExit("the service did not report the stopped recording")
     finally:
         sock.close()
@@ -244,8 +257,12 @@ def main():
     if len(names) != 1:
         raise SystemExit(f"expected exactly one activity after the ride, found {names}")
     name = names[0]
-    if name != ACTIVITY_FILE:
-        raise SystemExit(f"unexpected activity file {name!r}; wanted {ACTIVITY_FILE!r}")
+    # The service writes a unique name per ride (#43: activity-<unix>[-n].fit); an
+    # older build used one fixed name. Either shape is a valid finished activity.
+    if not name.endswith(".fit") or not name.startswith(
+        ("activity-", "auuki-activity")
+    ):
+        raise SystemExit(f"unexpected activity file {name!r}")
     pulled = adb(args.serial, "exec-out", "run-as", PACKAGE, "cat", f"files/{name}")
     if pulled.stdout.startswith(b"run-as:"):
         raise SystemExit(

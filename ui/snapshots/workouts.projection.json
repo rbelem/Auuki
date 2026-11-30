@@ -629,20 +629,28 @@
       "role": "button"
     },
     {
+      "role": "group"
+    },
+    {
       "role": "text",
       "text": "Ride 2026-11-29 18:04"
     },
     {
-      "role": "text",
-      "text": "2026-11-29 18:04"
+      "role": "group"
     },
     {
       "role": "text",
       "text": "45:00"
     },
     {
+      "role": "group"
+    },
+    {
       "role": "text",
       "text": "21.40 km"
+    },
+    {
+      "role": "group"
     },
     {
       "role": "text",

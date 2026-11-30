@@ -109,34 +109,34 @@ fn activity_row(s: &State, activity: &ActivitySummary) -> El {
             .border_layout()
             .on_press(move |s: &mut State| select(s, &id))
             .child(
-                text(activity.name.clone())
-                    .font(WORKOUT_NAME)
-                    .color(WHITE)
-                    .grow(4.0),
+                // The name already carries the date, so the row shows name, duration,
+                // distance and average power in fixed columns instead of one run of text.
+                col()
+                    .grow(1.0)
+                    .h_full()
+                    .justify_center()
+                    .child(text(activity.name.clone()).font(WORKOUT_NAME).color(WHITE)),
             )
             .child(
-                text(activity.started_at.clone())
-                    .font(WORKOUT_TYPE)
-                    .color(GRAY)
-                    .grow(3.0),
+                col().w(70.0).h_full().justify_center().child(
+                    text(crate::clock(activity.duration_s))
+                        .font(WORKOUT_DURATION)
+                        .color(GRAY),
+                ),
             )
             .child(
-                text(crate::clock(activity.duration_s))
-                    .font(WORKOUT_DURATION)
-                    .color(GRAY)
-                    .grow(1.0),
+                col().w(96.0).h_full().justify_center().child(
+                    text(distance_text(activity.distance_m))
+                        .font(WORKOUT_DURATION)
+                        .color(GRAY),
+                ),
             )
             .child(
-                text(distance_text(activity.distance_m))
-                    .font(WORKOUT_DURATION)
-                    .color(GRAY)
-                    .grow(2.0),
-            )
-            .child(
-                text(watts(activity.average_power_watts))
-                    .font(WORKOUT_DURATION)
-                    .color(GRAY)
-                    .grow(2.0),
+                col().w(72.0).h_full().justify_center().child(
+                    text(watts(activity.average_power_watts))
+                        .font(WORKOUT_DURATION)
+                        .color(GRAY),
+                ),
             ),
     );
     if expanded {
