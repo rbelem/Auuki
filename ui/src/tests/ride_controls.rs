@@ -75,7 +75,7 @@ fn a_stopped_snapshot_zeroes_the_clock_and_exposes_the_finished_activity() {
     assert_eq!(s.session.activity, Some(activity));
     assert_eq!(
         widgets::save_status_text(&s),
-        "DIJON",
+        "AUUKI",
         "the private path is never rendered in its place"
     );
 }
@@ -83,7 +83,20 @@ fn a_stopped_snapshot_zeroes_the_clock_and_exposes_the_finished_activity() {
 #[test]
 fn the_bottom_bar_reports_the_last_save_result() {
     let mut s = State::default();
-    assert_eq!(widgets::save_status_text(&s), "DIJON");
+    assert_eq!(widgets::save_status_text(&s), "AUUKI");
+
+    s.session.workouts.selected = Some("dijon".to_owned());
+    s.session.workouts.workouts = vec![crate::protocol::WorkoutSummary {
+        id: "dijon".to_owned(),
+        name: "Dijon".to_owned(),
+        selected: true,
+        ..crate::protocol::WorkoutSummary::default()
+    }];
+    assert_eq!(
+        widgets::save_status_text(&s),
+        "Dijon",
+        "the idle label names the selected workout"
+    );
 
     s.save_status = export::SaveStatus::Saved;
     assert_eq!(widgets::save_status_text(&s), "SAVED");

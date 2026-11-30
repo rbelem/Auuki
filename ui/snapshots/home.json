@@ -308,9 +308,9 @@
         "states": ["unchecked"]
       },
       {
-        "bounds": [10.0, 818.3, 42.3, 15.0],
+        "bounds": [10.0, 818.3, 42.9, 15.0],
         "key": "save-status",
-        "name": "DIJON",
+        "name": "AUUKI",
         "role": "label"
       },
       {
@@ -3690,10 +3690,10 @@
       "opacity": 1.0,
       "path": "#0/#0/#7/#0/save-status",
       "radius": 0.0,
-      "rect": [10.0, 818.25, 42.28, 15.0],
+      "rect": [10.0, 818.25, 42.92, 15.0],
       "role": "text",
       "scale": 1.0,
-      "text": "DIJON",
+      "text": "AUUKI",
       "textStyle": {
         "family": "Inter",
         "italic": false,
