@@ -30,7 +30,14 @@ TENV="${TARGET//-/_}"
 export "CC_$TENV=$CC_PATH" "AR_$TENV=$NDK_BIN/llvm-ar"
 export "CARGO_TARGET_$(printf "%s" "$TARGET" | tr "[:lower:]-" "[:upper:]_")_LINKER=$CC_PATH"
 echo "Building auuki_android for $TARGET..."
-cargo build --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p auuki-android
+# The emulator's ranchu Vulkan driver advertises VK_EXT_debug_utils but its
+# vkSetDebugUtilsObjectNameEXT dereferences a null pointer and SIGSEGVs. wgpu
+# enables that extension only when InstanceFlags::DEBUG is set, and wgpu-types
+# sets it from cfg!(debug_assertions). Compile wgpu-types alone without debug
+# assertions so the debug APK renders on lavapipe; every other crate keeps its
+# debug assertions and this stays a normal debug build.
+cargo build --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p auuki-android \
+    --config 'profile.dev.package.wgpu-types.debug-assertions=false'
 SO="$ROOT/target/$TARGET/debug/libauuki_android.so"
 [ -f "$SO" ] || { echo "missing $SO" >&2; exit 1; }
 python3 "$ROOT/scripts/check_android_so.py" --so "$SO" --clang "$CC_PATH" --nm "$NDK_BIN/llvm-nm" --readelf "$NDK_BIN/llvm-readelf" --require-symbol JNI_OnLoad

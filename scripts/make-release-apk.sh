@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Build an Android release cdylib for Auuki and package it into a signed APK.
-# Rune enables wgpu InstanceFlags::DEBUG in debug builds; the emulator's Vulkan
-# driver crashes on vkSetDebugUtilsObjectNameEXT. A release build avoids that.
-# Run scripts/start-emulator-lavapipe.sh first; then install the APK.
+# A release build is not needed for the emulator: build-android-apk.sh compiles
+# wgpu-types without debug assertions, so the debug APK does not enable Vulkan
+# debug utils (the emulator's vkSetDebugUtilsObjectNameEXT SIGSEGVs). Keep this
+# for release artifacts. Run scripts/start-emulator-lavapipe.sh first; then
+# install the APK.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/lib/android-debug-keystore.sh"
