@@ -489,3 +489,14 @@ fn the_small_stat_pager_cycles_through_four_stats_and_wraps() {
         crate::home::advance_small_stat(&mut s);
     }
 }
+#[test]
+fn big_tile_stacks_cycle_independently_and_wrap() {
+    let mut s = State::default();
+    for (stack, len) in [(0usize, 2usize), (1, 4), (2, 4), (3, 2)] {
+        for expected in 0..len {
+            assert_eq!(s.tile_stack[stack], expected);
+            crate::home::advance_tile_stack(&mut s, stack, len);
+        }
+        assert_eq!(s.tile_stack[stack], 0, "wraps to the first stat");
+    }
+}

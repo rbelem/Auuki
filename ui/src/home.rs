@@ -30,6 +30,18 @@ const SMALL_STATS: [(&str, &str); 4] = [
     ("GEAR", "4"),
 ];
 
+/// Big-tile z-stacks, mirroring the PWA. The first entry of each stack is the
+/// live wire value; alternates have no wire field yet and render as --.
+pub const POWER_STACK: [&str; 2] = ["POWER", "POWER 3S"];
+pub const HEART_RATE_STACK: [&str; 4] = [
+    "HEART RATE",
+    "HEART RATE LAP",
+    "HEART RATE AVG",
+    "HEART RATE MAX",
+];
+pub const CADENCE_STACK: [&str; 4] = ["CADENCE", "CADENCE LAP", "CADENCE AVG", "CADENCE TARGET"];
+pub const TARGET_STACK: [&str; 2] = ["TARGET", "TARGET FTP"];
+
 pub fn view(s: &State) -> El {
     col()
         .w_full()
@@ -145,14 +157,14 @@ fn tiles(s: &State) -> El {
         .w_full()
         .h_full()
         .child(metric_row(&[
-            ("POWER", power_text(s)),
-            ("INTERVAL TIME", placeholder(attached, "05:48")),
-            ("HEART RATE", heart_rate_text(s)),
+            stacked_tile(s, 0, &POWER_STACK, &power_text(s)),
+            plain_tile("INTERVAL TIME", placeholder(attached, "05:48")),
+            stacked_tile(s, 1, &HEART_RATE_STACK, &heart_rate_text(s)),
         ]))
         .child(metric_row(&[
-            ("TARGET", target),
-            ("ELAPSED TIME", clock(s.session.elapsed_s)),
-            ("CADENCE", cadence_text(s)),
+            stacked_tile(s, 3, &TARGET_STACK, &target),
+            plain_tile("ELAPSED TIME", clock(s.session.elapsed_s)),
+            stacked_tile(s, 2, &CADENCE_STACK, &cadence_text(s)),
         ]))
         .child(small_row(&[
             ("SPEED", speed_text(s)),
@@ -163,6 +175,48 @@ fn tiles(s: &State) -> El {
         .child(switch_row(s))
 }
 
+/// A tile that cycles its z-stack when tapped. The first page keeps the live
+/// value; later pages have no wire field and show --.
+fn stacked_tile(
+    s: &State,
+    stack: usize,
+    labels: &'static [&'static str],
+    live: &str,
+) -> (&'static str, El) {
+    let index = s.tile_stack[stack] % labels.len();
+    let value = if index == 0 {
+        live.to_owned()
+    } else {
+        "--".to_owned()
+    };
+    (
+        labels[index],
+        col()
+            .grow(1.0)
+            .h_full()
+            .items_center()
+            .justify_center()
+            .gap(4.0)
+            .on_press(move |s: &mut State| advance_tile_stack(s, stack, labels.len()))
+            .child(text(labels[index]).font(TILE_LABEL).color(WHITE))
+            .child(text(value).font(TILE_VALUE).color(WHITE)),
+    )
+}
+
+/// A tile with no z-stack: just a label and a value.
+fn plain_tile(label: &'static str, value: String) -> (&'static str, El) {
+    (
+        label,
+        col()
+            .grow(1.0)
+            .h_full()
+            .items_center()
+            .justify_center()
+            .gap(4.0)
+            .child(text(label).font(TILE_LABEL).color(WHITE))
+            .child(text(value).font(TILE_VALUE).color(WHITE)),
+    )
+}
 /// A metric the service reports, or a placeholder: the design's sample value while detached,
 /// `--` while attached to a service that has no value yet.
 fn placeholder(attached: bool, demo: &'static str) -> String {
@@ -218,7 +272,7 @@ fn target_watts(s: &State) -> Option<u16> {
     }
 }
 
-fn metric_row(items: &[(&'static str, String)]) -> El {
+fn metric_row(items: &[(&'static str, El)]) -> El {
     let mut r = row().w_full().grow(1.0).min_h(0.0);
     for (label, value) in items {
         r = r.child(
@@ -229,7 +283,7 @@ fn metric_row(items: &[(&'static str, String)]) -> El {
                 .justify_center()
                 .gap(4.0)
                 .child(text(*label).font(TILE_LABEL).color(WHITE))
-                .child(text(value.clone()).font(TILE_VALUE).color(WHITE)),
+                .child(value.clone()),
         );
     }
     r
@@ -250,6 +304,11 @@ fn small_row(items: &[(&'static str, String)]) -> El {
         );
     }
     r
+}
+
+/// Advance one big-tile z-stack, wrapping after its last stat.
+pub(crate) fn advance_tile_stack(s: &mut State, stack: usize, len: usize) {
+    s.tile_stack[stack] = (s.tile_stack[stack] + 1) % len;
 }
 
 /// Advance the small-stats pager, wrapping after the last stat.

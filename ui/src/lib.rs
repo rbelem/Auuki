@@ -115,6 +115,8 @@ pub struct State {
     screen: Screen,
     /// Which alternate stat the Home small-stats pager shows. View-local.
     pub(crate) small_stat: usize,
+    /// Indices into each big tile's z-stack. View-local.
+    pub(crate) tile_stack: [usize; 4],
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -140,6 +142,7 @@ impl Default for State {
             devices: Vec::new(),
             screen: Screen::Home,
             small_stat: 0,
+            tile_stack: [0; 4],
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
