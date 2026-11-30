@@ -14,6 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 
+use auuki_protocol::SyncSnapshot;
+
 use crate::service::CoreMsg;
 use crate::sync::callback::CallbackHandle;
 use crate::sync::credentials::{CredentialStore, FileCredentialStore};
@@ -24,7 +26,6 @@ use crate::sync::shell::{Browser, Sleeper, SyncShell};
 use crate::sync::state::{AuthState, Service};
 use crate::sync::strava::{OAuthConfig, StravaOAuthSettings};
 use crate::sync::tls::TlsTransport;
-use auuki_protocol::SyncSnapshot;
 
 /// The loopback port the Strava app registers. Override with [OAUTH_PORT_ENV] when the
 /// registration uses another port.
@@ -71,14 +72,10 @@ pub struct Link {
 }
 
 impl Link {
-    /// The queue the core keeps after the link itself stays alive in the core loop.
+    /// A clone of the request queue for the core. The link stays alive in the core loop so
+    /// the callback listener lives as long as the worker.
     pub fn sender(&self) -> SyncSender<Request> {
         self.requests.clone()
-    }
-
-    /// Queue work without blocking the core.
-    pub fn request(&self, request: Request) {
-        enqueue(&self.requests, request);
     }
 }
 
