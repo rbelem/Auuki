@@ -8,7 +8,7 @@ use std::time::Duration;
 use auuki_ble::radio::{BtleplugTrainer, TrainerRadio};
 use auuki_ble::{
     DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, LinkEvent, PowerSample, SourceError,
-    TrainerControl,
+    TrainerControl, TrainerTarget,
 };
 
 use super::sensor::SensorLink;
@@ -49,6 +49,11 @@ impl Radio for BtleplugRadio {
     fn poll_sample(&mut self, wait: Duration) -> Result<Option<PowerSample>, SourceError> {
         let trainer = self.trainer.as_mut().ok_or(SourceError::LinkClosed)?;
         trainer.next_sample_within(wait)
+    }
+
+    fn set_target(&mut self, target: TrainerTarget) -> Result<(), SourceError> {
+        let trainer = self.trainer.as_mut().ok_or(SourceError::LinkClosed)?;
+        trainer.set_target(target)
     }
 
     fn close(&mut self, reason: Disconnect) {

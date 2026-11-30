@@ -7,7 +7,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
@@ -19,16 +19,21 @@ use auuki_ble::ControlMessage;
 use crate::metrics::SensorReading;
 use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
-    Command, ControlState, DeviceInfo, DeviceRole, DeviceState, Metrics, RpcError, Seq,
-    ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings, SettingsPatch,
-    SyncSnapshot, UiEvent,
+    Command, ControlState, DeviceInfo, DeviceRole, DeviceState, LapSummary, Metrics, RpcError, Seq,
+    ServiceEventBody, SessionCommand, Settings, SettingsPatch, SyncSnapshot, UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::settings as settings_doc;
-use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
+use crate::state::{
+    load_session, recording, recording_effect, resolved_power, sample, unix_seconds, workout,
+};
+use crate::stats::{RideStats, StatsSample};
 use crate::sync::runtime::Request as SyncRequest;
 
+mod control;
 mod links;
+mod publish;
+mod ride;
 mod runner;
 mod sync_wire;
 
@@ -48,6 +53,11 @@ pub struct Paths {
 }
 
 /// Everything that can reach the core, from any thread.
+///
+/// A live metrics sample is a few hundred bytes and a transient message, not a
+/// value held in a collection, so the size difference is not worth an allocation
+/// on every 1 Hz sensor report.
+#[allow(clippy::large_enum_variant)]
 pub enum CoreMsg {
     /// A client socket opened. It starts detached, like the model's Absent UI.
     Connected {
@@ -91,6 +101,8 @@ pub enum CoreMsg {
     DeviceDisconnected,
     /// The sync worker reported its whole state. Publishes only on a real change.
     SyncSnapshot(SyncSnapshot),
+    /// The trainer refused a control write, or could not express the target.
+    TargetRefused(String),
 }
 
 struct Subscriber {
@@ -137,6 +149,15 @@ struct Core {
     sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
     /// The last sync state, so an attaching client starts from it.
     sync_state: SyncSnapshot,
+    /// Distance and altitude integrated from the resolved speed.
+    path: crate::ride::RidePath,
+    /// Recording-wide and lap statistics, accumulated once per started second.
+    stats: RideStats,
+    /// Laps closed in the open recording, newest last.
+    laps: Vec<LapSummary>,
+    /// Moving seconds at which the current interval and lap began.
+    interval_started_s: f64,
+    lap_started_s: f64,
 }
 
 /// An open recording plus the clock its samples are stamped with.
@@ -196,6 +217,11 @@ impl Core {
             activity: None,
             sync,
             sync_state: SyncSnapshot::default(),
+            path: crate::ride::RidePath::new(),
+            stats: RideStats::new(),
+            laps: Vec::new(),
+            interval_started_s: 0.0,
+            lap_started_s: 0.0,
         }
     }
 
@@ -226,14 +252,16 @@ impl Core {
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
             CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
+            CoreMsg::TargetRefused(message) => self.report_error(message),
         }
     }
 
-    /// Store and broadcast a live sample. The service owns the clock, so the
-    /// sample carries the core's elapsed time regardless of what the sender
+    /// Store and broadcast a live sample. The service owns the clock, distance,
+    /// slope, gear and statistics, so those are rewritten here whatever the sender
     /// counted.
     fn set_metrics(&mut self, mut metrics: Metrics) {
         metrics.elapsed_s = self.elapsed_s;
+        self.decorate(&mut metrics);
         self.metrics = Some(metrics);
         self.publish(ServiceEventBody::Metrics(metrics));
     }
@@ -255,17 +283,45 @@ impl Core {
             return;
         }
         self.elapsed_s += 1.0;
-        if let Some(metrics) = self.metrics.as_mut() {
-            metrics.elapsed_s = self.elapsed_s;
-        }
+
+        // The odometer and the statistics advance on the same started second the
+        // recorder writes, so the FIT record and the live numbers share one source.
+        let base = self.metrics.unwrap_or_default();
+        let speed_mps = base.speed_kph.map(|kph| kph / 3.6);
+        let slope = self.active_slope();
+        self.path.advance(speed_mps, slope, 1.0);
+        self.stats.record(StatsSample {
+            // The resolved power is what the FIT record carries, including the
+            // trainer fallback, so the averages agree with the file.
+            power_watts: Some(resolved_power(Some(base), &self.session)),
+            heart_rate_bpm: base.heart_rate_bpm,
+            cadence_rpm: base.cadence_rpm,
+        });
+
+        // Decorate before sampling: the FIT record and the live event then carry the
+        // same distance, slope and statistics for this second.
+        let mut live = base;
+        live.elapsed_s = self.elapsed_s;
+        self.decorate(&mut live);
+        self.metrics = Some(live);
+
         let rr_interval_s = self.rr_interval_s();
-        let sample = sample(&self.session, self.metrics, &rr_interval_s);
+        let sample = sample(
+            &self.session,
+            Some(live),
+            &rr_interval_s,
+            self.path.altitude_m(),
+            slope,
+        );
         if let Some(ride) = self.ride.as_mut() {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);
         }
         let elapsed_s = self.elapsed_s;
         self.publish(ServiceEventBody::Tick { elapsed_s });
+        // The statistics are 1 Hz values; publish the coherent sample after the
+        // tick so an existing client still sees the clock first.
+        self.publish(ServiceEventBody::Metrics(live));
     }
 
     fn handle_command(&mut self, id: u64, command: Command) {
@@ -314,13 +370,23 @@ impl Core {
             SessionCommand::StopRecording => {
                 let was_recording = self.session.watch_status != WatchStatus::Stopped;
                 self.step(Event::UiWatchStop);
+                // The final lap closes with the ride, exactly as the FIT recorder
+                // closes it, and the odometer returns to zero for the next ride.
+                if was_recording && self.session.watch_status == WatchStatus::Stopped {
+                    self.close_lap(false);
+                    self.path.reset();
+                    self.stats.reset();
+                }
                 // The recording's clock ends with it. Publishing a snapshot is how a
                 // client learns the new elapsed time and the finished activity's path:
                 // Tick only fires while running.
                 if was_recording {
                     self.elapsed_s = 0.0;
-                    if let Some(metrics) = self.metrics.as_mut() {
-                        metrics.elapsed_s = 0.0;
+                    self.interval_started_s = 0.0;
+                    self.lap_started_s = 0.0;
+                    if let Some(mut metrics) = self.metrics {
+                        self.decorate(&mut metrics);
+                        self.metrics = Some(metrics);
                     }
                     let snapshot = self.snapshot();
                     self.publish(ServiceEventBody::Snapshot(snapshot));
@@ -339,12 +405,8 @@ impl Core {
             SessionCommand::ScanDevices => self.scan(),
             // The rider's target is the control state; the matching mode is derived
             // from the target, so a power and a slope target cannot both be held.
-            SessionCommand::SetTarget(target) => {
-                self.control = ControlState {
-                    target: Some(target),
-                };
-                self.publish(ServiceEventBody::Control(self.control));
-            }
+            SessionCommand::SetTarget(target) => self.set_control_target(target),
+            SessionCommand::SetControlLock { locked } => self.set_control_lock(locked),
             SessionCommand::UpdateSettings(patch) => self.update_settings(patch),
         }
     }
@@ -388,7 +450,19 @@ impl Core {
 
         let was_recording = self.session.watch_status;
         let was_workout = self.session.workout_status;
+        let was_stopped = was_recording == WatchStatus::Stopped;
+        let interval_index = self.session.interval_index;
         self.session = next;
+
+        // A fresh recording begins all derived ride state at zero. The reducer
+        // already decided the transition; this is the shell's bookkeeping.
+        if was_stopped && self.session.watch_status == WatchStatus::Started {
+            self.begin_ride();
+        }
+        if interval_index != self.session.interval_index {
+            self.interval_started_s = self.elapsed_s;
+        }
+
         self.run_effects(effects, was_recording);
 
         if was_recording != self.session.watch_status {
@@ -412,8 +486,9 @@ impl Core {
                 Effect::Persist => self.persist(),
                 // The recorder above learns when to count.
                 Effect::StartTimer | Effect::StopTimer => {}
-                // Trainer link lands with the BLE slice.
-                Effect::SetControlMode(_) => {}
+                // The trainer follows the reducer's mode. A done workout returns
+                // it to simulation; a step re-sends the target the reducer chose.
+                Effect::SetControlMode(mode) => self.apply_control_mode(mode),
                 // Recording and notification subscribers observe these.
                 Effect::DispatchEvent(_) => {}
             }
@@ -437,7 +512,11 @@ impl Core {
                 return;
             };
             self.ride = Some(Ride {
-                recorder: fit::Recorder::new(),
+                recorder: if self.settings.ftp_watts > 0 {
+                    fit::Recorder::with_threshold_power(self.settings.ftp_watts)
+                } else {
+                    fit::Recorder::new()
+                },
                 started_at: at,
                 started_tick: self.last_tick,
             });
@@ -462,6 +541,7 @@ impl Core {
         if let Some(ride) = self.ride.as_mut() {
             ride.recorder.apply(fit::Effect::Lap(at));
         }
+        self.close_lap(true);
     }
 
     /// Encode the finished activity and land it atomically, like persist().
@@ -484,77 +564,6 @@ impl Core {
                 self.request_sync(SyncRequest::Upload(path));
             }
             Err(error) => eprintln!("fit write failed: {error}"),
-        }
-    }
-
-    fn persist(&self) {
-        let Some(path) = &self.state_path else {
-            return;
-        };
-        let Ok(bytes) = serde_json::to_vec_pretty(&self.session) else {
-            return;
-        };
-        let temp = path.with_extension("tmp");
-        if let Err(error) = std::fs::write(&temp, bytes).and_then(|_| std::fs::rename(&temp, path))
-        {
-            eprintln!("persist failed: {error}");
-        }
-    }
-
-    fn snapshot(&self) -> SessionSnapshot {
-        SessionSnapshot {
-            device: self.device.clone(),
-            recording: recording(self.session.watch_status),
-            workout: workout(self.session.workout_status),
-            control: self.control,
-            elapsed_s: self.elapsed_s,
-            metrics: self.metrics,
-            activity: self.activity.clone(),
-            settings: self.settings.clone(),
-        }
-    }
-
-    fn is_attached(&self, id: u64) -> bool {
-        self.subscribers
-            .get(&id)
-            .map(|sub| sub.attached.load(Ordering::Relaxed))
-            .unwrap_or(false)
-    }
-
-    fn set_attached(&self, id: u64, attached: bool) {
-        if let Some(sub) = self.subscribers.get(&id) {
-            sub.attached.store(attached, Ordering::Relaxed);
-        }
-    }
-
-    fn attached_count(&self) -> usize {
-        self.subscribers
-            .values()
-            .filter(|sub| sub.attached.load(Ordering::Relaxed))
-            .count()
-    }
-
-    /// Number one authoritative change and send it to every attached client. A
-    /// snapshot is broadcast too, so every client's `seq` stays contiguous; a
-    /// client that receives an extra snapshot is simply resynchronised.
-    fn publish(&mut self, body: ServiceEventBody) {
-        self.seq = Seq(self.seq.0 + 1);
-        let event = ServiceEvent {
-            seq: self.seq,
-            body,
-        };
-        self.broadcast(UiEvent::ServiceEvent(event));
-    }
-
-    fn broadcast(&mut self, frame: UiEvent) {
-        let dead: Vec<u64> = self
-            .subscribers
-            .iter()
-            .filter(|(_, sub)| sub.attached.load(Ordering::Relaxed))
-            .filter_map(|(id, sub)| sub.tx.send(frame.clone()).err().map(|_| *id))
-            .collect();
-        for id in dead {
-            self.subscribers.remove(&id);
         }
     }
 }

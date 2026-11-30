@@ -4,10 +4,10 @@
 use std::fmt::Debug;
 
 use auuki_protocol::{
-    Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, ServiceSync, SessionCommand, SessionSnapshot,
-    Settings, SettingsPatch, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
-    SyncUploadState, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
+    Command, ControlMode, ControlState, DeviceState, DeviceStatus, LapSummary, Metrics,
+    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, ServiceSync, SessionCommand,
+    SessionSnapshot, Settings, SettingsPatch, SyncAuthState, SyncCommand, SyncService,
+    SyncSnapshot, SyncUploadState, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -51,6 +51,7 @@ fn every_command_round_trips() {
         SessionCommand::ConnectDevice,
         SessionCommand::DisconnectDevice,
         SessionCommand::SetTarget(Target::Sim { grade_pct: 4.5 }),
+        SessionCommand::SetControlLock { locked: true },
         SessionCommand::UpdateSettings(SettingsPatch {
             ftp_watts: Some(250),
             weight_kg: Some(78.5),
@@ -85,11 +86,22 @@ fn every_event_body_round_trips() {
             workout: WorkoutState::Started,
             control: ControlState {
                 target: Some(Target::Sim { grade_pct: 4.5 }),
+                locked: false,
             },
             elapsed_s: 754.0,
             metrics: None,
             activity: None,
             settings: Settings::default(),
+            laps: vec![LapSummary {
+                index: 0,
+                elapsed_s: 120.0,
+                power_avg_watts: Some(210),
+                power_max_watts: Some(330),
+                heart_rate_avg_bpm: Some(140),
+                heart_rate_max_bpm: Some(155),
+                cadence_avg_rpm: Some(90),
+                cadence_max_rpm: Some(98),
+            }],
         }),
         ServiceEventBody::Recording(RecordingState::Started),
         ServiceEventBody::Workout(WorkoutState::Done),
@@ -100,6 +112,7 @@ fn every_event_body_round_trips() {
         }),
         ServiceEventBody::Control(ControlState {
             target: Some(Target::VirtualGear { gear: 7 }),
+            locked: true,
         }),
         ServiceEventBody::Tick { elapsed_s: 1.5 },
         ServiceEventBody::Metrics(Metrics {
@@ -114,6 +127,20 @@ fn every_event_body_round_trips() {
             distance_km: Some(7.51),
             slope_pct: Some(3.5),
             elapsed_s: 120.0,
+            power_3s_watts: Some(246),
+            power_lap_avg_watts: Some(240),
+            power_avg_watts: Some(235),
+            power_max_watts: Some(410),
+            heart_rate_lap_avg_bpm: Some(140),
+            heart_rate_avg_bpm: Some(138),
+            heart_rate_max_bpm: Some(161),
+            cadence_lap_avg_rpm: Some(89),
+            cadence_avg_rpm: Some(88),
+            cadence_max_rpm: Some(101),
+            interval_s: 45.0,
+            energy_kcal: Some(128.0),
+            gear: Some(7),
+            target_ftp_percent: Some(95.0),
         }),
         ServiceEventBody::Settings(Settings {
             ftp_watts: 260,
@@ -131,6 +158,19 @@ fn every_event_body_round_trips() {
                 small_stat: 2,
             },
         }),
+        ServiceEventBody::Lap(LapSummary {
+            index: 1,
+            elapsed_s: 60.0,
+            power_avg_watts: Some(200),
+            power_max_watts: Some(250),
+            heart_rate_avg_bpm: Some(140),
+            heart_rate_max_bpm: Some(150),
+            cadence_avg_rpm: Some(88),
+            cadence_max_rpm: Some(92),
+        }),
+        ServiceEventBody::Error {
+            message: "trainer cannot express resistance".to_owned(),
+        },
     ];
     for (index, body) in bodies.into_iter().enumerate() {
         round_trip(UiEvent::ServiceEvent(ServiceEvent {
@@ -212,6 +252,12 @@ fn sync_state_round_trips_as_one_snapshot() {
             }
         })
     );
+    assert_eq!(
+        render(Command::SendCommand(SessionCommand::SetControlLock {
+            locked: true
+        })),
+        serde_json::json!({ "send_command": { "set_control_lock": { "locked": true } } })
+    );
 }
 
 #[test]
@@ -239,6 +285,20 @@ fn metrics_round_trip_and_keep_their_wire_names() {
         distance_km: Some(7.51),
         slope_pct: Some(3.5),
         elapsed_s: 120.0,
+        power_3s_watts: Some(246),
+        power_lap_avg_watts: Some(240),
+        power_avg_watts: Some(235),
+        power_max_watts: Some(410),
+        heart_rate_lap_avg_bpm: Some(140),
+        heart_rate_avg_bpm: Some(138),
+        heart_rate_max_bpm: Some(161),
+        cadence_lap_avg_rpm: Some(89),
+        cadence_avg_rpm: Some(88),
+        cadence_max_rpm: Some(101),
+        interval_s: 45.0,
+        energy_kcal: Some(128.0),
+        gear: Some(7),
+        target_ftp_percent: Some(95.0),
     };
     round_trip(metrics);
     assert_eq!(
@@ -255,7 +315,21 @@ fn metrics_round_trip_and_keep_their_wire_names() {
                 "skin_temp_c": 38.47,
                 "distance_km": 7.51,
                 "slope_pct": 3.5,
-                "elapsed_s": 120.0
+                "elapsed_s": 120.0,
+                "power_3s_watts": 246,
+                "power_lap_avg_watts": 240,
+                "power_avg_watts": 235,
+                "power_max_watts": 410,
+                "heart_rate_lap_avg_bpm": 140,
+                "heart_rate_avg_bpm": 138,
+                "heart_rate_max_bpm": 161,
+                "cadence_lap_avg_rpm": 89,
+                "cadence_avg_rpm": 88,
+                "cadence_max_rpm": 101,
+                "interval_s": 45.0,
+                "energy_kcal": 128.0,
+                "gear": 7,
+                "target_ftp_percent": 95.0
             }
         })
     );
@@ -286,7 +360,8 @@ fn a_target_carries_exactly_one_mode() {
         assert_eq!(target.mode(), mode, "target {target:?}");
         assert_eq!(
             ControlState {
-                target: Some(target)
+                target: Some(target),
+                locked: false
             }
             .mode(),
             Some(mode)

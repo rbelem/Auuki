@@ -4,9 +4,7 @@
 //! crate's private surface on purpose: the outbox is not a public API.
 
 use super::*;
-use protocol::{
-    DeviceRole, DeviceSlot, DeviceStatus, Metrics, ServiceEvent, ServiceEventBody, UiEvent,
-};
+use protocol::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEvent, ServiceEventBody, UiEvent};
 
 mod ride_controls;
 
@@ -160,55 +158,6 @@ fn the_clock_pads_minutes_and_seconds() {
     assert_eq!(clock(0.0), "00:00");
     assert_eq!(clock(754.9), "12:34");
     assert_eq!(clock(-3.0), "00:00");
-}
-
-#[test]
-fn a_metrics_event_fills_the_home_tiles() {
-    let mut s = State::default();
-    assert_eq!(
-        crate::home::power_text(&s),
-        "--",
-        "detached shows no sample ride"
-    );
-
-    s.apply(event(
-        1,
-        ServiceEventBody::Metrics(Metrics {
-            power_watts: Some(248),
-            cadence_rpm: Some(91),
-            speed_kph: Some(31.4),
-            heart_rate_bpm: Some(142),
-            distance_km: Some(7.51),
-            slope_pct: Some(3.5),
-            elapsed_s: 120.0,
-            ..Metrics::default()
-        }),
-    ));
-
-    assert_eq!(crate::home::power_text(&s), "248");
-    assert_eq!(crate::home::heart_rate_text(&s), "142");
-    assert_eq!(crate::home::cadence_text(&s), "91");
-    assert_eq!(crate::home::speed_text(&s), "31.4");
-    assert_eq!(crate::home::distance_text(&s), "7.51");
-    assert_eq!(crate::home::slope_text(&s), "3.5");
-    assert_eq!(
-        s.session.elapsed_s, 120.0,
-        "the sample carries the service's clock"
-    );
-}
-
-#[test]
-fn an_attached_service_without_metrics_shows_placeholders() {
-    let mut s = State::default();
-    s.apply(event(
-        1,
-        ServiceEventBody::Snapshot(SessionSnapshot::default()),
-    ));
-
-    assert!(s.attached());
-    assert_eq!(crate::home::power_text(&s), "--");
-    assert_eq!(crate::home::heart_rate_text(&s), "--");
-    assert_eq!(crate::home::speed_text(&s), "--");
 }
 
 fn heart_rate_slot(id: &str, status: DeviceStatus) -> DeviceSlot {
@@ -534,34 +483,4 @@ fn wait_until(s: &mut State, done: impl Fn(&State) -> bool) -> bool {
     false
 }
 
-#[test]
-fn the_small_stat_pager_cycles_through_four_stats_and_wraps() {
-    let mut s = State::default();
-    for expected in [0u8, 1, 2, 3, 0] {
-        assert_eq!(s.session.settings.tiles.small_stat, expected);
-        crate::home::advance_small_stat(&mut s);
-    }
-}
-#[test]
-fn big_tile_stacks_cycle_independently_and_wrap() {
-    use crate::home::Stack;
-    let mut s = State::default();
-    for (stack, len) in [
-        (Stack::Power, 2usize),
-        (Stack::HeartRate, 4),
-        (Stack::Cadence, 4),
-        (Stack::Target, 2),
-    ] {
-        for _ in 0..len {
-            crate::home::advance_tile_stack(&mut s, stack, len);
-        }
-        let tiles = s.session.settings.tiles;
-        let index = match stack {
-            Stack::Power => tiles.power,
-            Stack::HeartRate => tiles.heart_rate,
-            Stack::Cadence => tiles.cadence,
-            Stack::Target => tiles.target,
-        };
-        assert_eq!(index, 0, "wraps to the first stat");
-    }
-}
+mod home;

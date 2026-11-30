@@ -18,7 +18,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, SyncSender, TryR
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{PowerSample, SourceError};
+use auuki_ble::{PowerSample, SourceError, TrainerTarget};
 use auuki_protocol::DeviceRole;
 
 use crate::rpc::DeviceInfo;
@@ -44,12 +44,15 @@ pub trait Radio: Send {
     /// The next 1 Hz sample, waiting at most `wait`. `Ok(None)` is a quiet but live
     /// link, not a dropout.
     fn poll_sample(&mut self, wait: Duration) -> Result<Option<PowerSample>, SourceError>;
+    /// Write one target to the control point. The core maps the wire target, so
+    /// this seam never sees a protocol type.
+    fn set_target(&mut self, target: TrainerTarget) -> Result<(), SourceError>;
     /// Drop the link, and reset the trainer when the rider asked for it.
     fn close(&mut self, reason: Disconnect);
 }
 
 /// What the core asks the trainer thread to do.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RadioRequest {
     /// List what the adapter sees. Answered with `CoreMsg::Devices`.
     Scan,
@@ -64,6 +67,9 @@ pub enum RadioRequest {
     ConnectRole { id: String, role: DeviceRole },
     /// Drop one role link by id, leaving the other links alone.
     DisconnectId(String),
+    /// Write a target to the connected trainer's control point. Sent again on
+    /// every link-up, because a reconnect resets the control point.
+    SetTarget(TrainerTarget),
 }
 
 /// The service's handles on the threads that own Bluetooth.
@@ -231,6 +237,9 @@ fn serve(
             RadioRequest::Connect(id) => ride(radio, &id, inbox, requests, config),
             // Idle already: the core published the disconnection itself.
             RadioRequest::Disconnect => Flow::Idle,
+            // A target that arrives while no link is up stays in ControlState and
+            // is written on the next `DeviceConnected`.
+            RadioRequest::SetTarget(_) => Flow::Idle,
             // Role links belong to the sensor thread; the core routes them there.
             RadioRequest::ConnectRole { .. } | RadioRequest::DisconnectId(_) => Flow::Idle,
         };
@@ -317,6 +326,13 @@ fn pump(
             Err(TryRecvError::Disconnected) => {
                 radio.close(Disconnect::Intentional);
                 return Pump::Ended(Flow::Stop);
+            }
+            // A target write is the whole point of the pump: it must not wait for
+            // the next 1 Hz sample.
+            Ok(RadioRequest::SetTarget(target)) => {
+                if let Err(error) = radio.set_target(target) {
+                    let _ = inbox.send(CoreMsg::TargetRefused(error.to_string()));
+                }
             }
             // A scan or a connect request while riding is dropped: the chooser is
             // not on screen during a ride.

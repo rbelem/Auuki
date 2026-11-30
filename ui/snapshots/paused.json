@@ -78,8 +78,8 @@
         "role": "label"
       },
       {
-        "bounds": [192.1, 117.1, 35.8, 38.4],
-        "name": "--",
+        "bounds": [154.4, 117.1, 111.3, 38.4],
+        "name": "05:48",
         "role": "label"
       },
       {
@@ -182,8 +182,8 @@
         "role": "label"
       },
       {
-        "bounds": [353.0, 340.0, 29.1, 31.2],
-        "name": "--",
+        "bounds": [340.7, 340.0, 53.8, 31.2],
+        "name": "190",
         "role": "label"
       },
       {
@@ -225,21 +225,21 @@
         "role": "label"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [60.0, 710.0, 100.0, 30.0],
         "key": "mode-erg",
         "name": "ERG",
         "role": "tab"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [160.0, 710.0, 100.0, 30.0],
         "key": "mode-resistance",
         "name": "RESISTANCE",
         "role": "tab"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [260.0, 710.0, 100.0, 30.0],
         "key": "mode-slope",
         "name": "SLOPE",
@@ -284,6 +284,14 @@
         "key": "target-inc",
         "name": "Increase target",
         "role": "button"
+      },
+      {
+        "actions": ["click", "focus"],
+        "bounds": [360.0, 710.0, 24.0, 24.0],
+        "key": "target-lock",
+        "name": "Lock mode controls",
+        "role": "switch",
+        "states": ["unchecked"]
       },
       {
         "bounds": [10.0, 818.3, 42.3, 15.0],
@@ -697,7 +705,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#ff663aff",
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -779,10 +787,10 @@
       "opacity": 1.0,
       "path": "#0/#0/#2/#0/#1/#1",
       "radius": 0.0,
-      "rect": [192.13, 117.11, 35.75, 38.41],
+      "rect": [154.38, 117.11, 111.25, 38.41],
       "role": "text",
       "scale": 1.0,
-      "text": "--",
+      "text": "05:48",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -1381,10 +1389,10 @@
       "opacity": 1.0,
       "path": "#0/#0/#2/#2/#3/#1",
       "radius": 0.0,
-      "rect": [352.98, 339.97, 29.05, 31.2],
+      "rect": [340.64, 339.97, 53.73, 31.2],
       "role": "text",
       "scale": 1.0,
-      "text": "--",
+      "text": "190",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -3252,7 +3260,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-erg",
@@ -3298,7 +3306,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-resistance",
@@ -3344,7 +3352,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-slope",
@@ -3545,6 +3553,25 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "target-lock",
+      "label": "Lock mode controls",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "#0/#0/#5/target-lock",
+      "radius": 0.0,
+      "rect": [360.0, 710.0, 24.0, 24.0],
+      "role": "switch",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
@@ -3554,7 +3581,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#5/#2",
+      "path": "#0/#0/#5/target-lock/#0",
       "radius": 0.0,
       "rect": [360.0, 710.0, 24.0, 24.0],
       "role": "icon",

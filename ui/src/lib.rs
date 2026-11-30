@@ -39,7 +39,7 @@ use std::net::SocketAddr;
 
 use protocol::{
     Command, DeviceInfo, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
-    SessionCommand, SessionSnapshot, Settings, SyncCommand, SyncSnapshot,
+    SessionCommand, SessionSnapshot, Settings, SyncCommand, SyncSnapshot, Target,
 };
 use rune::{AppSpec, Cx, El, Tx, Waker, col};
 use transport::{Incoming, Transport};
@@ -50,6 +50,30 @@ const OUTBOX_LIMIT: usize = 64;
 
 /// Seconds between reconnect attempts after a failure.
 const RETRY_AFTER: f64 = 1.0;
+
+/// The ERG target the first stepper press starts from.
+pub(crate) const DEFAULT_WATTS: u16 = 180;
+
+/// The last target the rider held in each mode. ControlState carries only the
+/// active target, so switching ERG -> RESISTANCE -> ERG must return to the watts
+/// the rider last chose rather than to zero. View-local by design: the service
+/// owns the active target, and a fresh UI starts from the design defaults.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TargetMemory {
+    pub(crate) erg_watts: u16,
+    pub(crate) resistance_level: u8,
+    pub(crate) slope_pct: f32,
+}
+
+impl Default for TargetMemory {
+    fn default() -> Self {
+        Self {
+            erg_watts: DEFAULT_WATTS,
+            resistance_level: 0,
+            slope_pct: 0.0,
+        }
+    }
+}
 
 /// The three top-level screens. `Default` is the screen the app opens on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -128,6 +152,8 @@ pub struct State {
     pub(crate) scanning: bool,
     /// The dial values before SET, kept so a press does not wait for the service.
     pub(crate) settings_draft: settings::SettingsDraft,
+    /// The last target held in each mode, so switching back restores it.
+    pub(crate) target_memory: TargetMemory,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -158,6 +184,7 @@ impl Default for State {
             chooser: devices::Chooser::Closed,
             scanning: false,
             settings_draft: settings::SettingsDraft::default(),
+            target_memory: TargetMemory::default(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -192,6 +219,25 @@ impl State {
         self.stop_prompt = prompt;
         if let Some(command) = command {
             self.send(command);
+        }
+    }
+
+    /// Send a target and remember it for its mode, so the next switch back to that
+    /// mode restores the rider's last value.
+    pub(crate) fn request_target(&mut self, target: Target) {
+        self.remember_target(target);
+        self.send(SessionCommand::SetTarget(target));
+    }
+
+    /// Record the value a mode should restore. A target the service reports (a
+    /// controller press, another client) updates the memory too.
+    pub(crate) fn remember_target(&mut self, target: Target) {
+        match target {
+            Target::Erg { watts } => self.target_memory.erg_watts = watts,
+            Target::Resistance { level } => self.target_memory.resistance_level = level,
+            Target::Sim { grade_pct } => self.target_memory.slope_pct = grade_pct,
+            // Virtual gear is an OBC display value, not a target to restore.
+            Target::VirtualGear { .. } => {}
         }
     }
 
@@ -412,6 +458,9 @@ impl State {
                 if stopped {
                     self.stop_prompt = widgets::StopPrompt::Idle;
                 }
+                if let Some(target) = self.session.control.target {
+                    self.remember_target(target);
+                }
                 self.needs_resync = false;
                 self.resync_in_flight = false;
                 settings::sync_draft(self);
@@ -436,7 +485,12 @@ impl State {
             }
             // Both services at once, so the Settings card cannot show a half-updated pair.
             ServiceEventBody::Sync(sync) => self.sync = sync,
-            ServiceEventBody::Control(state) => self.session.control = state,
+            ServiceEventBody::Control(state) => {
+                if let Some(target) = state.target {
+                    self.remember_target(target);
+                }
+                self.session.control = state;
+            }
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
             // A metrics sample carries the service's clock with it, so the tiles and the
             // elapsed tile stay on the same authoritative time.
@@ -444,6 +498,12 @@ impl State {
                 self.session.elapsed_s = metrics.elapsed_s;
                 self.session.metrics = Some(metrics);
             }
+            // A closed lap reaches the wire now; the Home lap counters that read it
+            // land with the advanced-metrics UI ticket.
+            ServiceEventBody::Lap(_) => {}
+            // A trainer refusal is shown by the control ticket; keep the view
+            // compiling against the additive wire event.
+            ServiceEventBody::Error { .. } => {}
         }
     }
 }

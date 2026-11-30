@@ -129,7 +129,8 @@ fn dispatch(
             RadioRequest::Scan
             | RadioRequest::ConnectFirst
             | RadioRequest::Connect(_)
-            | RadioRequest::Disconnect => {}
+            | RadioRequest::Disconnect
+            | RadioRequest::SetTarget(_) => {}
         }
     }
 }

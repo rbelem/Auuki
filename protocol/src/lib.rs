@@ -137,6 +137,14 @@ pub enum ServiceEventBody {
     },
     /// The latest live ride metrics, as one coherent sample.
     Metrics(Metrics),
+    /// A lap closed by the rider or a controller. Carries the index and summary so
+    /// a view can announce it without waiting for the next snapshot.
+    Lap(LapSummary),
+    /// The trainer refused a control write. The rider can see it instead of the
+    /// command vanishing.
+    Error {
+        message: String,
+    },
     /// What the adapter saw on the last scan. An empty list is a real answer.
     Devices(Vec<DeviceInfo>),
     /// The app settings document after a validated change.
@@ -153,6 +161,7 @@ pub enum ServiceEventBody {
 /// Units are in the field names. The service converts from sensor units (m/s, m) once, so a
 /// view only formats for display.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Metrics {
     pub power_watts: Option<i32>,
     pub cadence_rpm: Option<u32>,
@@ -169,6 +178,43 @@ pub struct Metrics {
     pub distance_km: Option<f64>,
     pub slope_pct: Option<f64>,
     pub elapsed_s: f64,
+    /// Mean of the last three power samples.
+    pub power_3s_watts: Option<i32>,
+    /// Mean and maximum power over the open lap.
+    pub power_lap_avg_watts: Option<i32>,
+    pub power_avg_watts: Option<i32>,
+    pub power_max_watts: Option<i32>,
+    /// Lap and recording-wide heart rate.
+    pub heart_rate_lap_avg_bpm: Option<u32>,
+    pub heart_rate_avg_bpm: Option<u32>,
+    pub heart_rate_max_bpm: Option<u32>,
+    /// Lap and recording-wide cadence.
+    pub cadence_lap_avg_rpm: Option<u32>,
+    pub cadence_avg_rpm: Option<u32>,
+    pub cadence_max_rpm: Option<u32>,
+    /// Seconds in the current workout interval.
+    pub interval_s: f64,
+    /// Energy from power and moving time, the same value the FIT session writes.
+    pub energy_kcal: Option<f64>,
+    /// The OBC-reported virtual gear, only while a gear target is active.
+    pub gear: Option<u8>,
+    /// The active ERG target as a percentage of FTP, absent until FTP is set.
+    pub target_ftp_percent: Option<f64>,
+}
+
+/// A closed lap, with the numbers a view and a FIT consumer share.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct LapSummary {
+    /// Zero-based index of the lap in this recording.
+    pub index: u16,
+    /// Moving seconds in the lap.
+    pub elapsed_s: f64,
+    pub power_avg_watts: Option<i32>,
+    pub power_max_watts: Option<i32>,
+    pub heart_rate_avg_bpm: Option<u32>,
+    pub heart_rate_max_bpm: Option<u32>,
+    pub cadence_avg_rpm: Option<u32>,
+    pub cadence_max_rpm: Option<u32>,
 }
 
 /// Everything the view draws. Only the service writes it.
@@ -190,6 +236,9 @@ pub struct SessionSnapshot {
     /// The persisted app settings. Always present so a client has a full document to render.
     #[serde(default)]
     pub settings: Settings,
+    /// Every lap closed in the open recording, so a reattach recovers them.
+    #[serde(default)]
+    pub laps: Vec<LapSummary>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".
@@ -296,6 +345,10 @@ pub enum DeviceStatus {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ControlState {
     pub target: Option<Target>,
+    /// While true, the rider has locked mode selection. A target in the already
+    /// active mode may still change; switching ERG/RESISTANCE/SLOPE cannot.
+    #[serde(default)]
+    pub locked: bool,
 }
 
 impl ControlState {
@@ -368,6 +421,11 @@ pub enum SessionCommand {
     /// Change the settings document. The service merges, validates and then publishes it;
     /// an out-of-range patch is dropped and the previous document stays in force.
     UpdateSettings(SettingsPatch),
+    /// Lock or unlock mode selection. The desired state is sent, so a retry is
+    /// idempotent and cannot toggle the lock back.
+    SetControlLock {
+        locked: bool,
+    },
 }
 
 /// Failure modes of the RPC layer.

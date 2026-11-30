@@ -14,10 +14,10 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 pub use auuki_protocol::{
-    Command, ControlState, DeviceInfo, DeviceRole, DeviceSlot, DeviceState, DeviceStatus, Metrics,
-    RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
-    Settings, SettingsError, SettingsPatch, SyncCommand, SyncSnapshot, Target, Theme,
-    TileSelection, UiEvent, Units, WorkoutState,
+    Command, ControlState, DeviceInfo, DeviceRole, DeviceSlot, DeviceState, DeviceStatus,
+    LapSummary, Metrics, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, SessionSnapshot, Settings, SettingsError, SettingsPatch, SyncCommand,
+    SyncSnapshot, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
 };
 
 /// Refuse frames larger than this. A session snapshot is a few hundred bytes;

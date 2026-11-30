@@ -239,21 +239,21 @@
         "role": "label"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [60.0, 710.0, 100.0, 30.0],
         "key": "mode-erg",
         "name": "ERG",
         "role": "tab"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [160.0, 710.0, 100.0, 30.0],
         "key": "mode-resistance",
         "name": "RESISTANCE",
         "role": "tab"
       },
       {
-        "actions": ["click"],
+        "actions": ["click", "focus"],
         "bounds": [260.0, 710.0, 100.0, 30.0],
         "key": "mode-slope",
         "name": "SLOPE",
@@ -277,8 +277,8 @@
         "bounds": [150.0, 748.0, 120.0, 30.0],
         "children": [
           {
-            "bounds": [198.4, 754.3, 23.2, 17.5],
-            "name": "180",
+            "bounds": [203.6, 754.3, 12.9, 17.5],
+            "name": "--",
             "role": "label"
           }
         ],
@@ -298,6 +298,14 @@
         "key": "target-inc",
         "name": "Increase target",
         "role": "button"
+      },
+      {
+        "actions": ["click", "focus"],
+        "bounds": [360.0, 710.0, 24.0, 24.0],
+        "key": "target-lock",
+        "name": "Lock mode controls",
+        "role": "switch",
+        "states": ["unchecked"]
       },
       {
         "bounds": [10.0, 818.3, 42.3, 15.0],
@@ -750,7 +758,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#636468ff",
+      "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3305,7 +3313,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-erg",
@@ -3322,7 +3330,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#ffffffff",
+      "color": "#aaaaaaff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3333,7 +3341,7 @@
       "opacity": 1.0,
       "path": "#0/#0/#5/#0/mode-erg/#0",
       "radius": 0.0,
-      "rect": [99.97, 718.75, 20.08, 12.5],
+      "rect": [100.05, 718.75, 19.91, 12.5],
       "role": "text",
       "scale": 1.0,
       "text": "ERG",
@@ -3343,7 +3351,7 @@
         "lineHeight": 12.5,
         "size": 10.0,
         "tracking": 0.0,
-        "weight": 700.0
+        "weight": 400.0
       }
     },
     {
@@ -3351,7 +3359,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-resistance",
@@ -3397,7 +3405,7 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
       "key": "mode-slope",
@@ -3535,10 +3543,10 @@
       "opacity": 1.0,
       "path": "#0/#0/#5/#1/target-value/#0",
       "radius": 0.0,
-      "rect": [198.41, 754.25, 23.19, 17.5],
+      "rect": [203.56, 754.25, 12.89, 17.5],
       "role": "text",
       "scale": 1.0,
-      "text": "180",
+      "text": "--",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -3598,6 +3606,25 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "target-lock",
+      "label": "Lock mode controls",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "#0/#0/#5/target-lock",
+      "radius": 0.0,
+      "rect": [360.0, 710.0, 24.0, 24.0],
+      "role": "switch",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
       "color": "#ffffffff",
       "fill": "#00000000",
       "focusVisible": false,
@@ -3607,7 +3634,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#5/#2",
+      "path": "#0/#0/#5/target-lock/#0",
       "radius": 0.0,
       "rect": [360.0, 710.0, 24.0, 24.0],
       "role": "icon",

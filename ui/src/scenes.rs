@@ -66,6 +66,20 @@ fn live_metrics() -> protocol::Metrics {
         distance_km: Some(13.78),
         slope_pct: Some(2.1),
         elapsed_s: 754.0,
+        power_3s_watts: Some(182),
+        power_lap_avg_watts: Some(190),
+        power_avg_watts: Some(181),
+        power_max_watts: Some(310),
+        heart_rate_lap_avg_bpm: Some(118),
+        heart_rate_avg_bpm: Some(115),
+        heart_rate_max_bpm: Some(131),
+        cadence_lap_avg_rpm: Some(84),
+        cadence_avg_rpm: Some(82),
+        cadence_max_rpm: Some(96),
+        interval_s: 348.0,
+        energy_kcal: Some(425.0),
+        gear: Some(4),
+        target_ftp_percent: Some(72.0),
     }
 }
 
@@ -83,11 +97,13 @@ fn live_snapshot() -> SessionSnapshot {
         workout: protocol::WorkoutState::Started,
         control: protocol::ControlState {
             target: Some(protocol::Target::Erg { watts: 180 }),
+            locked: false,
         },
         elapsed_s: 754.0,
         metrics: Some(live_metrics()),
         activity: None,
         settings: Settings::default(),
+        laps: Vec::new(),
     }
 }
 

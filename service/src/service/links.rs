@@ -67,8 +67,8 @@ impl Core {
         }
     }
 
-    /// Rebuild the live sample from what actually reported. Values no sensor owns
-    /// (distance, slope) carry over from the previous sample.
+    /// Rebuild the live sample from what actually reported. Distance, slope, gear
+    /// and the statistics belong to the service, so `set_metrics` writes them.
     fn refresh_metrics(&mut self) {
         let readings: Vec<SensorReading> = self.readings.values().cloned().collect();
         let previous = self.metrics.unwrap_or_default();
@@ -203,14 +203,16 @@ impl Core {
     pub(super) fn on_device_connected(&mut self, name: String) {
         match self.device.status {
             DeviceStatus::Connecting | DeviceStatus::Connected => {
-                if self.device.status == DeviceStatus::Connected
-                    && self.device.name.as_deref() == Some(name.as_str())
-                {
-                    return;
+                let unchanged = self.device.status == DeviceStatus::Connected
+                    && self.device.name.as_deref() == Some(name.as_str());
+                if !unchanged {
+                    self.device.status = DeviceStatus::Connected;
+                    self.device.name = Some(name);
+                    self.publish_device();
                 }
-                self.device.status = DeviceStatus::Connected;
-                self.device.name = Some(name);
-                self.publish_device();
+                // A reconnect leaves the trainer's control point reset; the
+                // authoritative target is written again on every link-up.
+                self.resend_target();
             }
             DeviceStatus::Disconnecting | DeviceStatus::Disconnected => {
                 eprintln!("trainer connected after the rider left; closing it");
@@ -281,7 +283,8 @@ impl Core {
             RadioRequest::Scan
             | RadioRequest::ConnectFirst
             | RadioRequest::Connect(_)
-            | RadioRequest::Disconnect => radios.trainer.as_ref(),
+            | RadioRequest::Disconnect
+            | RadioRequest::SetTarget(_) => radios.trainer.as_ref(),
         };
         let Some(handle) = handle else {
             return false;
