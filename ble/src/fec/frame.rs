@@ -39,11 +39,14 @@ pub enum FecMessage {
 }
 
 /// Data page 25. Power is a 12-bit field; status is the high nibble.
+///
+/// Accumulated power is a trainer-internal counter (it is not the ride's
+/// energy), so it is consumed to keep the page aligned and deliberately dropped.
+/// The service derives energy from resolved power and moving time (ticket #36).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TrainerData {
     pub event_count: u8,
     pub cadence_rpm: u8,
-    pub accumulated_power: u16,
     pub power_w: u16,
     pub status: u8,
 }
@@ -73,7 +76,7 @@ pub fn decode(frame: &[u8]) -> Result<FecMessage, DecodeError> {
         25 => Ok(FecMessage::TrainerData(TrainerData {
             event_count: payload[1],
             cadence_rpm: payload[2],
-            accumulated_power: u16::from_le_bytes([payload[3], payload[4]]),
+            // payload[3..5] carries accumulated power; it is skipped.
             power_w: u16::from_le_bytes([payload[5], payload[6]]) & 0x0FFF,
             status: payload[6] >> 4,
         })),
@@ -101,7 +104,6 @@ mod tests {
             Ok(FecMessage::TrainerData(TrainerData {
                 event_count: 1,
                 cadence_rpm: 90,
-                accumulated_power: 1000,
                 power_w: 200,
                 status: 3,
             }))

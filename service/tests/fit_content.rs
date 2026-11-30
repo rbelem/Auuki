@@ -137,7 +137,11 @@ fn session(file: &DecodedFile) -> &auuki_fit::DecodedRecord {
 fn a_power_meter_ride_records_the_meters_watts() {
     let harness = RideHarness::start("meter-power");
     let file = harness.ride(|harness| {
-        harness.sensor(auuki_ble::SensorReading::Power { watts: 260 });
+        harness.sensor(auuki_ble::SensorReading::Power {
+            watts: 260,
+            cadence_rpm: None,
+            speed_kph: None,
+        });
         for tick in 1..=3 {
             harness.tick(tick);
         }

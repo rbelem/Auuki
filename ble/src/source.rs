@@ -87,19 +87,30 @@ pub enum SensorReading {
         cadence_rpm: Option<u32>,
         speed_kph: Option<f64>,
     },
-    /// A standalone power meter role link.
-    Power { watts: i32 },
+    /// A standalone power meter role link. CPS crank and wheel revolutions are
+    /// derived into cadence and speed at the boundary; either may be absent when
+    /// the meter does not report that counter.
+    Power {
+        watts: i32,
+        cadence_rpm: Option<u32>,
+        speed_kph: Option<f64>,
+    },
     /// A Moxy muscle-oxygen role link. SmO2 is a percentage; total haemoglobin is
-    /// the companion value the PWA graphs next to it.
+    /// the companion value the PWA graphs next to it. The previous sample is
+    /// decoded by the codec but deliberately not carried here: no view graphs it.
     SmO2 {
         sensor_count: u16,
         current_percent: f64,
-        previous_percent: f64,
         total_hemoglobin_gdl: f64,
     },
     /// A CORE body-temperature role link, in Celsius. Skin temperature is absent
-    /// when the frame does not carry it.
-    CoreTemp { core_c: f64, skin_c: Option<f64> },
+    /// when the frame does not carry it. Heart rate is the frame's own beats: a
+    /// lower-priority heart-rate source than a strap or the trainer.
+    CoreTemp {
+        core_c: f64,
+        skin_c: Option<f64>,
+        heart_rate_bpm: Option<u32>,
+    },
 }
 
 /// What a role link produced. Most roles produce a reading; a controller produces
@@ -139,7 +150,6 @@ impl From<crate::moxy::Smo2Measurement> for SensorReading {
         Self::SmO2 {
             sensor_count: measurement.sensor_count,
             current_percent: measurement.current_percent,
-            previous_percent: measurement.previous_percent,
             total_hemoglobin_gdl: measurement.total_hemoglobin_gdl,
         }
     }
@@ -150,6 +160,7 @@ impl From<crate::core_temp::CoreTempMeasurement> for SensorReading {
         Self::CoreTemp {
             core_c: measurement.core_c,
             skin_c: measurement.skin_c,
+            heart_rate_bpm: measurement.heart_rate_bpm.map(u32::from),
         }
     }
 }

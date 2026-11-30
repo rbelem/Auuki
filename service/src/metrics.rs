@@ -23,8 +23,16 @@ const CADENCE_PRIORITY: [BleRole; 4] = [
     BleRole::Controllable,
     BleRole::HeartRate,
 ];
-const HEART_RATE_PRIORITY: [BleRole; 2] = [BleRole::HeartRate, BleRole::Controllable];
-const SPEED_PRIORITY: [BleRole; 2] = [BleRole::SpeedCadence, BleRole::Controllable];
+// A strap first, then beats the trainer carries in its own frame, then the
+// CORE temperature sensor's own heart rate. CORE is a fallback, never a
+// competitor for a dedicated strap.
+const HEART_RATE_PRIORITY: [BleRole; 3] =
+    [BleRole::HeartRate, BleRole::Controllable, BleRole::CoreTemp];
+const SPEED_PRIORITY: [BleRole; 3] = [
+    BleRole::SpeedCadence,
+    BleRole::PowerMeter,
+    BleRole::Controllable,
+];
 
 fn pick<T: Copy>(
     readings: &[SensorReading],
@@ -43,22 +51,25 @@ pub fn resolve(readings: &[SensorReading]) -> Metrics {
     Metrics {
         power_watts: pick(readings, &POWER_PRIORITY, |r| match r {
             SensorReading::Trainer { power_watts, .. } => *power_watts,
-            SensorReading::Power { watts } => Some(*watts),
+            SensorReading::Power { watts, .. } => Some(*watts),
             _ => None,
         }),
         cadence_rpm: pick(readings, &CADENCE_PRIORITY, |r| match r {
             SensorReading::Trainer { cadence_rpm, .. } => *cadence_rpm,
             SensorReading::SpeedCadence { cadence_rpm, .. } => *cadence_rpm,
+            SensorReading::Power { cadence_rpm, .. } => *cadence_rpm,
             _ => None,
         }),
         speed_kph: pick(readings, &SPEED_PRIORITY, |r| match r {
             SensorReading::Trainer { speed_kph, .. } => *speed_kph,
             SensorReading::SpeedCadence { speed_kph, .. } => *speed_kph,
+            SensorReading::Power { speed_kph, .. } => *speed_kph,
             _ => None,
         }),
         heart_rate_bpm: pick(readings, &HEART_RATE_PRIORITY, |r| match r {
             SensorReading::Trainer { heart_rate_bpm, .. } => *heart_rate_bpm,
             SensorReading::HeartRate { bpm, .. } => Some(*bpm),
+            SensorReading::CoreTemp { heart_rate_bpm, .. } => *heart_rate_bpm,
             _ => None,
         }),
         // A Moxy and a CORE strap each own one role, so no priority list is needed.
@@ -132,8 +143,33 @@ mod tests {
     fn a_power_meter_beats_a_trainer_for_power() {
         let metrics = resolve(&[
             trainer(None, Some(250)),
-            SensorReading::Power { watts: 248 },
+            SensorReading::Power {
+                watts: 248,
+                cadence_rpm: None,
+                speed_kph: None,
+            },
         ]);
+        assert_eq!(metrics.power_watts, Some(248));
+    }
+
+    #[test]
+    fn a_power_meter_cadence_and_speed_join_the_priority_order() {
+        let reading = SensorReading::Power {
+            watts: 248,
+            cadence_rpm: Some(94),
+            speed_kph: Some(31.4),
+        };
+        let metrics = resolve(&[trainer(Some(140), Some(250)), reading]);
+        assert_eq!(
+            metrics.cadence_rpm,
+            Some(94),
+            "meter outranks trainer cadence"
+        );
+        assert_eq!(
+            metrics.speed_kph,
+            Some(31.4),
+            "meter speed follows a speed sensor"
+        );
         assert_eq!(metrics.power_watts, Some(248));
     }
 
@@ -245,7 +281,6 @@ mod tests {
         let reading = SensorReading::SmO2 {
             sensor_count: 1739,
             current_percent: 53.3,
-            previous_percent: 53.4,
             total_hemoglobin_gdl: 12.16,
         };
         let metrics = resolve(&[reading]);
@@ -259,6 +294,7 @@ mod tests {
         let reading = SensorReading::CoreTemp {
             core_c: 38.12,
             skin_c: Some(38.47),
+            heart_rate_bpm: None,
         };
         let metrics = resolve(&[reading]);
         assert_eq!(metrics.core_temp_c, Some(38.12));
@@ -271,9 +307,35 @@ mod tests {
         let reading = SensorReading::CoreTemp {
             core_c: 38.12,
             skin_c: None,
+            heart_rate_bpm: None,
         };
         let metrics = resolve(&[reading]);
         assert_eq!(metrics.core_temp_c, Some(38.12));
         assert_eq!(metrics.skin_temp_c, None);
+    }
+
+    #[test]
+    fn core_heart_rate_is_the_fallback_when_no_strap_or_trainer_reports() {
+        let reading = SensorReading::CoreTemp {
+            core_c: 38.12,
+            skin_c: None,
+            heart_rate_bpm: Some(130),
+        };
+        let metrics = resolve(std::slice::from_ref(&reading));
+        assert_eq!(metrics.heart_rate_bpm, Some(130));
+
+        let with_trainer = resolve(&[trainer(Some(151), Some(200)), reading.clone()]);
+        assert_eq!(
+            with_trainer.heart_rate_bpm,
+            Some(151),
+            "a trainer's own beats outrank the temperature sensor's fallback"
+        );
+
+        let with_strap = resolve(&[trainer(Some(151), Some(200)), reading, strap(142)]);
+        assert_eq!(
+            with_strap.heart_rate_bpm,
+            Some(142),
+            "a dedicated strap outranks both"
+        );
     }
 }

@@ -321,7 +321,6 @@ fn a_moxy_link_reaches_smo2_metrics() {
     let sample = SensorReading::SmO2 {
         sensor_count: 1739,
         current_percent: 53.3,
-        previous_percent: 53.4,
         total_hemoglobin_gdl: 12.16,
     };
     let mut harness = Harness::start(closes, DeviceRole::SmO2, "MOXY 5", vec![reading(sample)]);
@@ -347,6 +346,7 @@ fn a_core_temperature_link_reaches_core_and_skin_metrics() {
     let sample = SensorReading::CoreTemp {
         core_c: 38.12,
         skin_c: Some(38.47),
+        heart_rate_bpm: Some(130),
     };
     let mut harness = Harness::start(
         closes,
@@ -367,6 +367,11 @@ fn a_core_temperature_link_reaches_core_and_skin_metrics() {
     };
     assert_eq!(metrics.core_temp_c, Some(38.12));
     assert_eq!(metrics.skin_temp_c, Some(38.47));
+    assert_eq!(
+        metrics.heart_rate_bpm,
+        Some(130),
+        "CORE heart rate is the fallback when no strap reports"
+    );
 }
 
 #[test]
@@ -376,7 +381,11 @@ fn a_standalone_power_meter_reaches_power_metrics() {
         closes,
         DeviceRole::PowerMeter,
         "ASSIOMA 221",
-        vec![reading(SensorReading::Power { watts: 248 })],
+        vec![reading(SensorReading::Power {
+            watts: 248,
+            cadence_rpm: None,
+            speed_kph: None,
+        })],
     );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {

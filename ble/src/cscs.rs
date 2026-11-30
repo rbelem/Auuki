@@ -138,6 +138,43 @@ impl CadenceSpeed {
         let kph = revs_per_second * 2.0 * 2.105 * 3.6;
         (kph * 100.0).round() / 100.0
     }
+    /// CPS wheel events are already in the 1/2048 s base, so its speed is the
+    /// true rate for the same reference 2.105 m wheel. Crank events share the
+    /// 1/1024 s base with CSC.
+    fn kph_from_cps(revs_per_second: f64) -> f64 {
+        let kph = revs_per_second * 2.105 * 3.6;
+        (kph * 100.0).round() / 100.0
+    }
+    /// Derive cadence and speed from a CPS measurement's cumulative crank and
+    /// wheel counters. A counter the frame did not carry leaves its metric
+    /// absent rather than inventing a zero.
+    pub fn observe_cps(
+        &mut self,
+        wheel: Option<(u32, f64)>,
+        crank: Option<(u16, f64)>,
+    ) -> (Option<f64>, Option<f64>) {
+        let cadence = crank.map(|(revs, seconds)| {
+            self.crank.step(
+                u32::from(revs),
+                (seconds * 1024.0).round() as u16,
+                1.0 / 1024.0,
+                65536.0,
+                f64::from(u16::MAX),
+                Self::rpm,
+            )
+        });
+        let speed = wheel.map(|(revs, seconds)| {
+            self.wheel.step(
+                revs,
+                (seconds * 2048.0).round() as u16,
+                1.0 / 2048.0,
+                65536.0,
+                f64::from(u32::MAX),
+                Self::kph_from_cps,
+            )
+        });
+        (cadence, speed)
+    }
     pub fn observe(&mut self, m: &CscMeasurement) -> (Option<f64>, Option<f64>) {
         let cadence = match (m.crank_revolutions, m.crank_event_s) {
             (Some(revs), Some(s)) => Some(self.crank.step(
@@ -223,6 +260,27 @@ mod tests {
         assert_eq!(rpm, Some(60.0));
         assert_eq!(kph, Some(30.31));
     }
+    #[test]
+    fn cps_counters_derive_sixty_rpm_and_thirty_kph_without_the_csc_doubling() {
+        let mut derived = CadenceSpeed::default();
+        assert_eq!(
+            derived.observe_cps(Some((0, 0.0)), Some((0, 0.0))),
+            (Some(0.0), Some(0.0))
+        );
+        // One wheel turn per second at 2.105 m is 7.578 km/h; four turns is 30.31.
+        assert_eq!(
+            derived.observe_cps(Some((4, 1.0)), Some((1, 1.0))),
+            (Some(60.0), Some(30.31))
+        );
+    }
+
+    #[test]
+    fn cps_counters_that_are_absent_stay_absent() {
+        let mut derived = CadenceSpeed::default();
+        assert_eq!(derived.observe_cps(None, None), (None, None));
+        assert_eq!(derived.observe_cps(Some((0, 0.0)), None), (None, Some(0.0)));
+    }
+
     #[test]
     fn cadence_handles_coasting() {
         let mut s = RevState::default();

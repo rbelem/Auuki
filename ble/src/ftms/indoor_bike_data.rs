@@ -41,13 +41,8 @@ pub struct IndoorBikeData {
     /// FTMS declares instantaneous power as uint16, unlike CPS's int16.
     pub power_w: Option<u16>,
     pub average_power_w: Option<u16>,
-    pub energy_kcal: Option<i16>,
-    pub energy_per_hour_kcal: Option<i16>,
-    pub energy_per_minute_kcal: Option<u8>,
     pub heart_rate_bpm: Option<u8>,
     pub metabolic_equivalent: Option<u8>,
-    pub elapsed_time_s: Option<u16>,
-    pub remaining_time_s: Option<u16>,
 }
 
 impl IndoorBikeData {
@@ -117,15 +112,13 @@ pub fn decode(bytes: &[u8]) -> Result<IndoorBikeData, crate::DecodeError> {
         take!(2, "average power", u16_at, |raw| data.average_power_w =
             Some(raw));
     }
+    // Expanded energy is consumed to keep later fields aligned, then dropped: a
+    // trainer's cumulative counters are not a reliable ride total, and the
+    // service derives energy from resolved power and moving time (ticket #36).
     if flags & flags::EXPANDED_ENERGY != 0 {
-        take!(2, "total energy", i16_at, |raw| data.energy_kcal =
-            Some(raw));
-        take!(2, "energy per hour", i16_at, |raw| data
-            .energy_per_hour_kcal =
-            Some(raw));
-        take!(1, "energy per minute", u8_at, |raw| data
-            .energy_per_minute_kcal =
-            Some(raw));
+        take!(2, "total energy", i16_at, |_| {});
+        take!(2, "energy per hour", i16_at, |_| {});
+        take!(1, "energy per minute", u8_at, |_| {});
     }
     if flags & flags::HEART_RATE != 0 {
         take!(1, "heart rate", u8_at, |raw| data.heart_rate_bpm =
@@ -136,13 +129,13 @@ pub fn decode(bytes: &[u8]) -> Result<IndoorBikeData, crate::DecodeError> {
             .metabolic_equivalent =
             Some(raw));
     }
+    // The service owns the ride clock, so the trainer's elapsed and remaining
+    // times are consumed only to keep the frame aligned and then dropped.
     if flags & flags::ELAPSED_TIME != 0 {
-        take!(2, "elapsed time", u16_at, |raw| data.elapsed_time_s =
-            Some(raw));
+        take!(2, "elapsed time", u16_at, |_| {});
     }
     if flags & flags::REMAINING_TIME != 0 {
-        take!(2, "remaining time", u16_at, |raw| data.remaining_time_s =
-            Some(raw));
+        take!(2, "remaining time", u16_at, |_| {});
     }
 
     Ok(data)
@@ -208,6 +201,26 @@ mod tests {
         let data = decode(&frame).expect("frame decodes");
         assert_eq!(data.power_w, Some(300));
         assert_eq!(data.heart_rate_bpm, None);
+    }
+
+    #[test]
+    fn dropped_energy_and_time_fields_keep_heart_rate_aligned() {
+        // flags 0x0B45: speed absent, cadence, power, expanded energy, heart
+        // rate and elapsed time present. The energy and time bytes are skipped;
+        // the heart rate that follows them must still decode.
+        let frame = [
+            0x45, 0x0B, // flags
+            0xB4, 0x00, // cadence 180 -> 90 rpm
+            0xC8, 0x00, // power 200 W
+            0x64, 0x00, 0xE8, 0x03, 0x0A, // energy: dropped
+            0x8E, // heart rate 142
+            0x3C, 0x00, // elapsed 60 s: dropped
+        ];
+        let data = decode(&frame).expect("frame decodes");
+        assert_eq!(data.speed_kph, None);
+        assert_eq!(data.cadence_rpm, Some(90.0));
+        assert_eq!(data.power_w, Some(200));
+        assert_eq!(data.heart_rate_bpm, Some(142));
     }
 
     #[test]
