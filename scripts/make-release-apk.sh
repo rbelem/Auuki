@@ -5,6 +5,7 @@
 # Run scripts/start-emulator-lavapipe.sh first; then install the APK.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "$ROOT/scripts/lib/android-debug-keystore.sh"
 ABI="${1:-x86_64}"
 case "$ABI" in
   x86_64) TARGET=x86_64-linux-android ; NDK_CLANG=x86_64-linux-android ;;
@@ -37,7 +38,8 @@ with zipfile.ZipFile("unsigned.apk", "w", zipfile.ZIP_DEFLATED) as z:
     for path, arc in [("AndroidManifest.xml","AndroidManifest.xml"), ("classes.dex","classes.dex"), (f"lib/{abi}/libauuki_android.so", f"lib/{abi}/libauuki_android.so")]:
         z.write(path, arc)
 PY
-cp "$ROOT/target/android/auuki/$ABI/debug.keystore" .
+KEY="$(auuki_debug_keystore_path)"
+[ -f "$KEY" ] || { echo "debug keystore missing at $KEY; run scripts/build-android-apk.sh $ABI first" >&2; exit 1; }
 "$BT/zipalign" -f -p 4 unsigned.apk aligned.apk
-"$BT/apksigner" sign --ks debug.keystore --ks-pass pass:android --key-pass pass:android --out "auuki-release-$ABI.apk" aligned.apk
+"$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --out "auuki-release-$ABI.apk" aligned.apk
 echo "Built: $WORK/auuki-release-$ABI.apk"

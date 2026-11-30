@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 # Build a signed debug APK for the Auuki Rune UI without Gradle.
+#
+# The debug signing key lives at ~/.android/auuki-debug.keystore (override with
+# AUUKI_DEBUG_KEYSTORE), outside the build directory, so repeated builds keep
+# the same signing identity and `adb install -r` works over an existing install.
+# If that keystore becomes corrupt, move it aside and rebuild; the script never
+# deletes it silently.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ABI="${1:-arm64-v8a}"
@@ -35,6 +41,11 @@ APP_KT_DIR="$ROOT/android/kotlin"
 mapfile -t APP_KT < <(find "$APP_KT_DIR" -name '*.kt' | sort)
 [ "${#APP_KT[@]}" -gt 0 ] || { echo "no Kotlin sources under $APP_KT_DIR" >&2; exit 1; }
 OUT="$ROOT/target/android/auuki/$ABI"
+# The signing key must outlive the per-build wipe of $OUT, or every build signs
+# with a new key and `adb install -r` fails with INSTALL_FAILED_UPDATE_INCOMPATIBLE.
+source "$ROOT/scripts/lib/android-debug-keystore.sh"
+KEY="$(auuki_debug_keystore_path)"
+ensure_android_debug_keystore "$KEY" "CN=Auuki Debug,O=Auuki,C=US" "$OUT/debug.keystore"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
 # Droidplug needs its Java classes on the dex, or btleplug's init fails with NoClassDefFound.
 BTLEPLUG_ROOT="$(find "$HOME/.cargo/registry/src" -type d -path '*/btleplug-0.13.5/src/droidplug/java/src/main/java' 2>/dev/null | head -n 1)"
@@ -79,8 +90,6 @@ with zipfile.ZipFile(os.path.join(out, "unaligned.apk"), "a", zipfile.ZIP_DEFLAT
 PY
 fi
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
-KEY="$OUT/debug.keystore"
-keytool -genkeypair -noprompt -keystore "$KEY" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Auuki Debug,O=Auuki,C=US" >/dev/null 2>&1 || true
 APK="$OUT/auuki-$ABI.apk"
 "$BUILD_TOOLS/apksigner" sign --ks "$KEY" --ks-pass pass:android --key-pass pass:android --out "$APK" "$OUT/aligned.apk"
 echo "Built APK: $APK"
