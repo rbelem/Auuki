@@ -7,7 +7,7 @@ use crate::design::{
 };
 use crate::icons;
 use crate::widgets;
-use rune::{Color, El, col, el, icon, row, text};
+use rune::{Color, El, ScrollSpec, col, el, icon, row, text};
 
 struct Reading {
     column: usize,
@@ -149,14 +149,19 @@ pub fn view(s: &State) -> El {
     col()
         .w_full()
         .h_full()
-        .child(page().grow(1.0).min_h(0.0))
+        .child(
+            page()
+                .key("settings-scroll")
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default()),
+        )
         .child(widgets::bottom_bar(s))
 }
 
 fn page() -> El {
     let mut page = col()
         .w_full()
-        .h_full()
         .min_h(0.0)
         .child(widgets::top_tabs(&[
             ("SETTINGS", true, "settings-tab-settings"),
