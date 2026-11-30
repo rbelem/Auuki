@@ -4,7 +4,10 @@
 //! crate's private surface on purpose: the outbox is not a public API.
 
 use super::*;
-use protocol::{Metrics, ServiceEvent, ServiceEventBody, UiEvent};
+use protocol::{
+    DeviceInfo, DeviceRole, DeviceSlot, DeviceStatus, Metrics, ServiceEvent, ServiceEventBody,
+    UiEvent,
+};
 
 fn event(seq: u64, body: ServiceEventBody) -> ServiceEvent {
     ServiceEvent {
@@ -135,6 +138,72 @@ fn an_attached_service_without_metrics_shows_placeholders() {
     assert_eq!(crate::home::power_text(&s), "--");
     assert_eq!(crate::home::heart_rate_text(&s), "--");
     assert_eq!(crate::home::speed_text(&s), "--");
+}
+
+fn heart_rate_slot(id: &str, status: DeviceStatus) -> DeviceSlot {
+    DeviceSlot {
+        id: id.to_owned(),
+        role: DeviceRole::HeartRate,
+        status,
+        name: Some("POLAR H10".to_owned()),
+    }
+}
+
+#[test]
+fn the_hrm_switch_scans_when_no_device_is_listed() {
+    let s = State::default();
+    assert_eq!(
+        crate::home::hrm_command(&s),
+        SessionCommand::ScanDevices,
+        "an empty candidate list asks the adapter again"
+    );
+}
+
+#[test]
+fn the_hrm_switch_connects_the_first_listed_heart_rate_monitor() {
+    let mut s = State::default();
+    s.devices = vec![
+        DeviceInfo {
+            id: "AA:01".to_owned(),
+            name: "KICKR CORE".to_owned(),
+            role: DeviceRole::Controllable,
+        },
+        DeviceInfo {
+            id: "AA:02".to_owned(),
+            name: "POLAR H10".to_owned(),
+            role: DeviceRole::HeartRate,
+        },
+    ];
+    assert_eq!(
+        crate::home::hrm_command(&s),
+        SessionCommand::ConnectDeviceWithRole {
+            id: "AA:02".to_owned(),
+            role: DeviceRole::HeartRate,
+        },
+        "the trainer in the same scan must not be picked"
+    );
+}
+
+#[test]
+fn the_hrm_switch_disconnects_a_connected_heart_rate_monitor() {
+    let mut s = State::default();
+    s.session.device.devices = vec![heart_rate_slot("AA:02", DeviceStatus::Connected)];
+    assert_eq!(
+        crate::home::hrm_command(&s),
+        SessionCommand::DisconnectDeviceById("AA:02".to_owned())
+    );
+}
+
+#[test]
+fn the_hrm_status_word_follows_the_live_link() {
+    let mut s = State::default();
+    assert_eq!(crate::home::hrm_status_text(&s), "--");
+
+    s.session.device.devices = vec![heart_rate_slot("AA:02", DeviceStatus::Connecting)];
+    assert_eq!(crate::home::hrm_status_text(&s), "CONNECTING");
+
+    s.session.device.devices = vec![heart_rate_slot("AA:02", DeviceStatus::Connected)];
+    assert_eq!(crate::home::hrm_status_text(&s), "CONNECTED");
 }
 
 #[test]

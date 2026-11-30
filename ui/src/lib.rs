@@ -35,8 +35,8 @@ mod workouts;
 use std::net::SocketAddr;
 
 use protocol::{
-    Command, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand,
-    SessionSnapshot,
+    Command, DeviceInfo, RecordingState, RpcError, Seq, ServiceEvent, ServiceEventBody,
+    SessionCommand, SessionSnapshot,
 };
 use rune::{AppSpec, Cx, El, Tx, Waker, col};
 use transport::{Incoming, Transport};
@@ -108,6 +108,9 @@ pub struct State {
     next_retry_at: f64,
     /// Commands waiting for a transport.
     outbox: Vec<Command>,
+    /// What the adapter last listed. A scan answer, not a live link: the live links are
+    /// [`SessionSnapshot::device`]; this is only the candidate list a scan returned.
+    pub(crate) devices: Vec<DeviceInfo>,
     /// The visible screen. View-local; the service never sees it.
     screen: Screen,
     /// The live connection, when one is up.
@@ -132,6 +135,7 @@ impl Default for State {
             last_error: None,
             next_retry_at: 0.0,
             outbox: Vec::new(),
+            devices: Vec::new(),
             screen: Screen::Home,
             link: None,
             waker: None,
@@ -344,8 +348,8 @@ impl State {
             ServiceEventBody::Recording(state) => self.session.recording = state,
             ServiceEventBody::Workout(state) => self.session.workout = state,
             ServiceEventBody::Device(state) => self.session.device = state,
-            // No device chooser on screen yet; the list is for the one that will be.
-            ServiceEventBody::Devices(_) => {}
+            // What the last scan saw. The Home switch picks its candidate from here.
+            ServiceEventBody::Devices(devices) => self.devices = devices,
             ServiceEventBody::Control(state) => self.session.control = state,
             ServiceEventBody::Tick { elapsed_s } => self.session.elapsed_s = elapsed_s,
             // A metrics sample carries the service's clock with it, so the tiles and the
@@ -456,6 +460,7 @@ pub fn attached(s: &mut State) {
             device: DeviceState {
                 status: DeviceStatus::Connected,
                 name: Some("KICKR CORE 8A2F".to_owned()),
+                devices: Vec::new(),
             },
             recording: RecordingState::Started,
             workout: WorkoutState::Started,

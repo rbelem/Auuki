@@ -113,11 +113,18 @@ pub fn top_tabs(tabs: &[(&'static str, bool, &'static str)]) -> El {
 
 /// The two header indicators on the Home screen: a red dot and an uppercase label.
 pub fn connection_switch(label: &'static str) -> El {
+    connection_switch_with_state(label, true)
+}
+
+/// The same switch with the dot lit only while a link is up, so a glance says connected
+/// without reading the label. Callers that own a status add its text as a child.
+pub fn connection_switch_with_state(label: &'static str, connected: bool) -> El {
+    let tint = if connected { RED } else { GRAY };
     row()
         .h(33.0)
         .px(15.0)
         .items_center()
-        .child(el().size(14.0, 14.0).radius(7.0).fill(RED).mr(10.0))
+        .child(el().size(14.0, 14.0).radius(7.0).fill(tint).mr(10.0))
         .child(text(label).font(HEADER_LABEL).color(WHITE))
 }
 

@@ -13,7 +13,7 @@
           "focus"
         ],
         "bounds": [
-          61.5,
+          57.4,
           8.5,
           153.4,
           33.0
@@ -21,7 +21,7 @@
         "children": [
           {
             "bounds": [
-              100.5,
+              96.4,
               18.1,
               99.4,
               13.8
@@ -35,14 +35,41 @@
         "role": "button"
       },
       {
-        "bounds": [
-          315.3,
-          18.1,
-          28.2,
-          13.8
+        "actions": [
+          "click",
+          "focus"
         ],
-        "name": "HRM",
-        "role": "label"
+        "bounds": [
+          268.3,
+          8.5,
+          94.3,
+          33.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              307.3,
+              18.1,
+              28.2,
+              13.8
+            ],
+            "name": "HRM",
+            "role": "label"
+          },
+          {
+            "bounds": [
+              335.5,
+              18.1,
+              12.1,
+              13.8
+            ],
+            "name": "--",
+            "role": "label"
+          }
+        ],
+        "key": "connect-hrm",
+        "name": "Heart rate monitor connection",
+        "role": "button"
       },
       {
         "bounds": [
@@ -554,7 +581,7 @@
       "path": "#0/#0/#0/connect-controllable",
       "radius": 0.0,
       "rect": [
-        61.47,
+        57.42,
         8.5,
         153.39,
         33.0
@@ -576,7 +603,7 @@
       "path": "#0/#0/#0/connect-controllable/#0",
       "radius": 7.0,
       "rect": [
-        76.47,
+        72.42,
         18.0,
         14.0,
         14.0
@@ -599,7 +626,7 @@
       "path": "#0/#0/#0/connect-controllable/#1",
       "radius": 0.0,
       "rect": [
-        100.47,
+        96.42,
         18.13,
         99.39,
         13.75
@@ -621,27 +648,29 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
       "inert": false,
+      "key": "connect-hrm",
+      "label": "Heart rate monitor connection",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#1",
+      "path": "#0/#0/#0/connect-hrm",
       "radius": 0.0,
       "rect": [
-        276.33,
+        268.25,
         8.5,
-        82.2,
+        94.33,
         33.0
       ],
-      "role": "group",
+      "role": "button",
       "scale": 1.0
     },
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#ff495fff",
+      "fill": "#aaaaaaff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -649,10 +678,10 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#1/#0",
+      "path": "#0/#0/#0/connect-hrm/#0",
       "radius": 7.0,
       "rect": [
-        291.33,
+        283.25,
         18.0,
         14.0,
         14.0
@@ -672,10 +701,10 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/#0/#1/#1",
+      "path": "#0/#0/#0/connect-hrm/#1",
       "radius": 0.0,
       "rect": [
-        315.33,
+        307.25,
         18.13,
         28.2,
         13.75
@@ -683,6 +712,38 @@
       "role": "text",
       "scale": 1.0,
       "text": "HRM",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 13.75,
+        "size": 11.0,
+        "tracking": 1.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#aaaaaaff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "#0/#0/#0/connect-hrm/#2",
+      "radius": 0.0,
+      "rect": [
+        335.45,
+        18.13,
+        12.13,
+        13.75
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "--",
       "textStyle": {
         "family": "Inter",
         "italic": false,

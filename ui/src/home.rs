@@ -9,11 +9,11 @@
 
 use crate::chart;
 use crate::design::{
-    BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, MODE, MODE_ACTIVE, STEPPER_BUTTON, STEPPER_VALUE,
-    TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE,
+    BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, HEADER_LABEL, MODE, MODE_ACTIVE, STEPPER_BUTTON,
+    STEPPER_VALUE, TILE_LABEL, TILE_VALUE, TILE_VALUE_SMALL, WHITE,
 };
 use crate::icons;
-use crate::protocol::{ControlMode, DeviceStatus, Metrics, SessionCommand, Target};
+use crate::protocol::{ControlMode, DeviceRole, DeviceStatus, Metrics, SessionCommand, Target};
 use crate::widgets;
 use crate::{State, clock};
 use rune::{Align, El, col, el, icon, row, text};
@@ -62,7 +62,70 @@ fn header(s: &State) -> El {
                 .focusable(true)
                 .on_press(move |s: &mut State| s.send(command.clone())),
         )
-        .child(widgets::connection_switch("HRM"))
+        .child(
+            widgets::connection_switch_with_state(
+                "HRM",
+                hrm_status(s) == Some(DeviceStatus::Connected),
+            )
+            .key("connect-hrm")
+            .role("button")
+            .label("Heart rate monitor connection")
+            .focusable(true)
+            .on_press(|s: &mut State| s.send(hrm_command(s)))
+            // A space between the label and its status word; the row has no gap of its own.
+            .child(
+                text(hrm_status_text(s))
+                    .font(HEADER_LABEL)
+                    .color(GRAY)
+                    .ml(6.0),
+            ),
+        )
+}
+
+/// The command the HRM switch sends. A live link for the role drops first, then the first
+/// listed candidate connects, and an empty scan list asks the adapter again.
+pub(crate) fn hrm_command(s: &State) -> SessionCommand {
+    let live = s
+        .session
+        .device
+        .devices
+        .iter()
+        .find(|slot| slot.role == DeviceRole::HeartRate)
+        .filter(|slot| slot.status != DeviceStatus::Disconnected);
+    if let Some(slot) = live {
+        return SessionCommand::DisconnectDeviceById(slot.id.clone());
+    }
+    match s
+        .devices
+        .iter()
+        .find(|info| info.role == DeviceRole::HeartRate)
+    {
+        Some(info) => SessionCommand::ConnectDeviceWithRole {
+            id: info.id.clone(),
+            role: DeviceRole::HeartRate,
+        },
+        None => SessionCommand::ScanDevices,
+    }
+}
+
+/// The heart-rate link's status, when the service reports one for that role.
+fn hrm_status(s: &State) -> Option<DeviceStatus> {
+    s.session
+        .device
+        .devices
+        .iter()
+        .find(|slot| slot.role == DeviceRole::HeartRate)
+        .map(|slot| slot.status)
+}
+
+/// The word beside the HRM switch. Only the service knows a link's status, so this reads the
+/// snapshot rather than assuming what a press did.
+pub(crate) fn hrm_status_text(s: &State) -> String {
+    match hrm_status(s) {
+        Some(DeviceStatus::Connected) => "CONNECTED".to_owned(),
+        Some(DeviceStatus::Connecting) => "CONNECTING".to_owned(),
+        _ => "--".to_owned(),
+    }
 }
 
 fn tiles(s: &State) -> El {

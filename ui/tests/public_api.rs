@@ -73,6 +73,7 @@ fn a_snapshot_round_trips_through_json_unchanged() {
         device: DeviceState {
             status: DeviceStatus::Connected,
             name: Some("KICKR CORE 8A2F".to_owned()),
+            devices: Vec::new(),
         },
         recording: RecordingState::Paused,
         workout: WorkoutState::Started,
