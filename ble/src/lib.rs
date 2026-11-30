@@ -48,6 +48,7 @@ pub mod cps;
 pub mod device;
 pub mod fec;
 pub mod ftms;
+pub mod hrs;
 pub mod profile;
 pub mod source;
 pub mod target;
@@ -56,14 +57,20 @@ pub mod wcps;
 
 #[cfg(feature = "radio")]
 pub mod radio;
+#[cfg(feature = "radio")]
+pub mod sensor_radio;
 
 mod reader;
 
 pub use device::{transition, DeviceEvent, DeviceState, Effect, LinkError};
-pub use profile::{plan_services, ControlService, ServiceKind, ServiceProfile, SetupPlan};
+pub use profile::{
+    infer_role, plan_services, ControlService, ServiceKind, ServiceProfile, SetupPlan,
+};
+#[cfg(feature = "radio")]
+pub use sensor_radio::SensorRadio;
 pub use source::{
-    pump_samples, DeviceInfo, PowerSample, PowerSampler, PowerSource, SimulatedPowerSource,
-    SourceError, TrainerControl,
+    pump_samples, DeviceInfo, DeviceRole, PowerSample, PowerSampler, PowerSource,
+    SimulatedPowerSource, SourceError, TrainerControl,
 };
 pub use target::{encode_target, request_control, SimulationParameters, TrainerTarget};
 

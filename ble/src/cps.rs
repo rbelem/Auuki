@@ -41,6 +41,7 @@ impl CpsMeasurement {
             watts: self.power_w,
             cadence_rpm: None,
             speed_kph: None,
+            heart_rate_bpm: None,
         }
     }
 }

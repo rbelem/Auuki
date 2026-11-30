@@ -59,6 +59,8 @@ impl IndoorBikeData {
             watts: i16::try_from(watts).unwrap_or(i16::MAX),
             cadence_rpm: self.cadence_rpm,
             speed_kph: self.speed_kph,
+            // A trainer that proxies a strap reports beats here, not on an HRS link.
+            heart_rate_bpm: self.heart_rate_bpm.map(u16::from),
         })
     }
 }

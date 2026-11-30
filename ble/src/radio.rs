@@ -40,6 +40,28 @@ use crate::{cps, ftms};
 /// quiet rather than gone.
 const QUIET_POLL: Duration = Duration::from_secs(30);
 
+/// What a trainer scan accepts: FTMS, FEC, Wahoo's fitness machine, cycling power.
+pub(crate) const TRAINER_SCAN_SERVICES: [u128; 4] = [
+    crate::uuids::FTMS_SERVICE,
+    crate::uuids::FEC_SERVICE,
+    crate::uuids::WAHOO_FITNESS_MACHINE_SERVICE,
+    crate::uuids::CYCLING_POWER_SERVICE,
+];
+
+/// Every service the PWA's webBle.filters.all() accepts, sensors included.
+pub(crate) const SENSOR_SCAN_SERVICES: [u128; 10] = [
+    crate::uuids::FTMS_SERVICE,
+    crate::uuids::FEC_SERVICE,
+    crate::uuids::WAHOO_FITNESS_MACHINE_SERVICE,
+    crate::uuids::CYCLING_POWER_SERVICE,
+    crate::uuids::SPEED_CADENCE_SERVICE,
+    crate::uuids::HEART_RATE_SERVICE,
+    crate::uuids::SMO2_SERVICE,
+    crate::uuids::CORE_TEMP_SERVICE,
+    crate::uuids::RACE_CONTROLLER_SERVICE,
+    crate::uuids::OPEN_BIKE_CONTROL_SERVICE,
+];
+
 /// The adapter, as the service drives it: ask what is there, connect to one id.
 pub struct TrainerRadio;
 
@@ -51,12 +73,13 @@ impl TrainerRadio {
         let runtime = runtime()?;
         runtime.block_on(async {
             let adapter = adapter().await?;
-            let found = discover(&adapter, None, timeout).await;
+            let found = discover(&adapter, None, &TRAINER_SCAN_SERVICES, timeout).await;
             let _ = adapter.stop_scan().await;
             let mut devices = Vec::new();
             for (id, peripheral) in found? {
                 let name = local_name(&peripheral).await.unwrap_or_else(|| id.clone());
-                devices.push(DeviceInfo { id, name });
+                let role = crate::profile::infer_role(&advertised_profile(&peripheral).await);
+                devices.push(DeviceInfo { id, name, role });
             }
             Ok(devices)
         })
@@ -72,7 +95,7 @@ impl TrainerRadio {
         let runtime = runtime()?;
         let (peripheral, name) = runtime.block_on(async {
             let adapter = adapter().await?;
-            let found = discover(&adapter, Some(id), timeout).await;
+            let found = discover(&adapter, Some(id), &TRAINER_SCAN_SERVICES, timeout).await;
             let _ = adapter.stop_scan().await;
             match found?.into_iter().find(|(found, _)| found == id) {
                 Some((_, peripheral)) => {
@@ -163,6 +186,7 @@ impl BtleplugTrainer {
                     watts: data.power_w as i16,
                     cadence_rpm: Some(f64::from(data.cadence_rpm)),
                     speed_kph: None,
+                    heart_rate_bpm: None,
                 }),
                 FecMessage::CommandStatus(_) => None,
             });
@@ -216,14 +240,14 @@ impl TrainerControl for BtleplugTrainer {
     }
 }
 
-fn runtime() -> Result<tokio::runtime::Runtime, SourceError> {
+pub(crate) fn runtime() -> Result<tokio::runtime::Runtime, SourceError> {
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .map_err(transport)
 }
 
-async fn adapter() -> Result<Adapter, SourceError> {
+pub(crate) async fn adapter() -> Result<Adapter, SourceError> {
     Manager::new()
         .await
         .map_err(transport)?
@@ -235,7 +259,24 @@ async fn adapter() -> Result<Adapter, SourceError> {
         .ok_or_else(|| SourceError::Transport("no Bluetooth adapter".to_string()))
 }
 
-async fn local_name(peripheral: &Peripheral) -> Option<String> {
+/// The services a peripheral advertised, as a profile. Advertisement data only:
+/// no connection, no service discovery.
+pub(crate) async fn advertised_profile(peripheral: &Peripheral) -> ServiceProfile {
+    let services = peripheral
+        .properties()
+        .await
+        .ok()
+        .flatten()
+        .map(|properties| properties.services)
+        .unwrap_or_default();
+    ServiceProfile::from_services(
+        services
+            .iter()
+            .filter_map(|uuid| GattService::from_uuid(uuid.as_u128())),
+    )
+}
+
+pub(crate) async fn local_name(peripheral: &Peripheral) -> Option<String> {
     peripheral
         .properties()
         .await
@@ -248,20 +289,18 @@ async fn local_name(peripheral: &Peripheral) -> Option<String> {
 ///
 /// With `wanted = None` it keeps scanning for the whole timeout and returns
 /// everything the adapter knows, which is what a chooser wants. With a wanted id it
-/// returns as soon as that id appears, which is what a reconnect wants.
-async fn discover(
+/// returns as soon as that id appears, which is what a reconnect wants. `services`
+/// is the scan filter: trainers take TRAINER_SCAN_SERVICES, sensors
+/// SENSOR_SCAN_SERVICES.
+pub(crate) async fn discover(
     adapter: &Adapter,
     wanted: Option<&str>,
+    services: &[u128],
     timeout: Duration,
 ) -> Result<Vec<(String, Peripheral)>, SourceError> {
     adapter
         .start_scan(ScanFilter {
-            services: vec![
-                Uuid::from_u128(crate::uuids::FTMS_SERVICE),
-                Uuid::from_u128(crate::uuids::FEC_SERVICE),
-                Uuid::from_u128(crate::uuids::WAHOO_FITNESS_MACHINE_SERVICE),
-                Uuid::from_u128(crate::uuids::CYCLING_POWER_SERVICE),
-            ],
+            services: services.iter().copied().map(Uuid::from_u128).collect(),
         })
         .await
         .map_err(transport)?;
@@ -366,7 +405,7 @@ fn attach(
     ))
 }
 
-fn transport(error: impl std::fmt::Display) -> SourceError {
+pub(crate) fn transport(error: impl std::fmt::Display) -> SourceError {
     SourceError::Transport(error.to_string())
 }
 

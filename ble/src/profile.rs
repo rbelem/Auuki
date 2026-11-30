@@ -12,6 +12,7 @@
 //!    while still offering FTMS, and the Tickr X offers CSC next to HRS. There is no
 //!    early return after heart rate here, and a test pins it.
 
+use crate::source::DeviceRole;
 use crate::uuids::GattService;
 
 /// Primary services seen after discovery. Filled by the radio, consumed pure.
@@ -24,6 +25,10 @@ pub struct ServiceProfile {
     pub speed_cadence: bool,
     pub heart_rate: bool,
     pub battery: bool,
+    pub smo2: bool,
+    pub core_temp: bool,
+    pub open_bike_control: bool,
+    pub race_controller: bool,
 }
 
 impl ServiceProfile {
@@ -44,6 +49,10 @@ impl ServiceProfile {
             GattService::SpeedCadence => self.speed_cadence = true,
             GattService::HeartRate => self.heart_rate = true,
             GattService::Battery => self.battery = true,
+            GattService::SmO2 => self.smo2 = true,
+            GattService::CoreTemp => self.core_temp = true,
+            GattService::OpenBikeControl => self.open_bike_control = true,
+            GattService::RaceController => self.race_controller = true,
         }
     }
 }
@@ -105,6 +114,33 @@ impl SetupPlan {
     /// True when the plan can deliver or control power.
     pub fn drives_trainer_or_power(&self) -> bool {
         self.control.is_some() || self.power_meter
+    }
+}
+
+/// What a device is for, from the services it advertises.
+///
+/// Service order is the PWA's `connectable.js` setup order, with one deliberate
+/// exception: control wins over everything, so a trainer that also proxies heart
+/// rate (the Zwift Hub) is still a trainer. A role is never guessed from the name.
+pub fn infer_role(profile: &ServiceProfile) -> DeviceRole {
+    if select_control(profile).is_some() {
+        DeviceRole::Controllable
+    } else if profile.cycling_power {
+        DeviceRole::PowerMeter
+    } else if profile.speed_cadence {
+        DeviceRole::SpeedCadence
+    } else if profile.heart_rate {
+        DeviceRole::HeartRate
+    } else if profile.smo2 {
+        DeviceRole::SmO2
+    } else if profile.core_temp {
+        DeviceRole::CoreTemp
+    } else if profile.open_bike_control {
+        DeviceRole::OpenBikeControl
+    } else if profile.race_controller {
+        DeviceRole::RaceController
+    } else {
+        DeviceRole::Generic
     }
 }
 
@@ -209,5 +245,60 @@ mod tests {
         assert!(plan.battery);
         assert_eq!(plan.control, None);
         assert!(plan.drives_trainer_or_power());
+    }
+
+    // The Zwift Hub advertises HRS next to FTMS and is still a trainer.
+    #[test]
+    fn a_trainer_that_proxies_heart_rate_is_still_controllable() {
+        let hub = profile(&[
+            GattService::HeartRate,
+            GattService::FitnessMachine,
+            GattService::CyclingPower,
+        ]);
+        assert_eq!(infer_role(&hub), DeviceRole::Controllable);
+
+        let fec = profile(&[GattService::HeartRate, GattService::Fec]);
+        assert_eq!(infer_role(&fec), DeviceRole::Controllable);
+    }
+
+    #[test]
+    fn a_standalone_strap_is_a_heart_rate_monitor() {
+        let h10 = profile(&[GattService::HeartRate, GattService::Battery]);
+        assert_eq!(infer_role(&h10), DeviceRole::HeartRate);
+        // The H10 also advertises battery; the role never depends on that flag.
+        let h10_without_battery = profile(&[GattService::HeartRate]);
+        assert_eq!(infer_role(&h10_without_battery), DeviceRole::HeartRate);
+    }
+
+    #[test]
+    fn a_power_meter_outranks_its_companion_services() {
+        let meter = profile(&[
+            GattService::CyclingPower,
+            GattService::HeartRate,
+            GattService::Battery,
+        ]);
+        assert_eq!(infer_role(&meter), DeviceRole::PowerMeter);
+    }
+
+    #[test]
+    fn every_sensor_service_has_a_role_of_its_own() {
+        for (service, role) in [
+            (GattService::SpeedCadence, DeviceRole::SpeedCadence),
+            (GattService::SmO2, DeviceRole::SmO2),
+            (GattService::CoreTemp, DeviceRole::CoreTemp),
+            (GattService::OpenBikeControl, DeviceRole::OpenBikeControl),
+            (GattService::RaceController, DeviceRole::RaceController),
+        ] {
+            assert_eq!(infer_role(&profile(&[service])), role);
+        }
+    }
+
+    #[test]
+    fn a_device_offering_nothing_we_drive_is_generic() {
+        assert_eq!(infer_role(&profile(&[])), DeviceRole::Generic);
+        assert_eq!(
+            infer_role(&profile(&[GattService::Battery])),
+            DeviceRole::Generic
+        );
     }
 }

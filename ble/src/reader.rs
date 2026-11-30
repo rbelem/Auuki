@@ -30,6 +30,11 @@ impl<'a> Reader<'a> {
         Ok(out)
     }
 
+    pub(crate) fn u8(&mut self, field: &'static str) -> Result<u8, DecodeError> {
+        let raw = self.bytes(1, field)?;
+        Ok(raw[0])
+    }
+
     pub(crate) fn u16(&mut self, field: &'static str) -> Result<u16, DecodeError> {
         let raw = self.bytes(2, field)?;
         Ok(u16::from_le_bytes([raw[0], raw[1]]))

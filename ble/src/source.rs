@@ -11,22 +11,64 @@ use std::time::{Duration, Instant};
 
 use crate::target::TrainerTarget;
 
-/// One trainer an adapter listed. `id` is the platform handle used to connect
+/// What a device is for. Mirrors the PWA's `src/ble/enums.js` device types so
+/// several links can be held at once and each metric comes from the right one.
+///
+/// A role comes from advertised services, never from the name: the Zwift Hub
+/// advertises heart rate but is still a controllable trainer. See
+/// [`crate::profile::infer_role`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DeviceRole {
+    Controllable,
+    SpeedCadence,
+    PowerMeter,
+    HeartRate,
+    SmO2,
+    CoreTemp,
+    OpenBikeControl,
+    RaceController,
+    Generic,
+}
+
+impl DeviceRole {
+    /// The role implied by the services a device advertises.
+    pub fn from_services(profile: &crate::profile::ServiceProfile) -> Self {
+        crate::profile::infer_role(profile)
+    }
+}
+
+/// One device an adapter listed. `id` is the platform handle used to connect
 /// again (a BlueZ address, an Android MAC, a CoreBluetooth UUID); callers treat it
 /// as opaque and only hand it back to the adapter.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeviceInfo {
     pub id: String,
     pub name: String,
+    pub role: DeviceRole,
 }
 
-/// Exactly what the service needs from a device: power, and the two optional
+/// Exactly what the service needs from a device: power, and the optional
 /// companion metrics that share a frame.
-#[derive(Clone, Copy, Debug, PartialEq)]
+///
+/// `heart_rate_bpm` is how a heart rate strap reaches the service: its own link
+/// carries no power, so `watts` stays zero and only this field is set.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PowerSample {
     pub watts: i16,
     pub cadence_rpm: Option<f64>,
     pub speed_kph: Option<f64>,
+    pub heart_rate_bpm: Option<u16>,
+}
+
+impl From<crate::hrs::HeartRateMeasurement> for PowerSample {
+    /// A strap carries beats only. Power stays zero so the session's auto-pause path
+    /// is unaffected; the service reads [`PowerSample::heart_rate_bpm`].
+    fn from(measurement: crate::hrs::HeartRateMeasurement) -> Self {
+        Self {
+            heart_rate_bpm: Some(measurement.heart_rate),
+            ..Self::default()
+        }
+    }
 }
 
 /// Failures at the radio boundary. Protocol errors are values, not panics.
@@ -145,8 +187,7 @@ impl SimulatedPowerSource {
                 .into_iter()
                 .map(|watts| PowerSample {
                     watts,
-                    cadence_rpm: None,
-                    speed_kph: None,
+                    ..PowerSample::default()
                 })
                 .collect(),
             targets: Vec::new(),
@@ -215,18 +256,29 @@ mod tests {
             watts: 120,
             cadence_rpm: Some(85.0),
             speed_kph: Some(24.0),
+            heart_rate_bpm: None,
         });
         assert_eq!(sampler.emit(t0).map(|s| s.watts), Some(120));
         sampler.observe(PowerSample {
             watts: 130,
-            cadence_rpm: None,
-            speed_kph: None,
+            ..PowerSample::default()
         });
         assert_eq!(sampler.emit(t0 + Duration::from_millis(999)), None);
         assert_eq!(
             sampler.emit(t0 + Duration::from_secs(1)).map(|s| s.watts),
             Some(130)
         );
+    }
+
+    #[test]
+    fn a_heart_rate_measurement_becomes_a_sample_carrying_only_beats() {
+        let measurement = crate::hrs::decode(&[0x00, 81]).expect("the golden frame decodes");
+        let sample = PowerSample::from(measurement);
+
+        assert_eq!(sample.heart_rate_bpm, Some(81));
+        assert_eq!(sample.watts, 0, "a strap carries no power");
+        assert_eq!(sample.cadence_rpm, None);
+        assert_eq!(sample.speed_kph, None);
     }
 
     fn sample_watts(source: &mut impl PowerSource) -> Option<i16> {
