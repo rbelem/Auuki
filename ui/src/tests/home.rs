@@ -68,6 +68,16 @@ fn a_metrics_event_fills_the_home_tiles() {
 }
 
 #[test]
+fn the_interval_tile_falls_back_to_the_timeline_before_the_first_sample() {
+    let mut s = State::default();
+    s.session.timeline = Some(crate::protocol::WorkoutTimeline {
+        interval_elapsed_s: 7.0,
+        ..crate::protocol::WorkoutTimeline::default()
+    });
+    assert_eq!(crate::home::metrics::interval_text(&s), "00:07");
+}
+
+#[test]
 fn absent_metrics_render_dashes_in_every_home_slot() {
     let s = State::default();
 

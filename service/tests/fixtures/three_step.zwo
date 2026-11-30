@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+  <author>Auuki</author>
+  <name>Three Step</name>
+  <category>Test</category>
+  <sporttype>bike</sporttype>
+  <workout>
+    <SteadyState Duration="10" Power="0.5"><textevent timeoffset="0" message="EASY" duration="3"/></SteadyState>
+    <SteadyState Duration="20" Power="1.0"/>
+    <SteadyState Duration="10" Power="1.2"/>
+  </workout>
+</workout_file>

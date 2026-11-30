@@ -45,11 +45,12 @@ module session {
   }
 
   action uiWorkoutStart = all {
-    // src/watch.js:166-178: refuse if started, OR if done with intervalIndex > 0
-    // (multiple workouts in one session are only allowed before any interval
-    // has advanced). The earlier draft had this comparison reversed.
-    not (workoutStatus == WStarted or (workoutStatus == WDone and intervalIndex > 0)),
+    // src/watch.js:166-178: refuse if started, OR if done without advancing past
+    // interval 0. The earlier draft had this comparison reversed. A fresh workout
+    // always begins at interval 0, matching the Rust reducer.
+    not (workoutStatus == WStarted or (workoutStatus == WDone and intervalIndex == 0)),
     workoutStatus' = WStarted,
+    intervalIndex' = 0,
   }
 
   action uiWatchPause = all {
@@ -80,6 +81,12 @@ module session {
   action nextInterval = all {
     workoutStatus == WStarted,
     intervalIndex' = intervalIndex + 1,
+  }
+
+  action previousInterval = all {
+    workoutStatus == WStarted,
+    intervalIndex > 0,
+    intervalIndex' = intervalIndex - 1,
   }
 
   // src/watch.js:441-471: slope target wins over power target.
@@ -156,24 +163,24 @@ module session {
   // --- invariants: historically fixed bugs become permanent properties ------
 
   // Commit 443c7f7: Test workouts must never auto-pause.
-  invariant testWorkoutNeverAutoPauses = autoPauseEnabled or not(hasBeenAutoPaused)
+  val testWorkoutNeverAutoPauses = autoPauseEnabled or not(hasBeenAutoPaused)
 
   // Commit 1c89d44: the auto-start latch (-1) never coexists with a stopped
   // watch, so auto-start cannot fire a second time in one session. The
   // duplicate-start guard itself is a reducer property, checked in Rust tests.
-  invariant noDuplicateWorkoutStart = not (watchStatus == Stopped and autoStartCounter == -1)
+  val noDuplicateWorkoutStart = not (watchStatus == Stopped and autoStartCounter == -1)
 
   // Commit ac0ec21: a done workout while recording continues is legal.
-  invariant validStatePair = not (watchStatus == Paused and workoutStatus == WStopped and intervalIndex > 0)
+  val validStatePair = not (watchStatus == Paused and workoutStatus == WStopped and intervalIndex > 0)
 
   // Source precedence: slope target implies sim mode.
-  invariant slopeImpliesSim = not (slopeTarget > 0 and controlMode != Sim)
+  val slopeImpliesSim = not (slopeTarget > 0 and controlMode != Sim)
 
   // Auto-start fires exactly once (the -1 sentinel is absorbing while stopped).
-  invariant autoStartLatched = not (autoStartCounter == -1 and watchStatus == Stopped and workoutStatus == WStarted and intervalIndex == 0)
+  val autoStartLatched = not (autoStartCounter == -1 and watchStatus == Stopped and workoutStatus == WStarted and intervalIndex == 0)
 
-  invariant counterBounds = autoStartCounter >= -1 and autoStartCounter <= 3 and autoPauseCounter >= 0
+  val counterBounds = autoStartCounter >= -1 and autoStartCounter <= 3 and autoPauseCounter >= 0
 
   // Safety: a stopped recording never leaves an orphan started workout.
-  invariant stopResetsWorkout = not (watchStatus == Stopped and workoutStatus == WStarted)
+  val stopResetsWorkout = not (watchStatus == Stopped and workoutStatus == WStarted)
 }

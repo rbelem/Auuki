@@ -36,6 +36,8 @@ impl Core {
             activity: self.activity.clone(),
             settings: self.settings.clone(),
             laps: self.laps.clone(),
+            workouts: self.workouts.wire(),
+            timeline: self.timeline_wire(),
         }
     }
 

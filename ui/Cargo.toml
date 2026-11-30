@@ -15,7 +15,9 @@ name = "auuki-ui"
 path = "src/main.rs"
 
 [dependencies]
-rune.workspace = true
+# The import picker and the FIT save dialog are the same host surface. `native-file-dialog`
+# makes it a real desktop dialog; the Android host serves the same call over SAF.
+rune = { workspace = true, features = ["native-file-dialog"] }
 serde.workspace = true
 serde_json = "1"
 auuki-protocol = { path = "../protocol" }

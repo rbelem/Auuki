@@ -104,6 +104,7 @@ pub enum Event {
     UiWatchStop,
     WorkoutDone,
     NextInterval,
+    PreviousInterval,
     StepWithSlope,
     StepWithPower,
     ForceTestCategory,
@@ -158,6 +159,9 @@ pub fn transition(state: Session, event: Event) -> (Session, Vec<Effect>) {
                 || (state.workout_status == WorkoutStatus::WDone && state.interval_index == 0);
             if !blocked {
                 next.workout_status = WorkoutStatus::WStarted;
+                // A fresh workout always begins at interval 0, including after a
+                // finished one that advanced past the first interval.
+                next.interval_index = 0;
                 if state.watch_status != WatchStatus::Started {
                     // src/watch.js startWorkout() starts the clock as well.
                     next.watch_status = WatchStatus::Started;
@@ -208,6 +212,13 @@ pub fn transition(state: Session, event: Event) -> (Session, Vec<Effect>) {
         Event::NextInterval => {
             if state.workout_status == WorkoutStatus::WStarted {
                 next.interval_index = state.interval_index + 1;
+            }
+        }
+
+        // The previous-interval control. It never moves before the first interval.
+        Event::PreviousInterval => {
+            if state.workout_status == WorkoutStatus::WStarted && state.interval_index > 0 {
+                next.interval_index = state.interval_index - 1;
             }
         }
 
@@ -528,6 +539,7 @@ mod tests {
             Event::UiWatchStop,
             Event::WorkoutDone,
             Event::NextInterval,
+            Event::PreviousInterval,
             Event::StepWithSlope,
             Event::StepWithPower,
             Event::ForceTestCategory,

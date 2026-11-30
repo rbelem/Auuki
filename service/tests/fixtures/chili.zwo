@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workout_file>
+  <author>Auuki</author>
+  <name>Chili Pepper</name>
+  <category>VO2 Max</category>
+  <sporttype>bike</sporttype>
+  <workout>
+    <SteadyState Duration="120" Power="0.88"/>
+    <SteadyState Duration="240" Power="0.9" Cadence="90"/>
+    <SteadyState Duration="60" Power="0.5"/>
+  </workout>
+</workout_file>

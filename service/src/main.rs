@@ -6,6 +6,8 @@
 //!      auuki-activity.fit in the working directory).
 //!      AUUKI_CREDENTIALS_DIR=<dir> holds protected sync credentials (default
 //!      $XDG_DATA_HOME/auuki/credentials, or ~/.local/share/auuki/credentials).
+//!      AUUKI_WORKOUTS_DIR=<dir> holds the .zwo workout library (default
+//!      $XDG_DATA_HOME/auuki/workouts, or ~/.local/share/auuki/workouts).
 //!      The Strava app is configured with AUUKI_STRAVA_CLIENT_ID,
 //!      AUUKI_STRAVA_CLIENT_SECRET, and optionally AUUKI_STRAVA_REDIRECT_URI and
 //!      AUUKI_OAUTH_PORT.
@@ -36,6 +38,13 @@ fn default_credentials_dir() -> PathBuf {
     )
 }
 
+fn default_workouts_dir() -> PathBuf {
+    workouts_dir(
+        std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+        std::env::var_os("HOME").map(PathBuf::from),
+    )
+}
+
 /// The per-user data directory when the host names no credential directory.
 fn credentials_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> PathBuf {
     if let Some(dir) = xdg_data_home {
@@ -49,6 +58,21 @@ fn credentials_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> Pat
             .join("credentials");
     }
     PathBuf::from("auuki-credentials")
+}
+
+/// The workout library directory, beside the credential directory.
+fn workouts_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = xdg_data_home {
+        return dir.join("auuki").join("workouts");
+    }
+    if let Some(home) = home {
+        return home
+            .join(".local")
+            .join("share")
+            .join("auuki")
+            .join("workouts");
+    }
+    PathBuf::from("auuki-workouts")
 }
 
 fn main() {
@@ -73,6 +97,11 @@ fn main() {
             std::env::var_os("AUUKI_CREDENTIALS_DIR")
                 .map(PathBuf::from)
                 .unwrap_or_else(default_credentials_dir),
+        ),
+        workouts: Some(
+            std::env::var_os("AUUKI_WORKOUTS_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(default_workouts_dir),
         ),
     };
     let listener = TcpListener::bind(("127.0.0.1", port)).unwrap_or_else(|error| {

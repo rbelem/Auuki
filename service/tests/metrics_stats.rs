@@ -42,6 +42,7 @@ impl Harness {
                     state: Some(state),
                     fit: None,
                     credentials: None,
+                    workouts: None,
                 },
                 None,
                 None,

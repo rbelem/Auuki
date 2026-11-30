@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod settings;
 pub mod sync;
+pub mod workout;
 
 pub use settings::{
     FTP_MAX_WATTS, Settings, SettingsError, SettingsPatch, Theme, TileSelection, Units,
@@ -36,6 +37,12 @@ pub use settings::{
 pub use sync::{
     DownloadedActivity, ServiceSync, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
     SyncUploadState,
+};
+
+// Additive re-exports for the workout slice. No existing wire name changes.
+pub use workout::{
+    DraftInterval, PlanInterval, PlanMessage, PlanTarget, WorkoutDraft, WorkoutLibrary,
+    WorkoutMeta, WorkoutPlan, WorkoutStepKind, WorkoutSummary, WorkoutTimeline,
 };
 
 /// Environment variable that names the token file. The service writes it; the UI reads it.
@@ -152,6 +159,12 @@ pub enum ServiceEventBody {
     /// The cloud-sync state of both services. Sent whole, so a view cannot show a
     /// half-updated pair.
     Sync(SyncSnapshot),
+    /// The workout library after a load, a selection or an import. Sent whole, so a
+    /// view never renders a half-updated list.
+    Workouts(WorkoutLibrary),
+    /// The interval clock and coach text of the workout being ridden. Sent on start,
+    /// on every interval boundary, on a text change and once per started second.
+    WorkoutTimeline(WorkoutTimeline),
 }
 
 /// One live ride sample. Each field is optional because a trainer, meter, or speed sensor may
@@ -239,6 +252,12 @@ pub struct SessionSnapshot {
     /// Every lap closed in the open recording, so a reattach recovers them.
     #[serde(default)]
     pub laps: Vec<LapSummary>,
+    /// The workout library and its selection. Empty when the directory has no files.
+    #[serde(default)]
+    pub workouts: WorkoutLibrary,
+    /// The interval clock of the workout being ridden, when one is.
+    #[serde(default)]
+    pub timeline: Option<WorkoutTimeline>,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".
@@ -402,6 +421,22 @@ pub enum SessionCommand {
     FinishWorkout,
     /// Mark a lap in the open recording. Ignored when no recording is open.
     Lap,
+    /// Move the interval clock back one interval and re-apply its target.
+    PreviousInterval,
+    /// Skip to the next interval, or finish the workout after the last one.
+    NextInterval,
+    /// Select a library workout by id. The selection survives an attach.
+    SelectWorkout {
+        id: String,
+    },
+    /// Bring a ZWO document onto the device. The service parses it before it
+    /// writes anything, so a malformed document changes no library entry.
+    LoadWorkout {
+        name: String,
+        contents: String,
+    },
+    /// Create or replace a workout from the editor's draft.
+    SaveWorkout(WorkoutDraft),
     /// Connect to the first trainer the adapter lists. Kept for the one-trainer setup; a
     /// chooser sends `ScanDevices` then `ConnectDeviceById`.
     ConnectDevice,

@@ -30,10 +30,14 @@ mod devices;
 mod export;
 mod home;
 mod icons;
+mod screens;
 mod settings;
 mod units;
 mod widgets;
 mod workouts;
+
+pub(crate) use screens::select_tab;
+pub use screens::{Screen, TabEffect, TabEvent, tab_transition};
 
 use std::net::SocketAddr;
 
@@ -75,49 +79,6 @@ impl Default for TargetMemory {
     }
 }
 
-/// The three top-level screens. `Default` is the screen the app opens on.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Screen {
-    #[default]
-    Home,
-    Settings,
-    Workouts,
-}
-
-/// What the user did to the bottom tab bar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TabEvent {
-    Select(Screen),
-}
-
-/// What the shell must run after a tab change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TabEffect {
-    /// Draw `screen` on the next frame.
-    Show(Screen),
-}
-
-/// The tab state machine: a pure function of the current screen and one event. It returns the
-/// next screen plus the effects the caller applies, so the transition is testable without Rune.
-pub fn tab_transition(screen: Screen, event: TabEvent) -> (Screen, Vec<TabEffect>) {
-    match event {
-        TabEvent::Select(next) if next != screen => (next, vec![TabEffect::Show(next)]),
-        TabEvent::Select(_) => (screen, Vec::new()),
-    }
-}
-
-/// Applies a tab selection through [`tab_transition`] and its effects. The bottom bar's press
-/// handlers call this; the reducer stays pure.
-pub(crate) fn select_tab(s: &mut State, next: Screen) {
-    let (mut screen, effects) = tab_transition(s.screen, TabEvent::Select(next));
-    for effect in effects {
-        match effect {
-            TabEffect::Show(shown) => screen = shown,
-        }
-    }
-    s.screen = screen;
-}
-
 pub struct State {
     /// The service's last word. `Default` is the detached view.
     session: SessionSnapshot,
@@ -154,6 +115,8 @@ pub struct State {
     pub(crate) settings_draft: settings::SettingsDraft,
     /// The last target held in each mode, so switching back restores it.
     pub(crate) target_memory: TargetMemory,
+    /// The Workouts page tab, the editor draft and the last import error.
+    pub(crate) workouts: workouts::WorkoutsState,
     /// The live connection, when one is up.
     link: Option<Transport>,
     /// Rune's waker, so the reader thread can request a frame.
@@ -185,6 +148,7 @@ impl Default for State {
             scanning: false,
             settings_draft: settings::SettingsDraft::default(),
             target_memory: TargetMemory::default(),
+            workouts: workouts::WorkoutsState::default(),
             link: None,
             waker: None,
             addr: transport::SERVICE_ADDR,
@@ -501,9 +465,25 @@ impl State {
             // A closed lap reaches the wire now; the Home lap counters that read it
             // land with the advanced-metrics UI ticket.
             ServiceEventBody::Lap(_) => {}
-            // A trainer refusal is shown by the control ticket; keep the view
-            // compiling against the additive wire event.
-            ServiceEventBody::Error { .. } => {}
+            // The whole library, so a selection or an import never half-updates the list.
+            ServiceEventBody::Workouts(workouts) => {
+                self.session.workouts = workouts;
+                self.workouts.error = None;
+                if self.workouts.editor.status.as_deref() == Some("SAVING") {
+                    self.workouts.editor.status = Some("SAVED".to_owned());
+                }
+            }
+            // The interval clock travels whole with the active plan.
+            ServiceEventBody::WorkoutTimeline(timeline) => self.session.timeline = Some(timeline),
+            // A trainer or workout refusal is shown on the screen that asked. The
+            // control ticket adds its own banner; the Workouts page keeps the reason
+            // next to the library.
+            ServiceEventBody::Error { message } => {
+                if self.workouts.editor.status.as_deref() == Some("SAVING") {
+                    self.workouts.editor.status = Some(message.clone());
+                }
+                self.workouts.error = Some(message);
+            }
         }
     }
 }
@@ -558,6 +538,8 @@ pub const SCENES: &[Scene] = &[
     ("home", home_scene),
     ("settings", settings_scene),
     ("workouts", workouts_scene),
+    ("workouts_empty", workouts_empty_scene),
+    ("editor", editor_scene),
     ("attached", attached),
     ("paused", paused),
     ("finished", finished),
@@ -587,7 +569,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 
 mod scenes;
 pub use scenes::{
-    attached, clock, desynced, finished, home_scene, paused, settings_scene, workouts_scene,
+    attached, clock, desynced, editor_scene, finished, home_scene, paused, settings_scene,
+    workouts_empty_scene, workouts_scene,
 };
 
 #[cfg(test)]

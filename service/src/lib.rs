@@ -19,6 +19,7 @@ pub mod stats;
 pub mod sync;
 mod target;
 pub mod timer;
+pub mod workout;
 
 pub use session::{
     invariants_hold, transition, ControlMode, Effect, Event, Session, WatchStatus, WorkoutStatus,

@@ -22,12 +22,27 @@ const ZONES: [Color; 7] = [
 ];
 
 /// A bottom-aligned bar chart at `width` points. `height_scale` shrinks the live home
-/// heights for the smaller list chart; `progress` draws the 1 pt interval playhead.
-pub fn chart(width: f32, height_scale: f32, progress: bool) -> El {
+/// heights for a smaller card. `playhead` is the fraction of the workout that has
+/// elapsed, so the marker follows the current interval instead of a fixed origin.
+pub fn chart(width: f32, height_scale: f32, playhead: Option<f64>) -> El {
     let k = width / BASE_WIDTH;
     let mut bars = row().w_full().h_full().items_end();
-    if progress {
-        bars = bars.child(el().absolute(0.0, 0.0).w(1.0).h_full().fill(ZONE_ORANGE));
+    if let Some(progress) = playhead {
+        let x = (progress.clamp(0.0, 1.0) as f32 * width).clamp(0.0, width);
+        bars = bars
+            .child(
+                el().absolute(0.0, 0.0)
+                    .w(x)
+                    .h_full()
+                    .fill(YELLOW.alpha(0.06)),
+            )
+            .child(
+                el().key("chart-playhead")
+                    .absolute((x - 0.5).max(0.0), 0.0)
+                    .w(1.0)
+                    .h_full()
+                    .fill(ZONE_ORANGE),
+            );
     }
     for (w, h, zone) in CHART_BARS {
         bars = bars.child(

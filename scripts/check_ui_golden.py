@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Render each UI scene headlessly and diff its element tree against a golden.
 
-Six scenes are covered: the three screens plus attached, paused and desynced, so
-the connection states are asserted as well as the layouts. A golden tree is the
-full Rune --tree dump committed under ui/snapshots/. The check asserts that a
-screen still draws the same structure, labels, keys and non-geometry styling.
+Nine scenes are covered: the three screens, the empty library and the editor,
+plus attached, paused, desynced and finished, so the connection states and the
+workout surface are asserted as well as the layouts. A golden tree is the full
+Rune --tree dump committed under ui/snapshots/. The check asserts that a screen
+still draws the same structure, labels, keys and non-geometry styling.
 Two kinds of field are ignored on both sides:
 
   * geometry (rect, bounds) moves whenever the viewport or a measured run does
@@ -41,6 +42,8 @@ SCREENS = (
     "home",
     "settings",
     "workouts",
+    "workouts_empty",
+    "editor",
     "attached",
     "paused",
     "desynced",
@@ -50,13 +53,18 @@ SCREENS = (
 # Accessible names each scene must expose, and names it must not. The golden diff already
 # catches a changed label; these make the action controls' presence explicit.
 PRESENT = {
-    "attached": ("Pause", "Stop ride"),
+    "workouts": ("Dijon", "IMPORT", "Start workout", "Edit workout"),
+    "workouts_empty": ("NO WORKOUTS", "Import a ZWO file"),
+    "editor": ("Save workout", "Add interval", "New workout"),
+    "attached": ("Pause", "Stop ride", "Previous interval", "Mark lap"),
     "paused": ("Resume", "Stop ride"),
     "finished": ("Start", "Save FIT"),
     "desynced": ("OUT OF SYNC", "Retry connection"),
 }
 ABSENT = {
     "home": ("Stop ride", "Save FIT"),
+    "workouts": ("NO WORKOUTS",),
+    "workouts_empty": ("Dijon",),
     "finished": ("Stop ride", "auuki-activity.fit", "/data/user"),
 }
 

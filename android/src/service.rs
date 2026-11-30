@@ -59,6 +59,7 @@ fn paths_from_env() -> Paths {
         state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
         fit: std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from),
         credentials: std::env::var_os("AUUKI_CREDENTIALS_DIR").map(PathBuf::from),
+        workouts: std::env::var_os("AUUKI_WORKOUTS_DIR").map(PathBuf::from),
     }
 }
 

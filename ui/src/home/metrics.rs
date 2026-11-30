@@ -82,6 +82,12 @@ pub(crate) fn interval_text(s: &State) -> String {
         .metrics
         .as_ref()
         .map(|m| clock(m.interval_s))
+        .or_else(|| {
+            s.session
+                .timeline
+                .as_ref()
+                .map(|timeline| clock(timeline.interval_elapsed_s))
+        })
         .unwrap_or_else(|| "--".to_owned())
 }
 

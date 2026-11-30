@@ -36,6 +36,7 @@ mod publish;
 mod ride;
 mod runner;
 mod sync_wire;
+mod workout;
 
 pub use runner::{run_core, run_core_with, run_core_with_radio, run_core_with_sync};
 
@@ -50,6 +51,9 @@ pub struct Paths {
     /// Protected credential directory. `None` runs the core with no cloud sync, which is
     /// what unit tests and a build without a Strava app want.
     pub credentials: Option<PathBuf>,
+    /// Directory holding the `.zwo` workout library. `None` runs with an empty
+    /// library, so a test with no files has an honest empty state.
+    pub workouts: Option<PathBuf>,
 }
 
 /// Everything that can reach the core, from any thread.
@@ -158,6 +162,10 @@ struct Core {
     /// Moving seconds at which the current interval and lap began.
     interval_started_s: f64,
     lap_started_s: f64,
+    /// The workout files and the selected plan.
+    workouts: crate::workout::Library,
+    /// The interval clock of the selected workout while it is being ridden.
+    timeline: Option<crate::workout::Timeline>,
 }
 
 /// An open recording plus the clock its samples are stamped with.
@@ -222,6 +230,8 @@ impl Core {
             laps: Vec::new(),
             interval_started_s: 0.0,
             lap_started_s: 0.0,
+            workouts: crate::workout::Library::load(paths.workouts),
+            timeline: None,
         }
     }
 
@@ -317,6 +327,9 @@ impl Core {
             let at = ride.at(tick);
             ride.recorder.tick(at, sample);
         }
+        // The workout clock follows the same started second the recorder wrote, so
+        // its interval boundary and the FIT record share one clock.
+        self.advance_workout();
         let elapsed_s = self.elapsed_s;
         self.publish(ServiceEventBody::Tick { elapsed_s });
         // The statistics are 1 Hz values; publish the coherent sample after the
@@ -339,6 +352,14 @@ impl Core {
                 if self.sync_state != SyncSnapshot::default() {
                     let sync = self.sync_state.clone();
                     self.publish(ServiceEventBody::Sync(sync));
+                }
+                // The snapshot already carries the library; the explicit event keeps
+                // the "published on attach" contract and lets a client that missed the
+                // snapshot rebuild the list without a resync. An empty library needs no
+                // second frame, so an attach stays one snapshot for a rider with no files.
+                let workouts = self.workouts.wire();
+                if !workouts.workouts.is_empty() {
+                    self.publish(ServiceEventBody::Workouts(workouts));
                 }
             }
             Command::Detach => self.set_attached(id, false),
@@ -384,6 +405,7 @@ impl Core {
                     self.elapsed_s = 0.0;
                     self.interval_started_s = 0.0;
                     self.lap_started_s = 0.0;
+                    self.timeline = None;
                     if let Some(mut metrics) = self.metrics {
                         self.decorate(&mut metrics);
                         self.metrics = Some(metrics);
@@ -392,9 +414,14 @@ impl Core {
                     self.publish(ServiceEventBody::Snapshot(snapshot));
                 }
             }
-            SessionCommand::StartWorkout => self.step(Event::UiWorkoutStart),
-            SessionCommand::FinishWorkout => self.step(Event::WorkoutDone),
+            SessionCommand::StartWorkout => self.start_workout(),
+            SessionCommand::FinishWorkout => self.finish_workout(),
             SessionCommand::Lap => self.mark_lap(),
+            SessionCommand::PreviousInterval => self.previous_interval(),
+            SessionCommand::NextInterval => self.next_interval(),
+            SessionCommand::SelectWorkout { id } => self.select_workout(&id),
+            SessionCommand::LoadWorkout { name, contents } => self.load_workout(&name, &contents),
+            SessionCommand::SaveWorkout(draft) => self.save_workout(&draft),
             // Device commands are hardware, not session state: the core records the
             // intent and the trainer thread does the work.
             SessionCommand::ConnectDevice => self.connect(RadioRequest::ConnectFirst),
@@ -542,6 +569,7 @@ impl Core {
             ride.recorder.apply(fit::Effect::Lap(at));
         }
         self.close_lap(true);
+        self.publish_timeline();
     }
 
     /// Encode the finished activity and land it atomically, like persist().
