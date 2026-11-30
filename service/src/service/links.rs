@@ -43,6 +43,16 @@ impl Core {
         self.refresh_metrics();
     }
 
+    /// The R-R intervals the heart-rate link last reported, in seconds.
+    /// The next recorded sample writes them, the way the PWA's `db.rrInterval`
+    /// did: the series is the strap's latest report, not an accumulator.
+    pub(super) fn rr_interval_s(&self) -> Vec<f64> {
+        match self.readings.get(&auuki_protocol::DeviceRole::HeartRate) {
+            Some(SensorReading::HeartRate { rr_interval_s, .. }) => rr_interval_s.clone(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Rebuild the live sample from what actually reported. Values no sensor owns
     /// (distance, slope) carry over from the previous sample.
     fn refresh_metrics(&mut self) {

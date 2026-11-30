@@ -14,7 +14,13 @@ use crate::session::{WatchStatus, WorkoutStatus};
 /// agrees with what auto-pause counted. Cadence, heart rate, speed and distance come
 /// from the merged metrics sample, which carries them once a sensor reports them; a
 /// metric no sensor reported stays None, which `Sample` treats as absent, not zero.
-pub(crate) fn sample(session: &Session, metrics: Option<Metrics>) -> fit::Sample {
+/// `rr_interval_s` is the strap's last R-R series in seconds, which becomes the
+/// record's hrv message.
+pub(crate) fn sample(
+    session: &Session,
+    metrics: Option<Metrics>,
+    rr_interval_s: &[f64],
+) -> fit::Sample {
     let metrics = metrics.unwrap_or_default();
     fit::Sample {
         power: session.power.clamp(0, i32::from(u16::MAX)) as u16,
@@ -25,8 +31,19 @@ pub(crate) fn sample(session: &Session, metrics: Option<Metrics>) -> fit::Sample
         // FIT record fields are metres per second and metres.
         speed: metrics.speed_kph.map(|kph| kph / 3.6),
         distance: metrics.distance_km.map(|km| km * 1000.0),
+        hrv: rr_interval_s.iter().filter_map(|s| rr_millis(*s)).collect(),
         ..fit::Sample::default()
     }
+}
+
+/// R-R seconds as the FIT hrv field's whole milliseconds.
+///
+/// A value outside the field is not an interval a heart produced, so it is left
+/// out instead of clamped into a number that would look measured. 0xFFFF is the
+/// profile's invalid sentinel and is never written as a real value.
+fn rr_millis(seconds: f64) -> Option<u16> {
+    let millis = (seconds * 1000.0).round();
+    (millis.is_finite() && millis > 0.0 && millis < f64::from(u16::MAX)).then_some(millis as u16)
 }
 
 /// The recording effect a session effect means, given the watch status on
@@ -96,5 +113,29 @@ pub(crate) fn load_session(path: &Path) -> Session {
             eprintln!("restore {}: {error}; starting fresh", path.display());
             Session::new()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The three intervals of the HRS golden frame in `hrs`, in seconds.
+    fn rr_interval_s() -> [f64; 3] {
+        [882.0 / 1024.0, 906.0 / 1024.0, 1173.0 / 1024.0]
+    }
+
+    #[test]
+    fn rr_intervals_become_the_fit_hrv_milliseconds() {
+        let sample = sample(&Session::new(), None, &rr_interval_s());
+
+        assert_eq!(sample.hrv, vec![861, 885, 1146]);
+    }
+
+    #[test]
+    fn an_unusable_rr_interval_is_left_out_of_the_hrv_field() {
+        let sample = sample(&Session::new(), None, &[f64::NAN, -0.5, 0.0]);
+
+        assert!(sample.hrv.is_empty());
     }
 }
