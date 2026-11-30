@@ -99,7 +99,8 @@ The sync shell from #11 now runs inside the real service and is reachable from t
 - auuki-protocol carries ServiceEventBody::Sync(SyncSnapshot) and Command::Sync with connect,
   disconnect and the Strava redirect. The UI stores the snapshot and the Settings screen
   shows both services and sends the matching command.
-- auuki-service starts a sync worker when AUUKI_CREDENTIALS_DIR is set. The worker owns
+- auuki-service always starts a sync worker, with credentials under AUUKI_CREDENTIALS_DIR
+  or the per-user data directory. The worker owns
   SyncShell<TlsTransport, FileCredentialStore, SystemBrowser, ThreadSleeper>, restores stored
   bundles at startup and reports every state change to the core, which broadcasts it. The
   core never does sync I/O; upload polling and backoff sleep on the worker.
@@ -116,7 +117,7 @@ Configuration:
 
 | Variable | Meaning |
 |---|---|
-| AUUKI_CREDENTIALS_DIR | Enables sync; protected credential directory. Android uses filesDir/credentials. |
+| AUUKI_CREDENTIALS_DIR | Protected credential directory. Defaults to $XDG_DATA_HOME/auuki/credentials (or ~/.local/share/auuki/credentials). Android uses filesDir/credentials. |
 | AUUKI_STRAVA_CLIENT_ID / AUUKI_STRAVA_CLIENT_SECRET | Strava app registration. Both are required for Strava. |
 | AUUKI_STRAVA_REDIRECT_URI | Overrides the loopback redirect. Must match the Strava app registration exactly. |
 | AUUKI_OAUTH_PORT | Loopback callback port (default 41874). |
