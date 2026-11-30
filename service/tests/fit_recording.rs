@@ -235,3 +235,76 @@ fn heart_rate_rr_intervals_are_written_to_the_hrv_record() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A controller lap command closes a lap in the open recording, exactly as the
+/// stop does at the end.
+#[test]
+fn a_lap_command_splits_the_recording() {
+    let dir = scratch_dir("lap");
+    let path = dir.join("lap.fit");
+
+    let (inbox, core) = mpsc::sync_channel(0);
+    let core_path = path.clone();
+    thread::spawn(move || {
+        run_core_with(
+            core,
+            Paths {
+                state: None,
+                fit: Some(core_path),
+            },
+            None,
+        )
+    });
+
+    let (tx, _events) = mpsc::channel::<UiEvent>();
+    inbox
+        .send(CoreMsg::Connected {
+            id: 1,
+            tx,
+            attached: Arc::new(AtomicBool::new(false)),
+        })
+        .expect("connect");
+    let command = |session: SessionCommand| CoreMsg::Client {
+        id: 1,
+        command: Command::SendCommand(session),
+    };
+
+    inbox
+        .send(CoreMsg::Client {
+            id: 1,
+            command: Command::Attach,
+        })
+        .expect("attach");
+    inbox
+        .send(command(SessionCommand::StartRecording))
+        .expect("start");
+    inbox.send(CoreMsg::PowerSample(200)).expect("power");
+    inbox.send(CoreMsg::Tick { tick: 1 }).expect("tick");
+    inbox
+        .send(command(SessionCommand::Lap))
+        .expect("controller lap");
+    inbox.send(CoreMsg::Tick { tick: 2 }).expect("tick");
+    inbox
+        .send(command(SessionCommand::StopRecording))
+        .expect("stop");
+    inbox.send(CoreMsg::Tick { tick: 3 }).expect("barrier");
+
+    let bytes = std::fs::read(&path).expect("the core wrote the activity");
+    auuki_fit::verify(&bytes).expect("header crc, data size and file crc are valid");
+    let file = decode(&bytes).expect("the file decodes");
+    assert_eq!(
+        file.count(GLOBAL_LAP),
+        2,
+        "the explicit lap plus the stop's closing lap"
+    );
+    assert_eq!(
+        file.records
+            .iter()
+            .filter(|record| record.global == GLOBAL_RECORD)
+            .count(),
+        2,
+        "one record per tick"
+    );
+
+    std::fs::remove_dir_all(&dir).ok();
+}

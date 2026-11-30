@@ -4,6 +4,7 @@
 //! and the typed RPC surface the UI attaches to. It has no UI dependency.
 
 pub mod auth;
+mod controls;
 pub mod metrics;
 pub mod net;
 pub mod radio;

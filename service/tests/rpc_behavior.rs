@@ -130,6 +130,7 @@ fn a_published_metrics_sample_reaches_clients_and_the_next_snapshot() {
         distance_km: Some(7.51),
         slope_pct: Some(3.5),
         elapsed_s: 0.0,
+        ..Metrics::default()
     };
 
     harness

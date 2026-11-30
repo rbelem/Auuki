@@ -20,7 +20,7 @@ What a device is for, inferred from the services it advertises — never from it
 
 ## Role link
 
-A live, read-only connection to one device for one role. Each role link is independent and carries exactly one measurement stream. A role link is not retried when it drops: the rider is told and decides what to do.
+A live, read-only connection to one device for one role. Each role link is independent and carries exactly one input stream: a measurement, or button reports when the role is a controller. A role link is not retried when it drops: the rider is told and decides what to do.
 
 ## Trainer channel
 

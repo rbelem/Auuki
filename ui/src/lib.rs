@@ -482,6 +482,7 @@ pub fn attached(s: &mut State) {
                 distance_km: Some(13.78),
                 slope_pct: Some(2.1),
                 elapsed_s: 754.0,
+                ..Metrics::default()
             }),
         }),
     });

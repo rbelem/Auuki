@@ -61,6 +61,28 @@ pub fn resolve(readings: &[SensorReading]) -> Metrics {
             SensorReading::HeartRate { bpm, .. } => Some(*bpm),
             _ => None,
         }),
+        // A Moxy and a CORE strap each own one role, so no priority list is needed.
+        smo2_percent: pick(readings, &[BleRole::SmO2], |r| match r {
+            SensorReading::SmO2 {
+                current_percent, ..
+            } => Some(*current_percent),
+            _ => None,
+        }),
+        total_hemoglobin_gdl: pick(readings, &[BleRole::SmO2], |r| match r {
+            SensorReading::SmO2 {
+                total_hemoglobin_gdl,
+                ..
+            } => Some(*total_hemoglobin_gdl),
+            _ => None,
+        }),
+        core_temp_c: pick(readings, &[BleRole::CoreTemp], |r| match r {
+            SensorReading::CoreTemp { core_c, .. } => Some(*core_c),
+            _ => None,
+        }),
+        skin_temp_c: pick(readings, &[BleRole::CoreTemp], |r| match r {
+            SensorReading::CoreTemp { skin_c, .. } => *skin_c,
+            _ => None,
+        }),
         ..Metrics::default()
     }
 }
@@ -216,5 +238,42 @@ mod tests {
             metrics.power_watts, None,
             "a strap remains a role, not a power source"
         );
+    }
+
+    #[test]
+    fn a_moxy_reading_projects_smo2_and_total_hemoglobin() {
+        let reading = SensorReading::SmO2 {
+            sensor_count: 1739,
+            current_percent: 53.3,
+            previous_percent: 53.4,
+            total_hemoglobin_gdl: 12.16,
+        };
+        let metrics = resolve(&[reading]);
+        assert_eq!(metrics.smo2_percent, Some(53.3));
+        assert_eq!(metrics.total_hemoglobin_gdl, Some(12.16));
+        assert_eq!(metrics.power_watts, None);
+    }
+
+    #[test]
+    fn a_core_temperature_reading_projects_core_and_skin() {
+        let reading = SensorReading::CoreTemp {
+            core_c: 38.12,
+            skin_c: Some(38.47),
+        };
+        let metrics = resolve(&[reading]);
+        assert_eq!(metrics.core_temp_c, Some(38.12));
+        assert_eq!(metrics.skin_temp_c, Some(38.47));
+        assert_eq!(metrics.heart_rate_bpm, None);
+    }
+
+    #[test]
+    fn a_core_temperature_reading_without_skin_leaves_skin_absent() {
+        let reading = SensorReading::CoreTemp {
+            core_c: 38.12,
+            skin_c: None,
+        };
+        let metrics = resolve(&[reading]);
+        assert_eq!(metrics.core_temp_c, Some(38.12));
+        assert_eq!(metrics.skin_temp_c, None);
     }
 }

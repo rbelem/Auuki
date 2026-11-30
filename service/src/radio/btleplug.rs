@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use auuki_ble::radio::{BtleplugTrainer, TrainerRadio};
 use auuki_ble::{
-    DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, PowerSample, SensorReading, SourceError,
+    DeviceInfo as BleDeviceInfo, DeviceRole as BleRole, LinkEvent, PowerSample, SourceError,
     TrainerControl,
 };
 
@@ -81,8 +81,8 @@ impl SensorLink for PlatformSensors {
         self.0.connect(id, role_to_ble(role), timeout)
     }
 
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError> {
-        self.0.poll_samples(wait)
+    fn poll_events(&mut self, wait: Duration) -> Result<Vec<LinkEvent>, SourceError> {
+        self.0.poll_events(wait)
     }
 
     fn close(&mut self, id: &str) {

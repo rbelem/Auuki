@@ -44,13 +44,17 @@
 //! - Web Bluetooth: not needed for the native service. The PWA keeps its own
 //!   Web Bluetooth stack until cutover.
 
+pub mod core_temp;
 pub mod cps;
 pub mod cscs;
 pub mod device;
 pub mod fec;
 pub mod ftms;
 pub mod hrs;
+pub mod moxy;
+pub mod open_bike_control;
 pub mod profile;
+pub mod race_controller;
 pub mod source;
 pub mod target;
 pub mod uuids;
@@ -64,14 +68,16 @@ pub mod sensor_radio;
 mod reader;
 
 pub use device::{transition, DeviceEvent, DeviceState, Effect, LinkError};
+pub use open_bike_control::{ButtonAction, ButtonKind, ButtonMessage, ButtonState};
 pub use profile::{
     infer_role, plan_services, ControlService, ServiceKind, ServiceProfile, SetupPlan,
 };
+pub use race_controller::RaceControllerMessage;
 #[cfg(feature = "radio")]
 pub use sensor_radio::SensorRadio;
 pub use source::{
-    pump_samples, DeviceInfo, DeviceRole, PowerSample, PowerSampler, PowerSource, SensorReading,
-    SimulatedPowerSource, SourceError, TrainerControl,
+    pump_samples, ControlMessage, DeviceInfo, DeviceRole, LinkEvent, PowerSample, PowerSampler,
+    PowerSource, SensorReading, SimulatedPowerSource, SourceError, TrainerControl,
 };
 pub use target::{encode_target, request_control, SimulationParameters, TrainerTarget};
 

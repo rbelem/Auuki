@@ -6,6 +6,8 @@
 //! metric merge consumes. Separated from the session so a link bug and a reducer bug
 //! cannot hide in the same file.
 
+use auuki_ble::ControlMessage;
+
 use crate::metrics::{remove_slot, resolve, update_slot, SensorReading};
 use crate::radio::{role_from_ble, RadioRequest};
 use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody};
@@ -41,6 +43,17 @@ impl Core {
     pub(super) fn sensor_sample(&mut self, reading: SensorReading) {
         self.readings.insert(role_from_ble(reading.role()), reading);
         self.refresh_metrics();
+    }
+
+    /// Turn controller input into session commands against the core's current
+    /// target and watch status. A controller role never touches metrics: its
+    /// readings are commands by design.
+    pub(super) fn sensor_control(&mut self, control: ControlMessage) {
+        let commands =
+            crate::controls::commands(&control, self.control.target, self.session.watch_status);
+        for command in commands {
+            self.apply(command);
+        }
     }
 
     /// The R-R intervals the heart-rate link last reported, in seconds.
