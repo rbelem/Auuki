@@ -22,4 +22,12 @@ $QUINT run formalism/service_split.qnt --main=service_split --step=uiStep \
   --invariants=uiStepDoesNotMutateService \
   --max-steps=20 --max-samples=500 --verbosity=1
 
+echo "== sync.qnt: typecheck =="
+$QUINT typecheck formalism/sync.qnt
+
+echo "== sync.qnt: auth/upload/queue invariants =="
+$QUINT run formalism/sync.qnt --main=sync --step=step \
+  --invariants=uploadNeedsConnection disconnectedNotLoading loadingMatchesQueue queuedBounds sentNeverAhead \
+  --max-steps=20 --max-samples=1000 --verbosity=1
+
 echo "ALL FORMAL CHECKS PASSED"

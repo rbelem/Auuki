@@ -1,0 +1,24 @@
+[
+  {
+    "id": "i123456",
+    "name": "Threshold 2x20",
+    "type": "Ride",
+    "start_date_local": "2026-11-29T07:15:00",
+    "distance": 41234.5,
+    "moving_time": 3600,
+    "elapsed_time": 3720,
+    "average_heartrate": 152.4,
+    "max_heartrate": 181
+  },
+  {
+    "id": "i123457",
+    "name": "Recovery spin",
+    "type": "Ride",
+    "start_date_local": "2026-11-28T18:00:00",
+    "distance": 20100.0,
+    "moving_time": 2400,
+    "elapsed_time": 2500,
+    "average_heartrate": 118.0,
+    "max_heartrate": 132
+  }
+]
