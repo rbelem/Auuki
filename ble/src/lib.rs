@@ -45,6 +45,7 @@
 //!   Web Bluetooth stack until cutover.
 
 pub mod cps;
+pub mod cscs;
 pub mod device;
 pub mod fec;
 pub mod ftms;

@@ -33,6 +33,8 @@ fn beats(bpm: u16) -> PowerSample {
 /// One scripted link. An exhausted script is a quiet link, not a dropout.
 struct Scripted {
     polls: Vec<PowerSample>,
+    role: DeviceRole,
+    name: String,
     closes: Arc<AtomicUsize>,
     closed: bool,
 }
@@ -45,8 +47,8 @@ impl SensorLink for Scripted {
         _timeout: Duration,
     ) -> Result<String, SourceError> {
         assert_eq!(id, ID, "the worker connects to the id the core chose");
-        assert_eq!(role, DeviceRole::HeartRate);
-        Ok(NAME.to_string())
+        assert_eq!(role, self.role);
+        Ok(self.name.clone())
     }
 
     fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError> {
@@ -75,12 +77,22 @@ struct Harness {
 }
 
 impl Harness {
-    fn start(closes: Arc<AtomicUsize>) -> Self {
+    fn start(
+        closes: Arc<AtomicUsize>,
+        role: DeviceRole,
+        name: &str,
+        polls: Vec<PowerSample>,
+    ) -> Self {
+        let name = name.to_owned();
         let (inbox, core) = mpsc::sync_channel(64);
         let sensors = spawn_sensor_radio(
             Box::new(move || -> Result<Box<dyn SensorLink>, SourceError> {
+                let polls = polls.clone();
+                let name = name.clone();
                 Ok(Box::new(Scripted {
-                    polls: vec![beats(142)],
+                    polls,
+                    role,
+                    name,
                     closes: closes.clone(),
                     closed: false,
                 }))
@@ -152,7 +164,12 @@ impl Harness {
 #[test]
 fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
     let closes = Arc::new(AtomicUsize::new(0));
-    let mut harness = Harness::start(closes.clone());
+    let mut harness = Harness::start(
+        closes.clone(),
+        DeviceRole::HeartRate,
+        NAME,
+        vec![beats(142)],
+    );
 
     harness.send(SessionCommand::ConnectDeviceWithRole {
         id: ID.to_string(),
@@ -216,4 +233,33 @@ fn a_heart_rate_strap_reaches_the_metrics_and_the_snapshot() {
         "a disconnected strap keeps no stale beats"
     );
     assert_eq!(closes.load(Ordering::SeqCst), 1, "the link was closed once");
+}
+#[test]
+fn a_speed_cadence_link_reaches_cadence_and_speed_tiles() {
+    let closes = Arc::new(AtomicUsize::new(0));
+    let sample = PowerSample {
+        cadence_rpm: Some(82.0),
+        speed_kph: Some(30.31),
+        ..PowerSample::default()
+    };
+    let mut harness = Harness::start(
+        closes.clone(),
+        DeviceRole::SpeedCadence,
+        "Wahoo CADENCE",
+        vec![sample],
+    );
+
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::SpeedCadence,
+    });
+
+    let _ = harness.next().body;
+    let _ = harness.next().body;
+    let ServiceEventBody::Metrics(metrics) = harness.next().body else {
+        panic!("the speed sensor's first report becomes a metric");
+    };
+    assert_eq!(metrics.cadence_rpm, Some(82));
+    assert_eq!(metrics.speed_kph, Some(30.31));
+    assert_eq!(metrics.heart_rate_bpm, None);
 }

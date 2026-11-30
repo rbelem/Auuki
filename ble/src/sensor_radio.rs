@@ -42,6 +42,7 @@ struct SensorLink {
     peripheral: Peripheral,
     measurement: Characteristic,
     notifications: Pin<Box<dyn Stream<Item = ValueNotification> + Send>>,
+    derived: crate::cscs::CadenceSpeed,
 }
 
 impl SensorRadio {
@@ -127,6 +128,7 @@ impl SensorRadio {
                 peripheral,
                 measurement,
                 notifications,
+                derived: crate::cscs::CadenceSpeed::default(),
             },
         );
         Ok(name)
@@ -172,10 +174,12 @@ impl SensorRadio {
             match notification {
                 None => ended.push(id),
                 Some(notification) => {
-                    if let Some(link) = links.get(&id) {
-                        if let Some(sample) =
-                            decode(link.measurement.uuid.as_u128(), &notification.value)?
-                        {
+                    if let Some(link) = links.get_mut(&id) {
+                        if let Some(sample) = decode(
+                            link.measurement.uuid.as_u128(),
+                            &notification.value,
+                            &mut link.derived,
+                        )? {
                             samples.push(sample);
                         }
                     }
@@ -223,6 +227,7 @@ impl SensorRadio {
 fn measurement_characteristic(role: DeviceRole) -> Option<GattCharacteristic> {
     match role {
         DeviceRole::HeartRate => Some(GattCharacteristic::HeartRateMeasurement),
+        DeviceRole::SpeedCadence => Some(GattCharacteristic::SpeedCadenceMeasurement),
         _ => None,
     }
 }
@@ -231,11 +236,24 @@ fn measurement_characteristic(role: DeviceRole) -> Option<GattCharacteristic> {
 ///
 /// Only 0x2A37 has a decoder here. Anything else yields `Ok(None)`: the link is
 /// live, the value is simply not an input the session can use yet.
-fn decode(characteristic: u128, value: &[u8]) -> Result<Option<PowerSample>, SourceError> {
-    if characteristic != crate::uuids::HEART_RATE_MEASUREMENT {
-        return Ok(None);
+fn decode(
+    characteristic: u128,
+    value: &[u8],
+    derived: &mut crate::cscs::CadenceSpeed,
+) -> Result<Option<PowerSample>, SourceError> {
+    if characteristic == crate::uuids::HEART_RATE_MEASUREMENT {
+        return Ok(Some(PowerSample::from(crate::hrs::decode(value)?)));
     }
-    Ok(Some(PowerSample::from(crate::hrs::decode(value)?)))
+    if characteristic == crate::uuids::SPEED_CADENCE_MEASUREMENT {
+        let measurement = crate::cscs::decode(value)?;
+        let (cadence_rpm, speed_kph) = derived.observe(&measurement);
+        return Ok(Some(PowerSample {
+            cadence_rpm: Some(cadence_rpm),
+            speed_kph: Some(speed_kph),
+            ..PowerSample::default()
+        }));
+    }
+    Ok(None)
 }
 
 #[cfg(test)]
@@ -245,16 +263,45 @@ mod tests {
     #[test]
     fn a_heart_rate_notification_becomes_a_sample_with_only_beats() {
         // flags 0x00, uint8 heart rate 81, as the HRS golden frame in `hrs`.
-        let sample = decode(crate::uuids::HEART_RATE_MEASUREMENT, &[0x00, 81])
-            .expect("frame decodes")
-            .expect("a heart rate frame yields a sample");
+        let sample = decode(
+            crate::uuids::HEART_RATE_MEASUREMENT,
+            &[0x00, 81],
+            &mut Default::default(),
+        )
+        .expect("frame decodes")
+        .expect("a heart rate frame yields a sample");
         assert_eq!(sample.heart_rate_bpm, Some(81));
     }
 
     #[test]
+    fn a_speed_cadence_notification_yields_cadence_and_speed() {
+        let mut derived = crate::cscs::CadenceSpeed::default();
+        let first = decode(
+            crate::uuids::SPEED_CADENCE_MEASUREMENT,
+            &[0x03, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            &mut derived,
+        )
+        .expect("frame decodes")
+        .expect("a CSC frame yields a sample");
+        assert_eq!(first.cadence_rpm, Some(0.0));
+        let second = decode(
+            crate::uuids::SPEED_CADENCE_MEASUREMENT,
+            &[0x03, 40, 0, 0, 0, 0x00, 0x50, 10, 0, 0x00, 0x28],
+            &mut derived,
+        )
+        .expect("frame decodes")
+        .expect("a CSC frame yields a sample");
+        assert_eq!(second.cadence_rpm, Some(60.0));
+        assert_eq!(second.speed_kph, Some(30.31));
+    }
+    #[test]
     fn a_frame_on_a_characteristic_without_a_codec_yields_no_sample() {
         assert_eq!(
-            decode(crate::uuids::SMO2_SENSOR_DATA, &[0x01, 0x02]),
+            decode(
+                crate::uuids::SMO2_SENSOR_DATA,
+                &[0x01, 0x02],
+                &mut Default::default()
+            ),
             Ok(None)
         );
     }
@@ -262,11 +309,22 @@ mod tests {
     #[test]
     fn a_truncated_heart_rate_frame_is_a_protocol_error_not_a_sample() {
         assert!(matches!(
-            decode(crate::uuids::HEART_RATE_MEASUREMENT, &[0x01]),
+            decode(
+                crate::uuids::HEART_RATE_MEASUREMENT,
+                &[0x01],
+                &mut Default::default()
+            ),
             Err(SourceError::Protocol(_))
         ));
     }
 
+    #[test]
+    fn a_speed_cadence_role_subscribes_to_the_measurement_characteristic() {
+        assert_eq!(
+            measurement_characteristic(DeviceRole::SpeedCadence),
+            Some(GattCharacteristic::SpeedCadenceMeasurement)
+        );
+    }
     #[test]
     fn an_unsupported_role_never_connects() {
         let mut radio = SensorRadio::new().expect("a runtime needs no adapter");
