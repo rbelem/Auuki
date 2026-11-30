@@ -15,7 +15,7 @@ use std::sync::mpsc::{self, Receiver, Sender, SyncSender, TryRecvError};
 use std::thread;
 use std::time::Duration;
 
-use auuki_ble::{PowerSample, SourceError};
+use auuki_ble::{SensorReading, SourceError};
 use auuki_protocol::DeviceRole;
 
 use super::{RadioConfig, RadioRequest};
@@ -31,8 +31,8 @@ pub trait SensorLink: Send {
         role: DeviceRole,
         timeout: Duration,
     ) -> Result<String, SourceError>;
-    /// One sample per link that notified within `wait`.
-    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError>;
+    /// One reading per link that notified within `wait`.
+    fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError>;
     /// Drop the link with `id`.
     fn close(&mut self, id: &str);
 }
@@ -178,13 +178,9 @@ impl Worker {
             }
 
             match self.radio.poll_samples(self.config.poll_wait) {
-                Ok(samples) => {
-                    for sample in samples {
-                        let message = CoreMsg::SensorSample {
-                            role: self.role,
-                            sample,
-                        };
-                        if self.inbox.send(message).is_err() {
+                Ok(readings) => {
+                    for reading in readings {
+                        if self.inbox.send(CoreMsg::SensorSample(reading)).is_err() {
                             self.radio.close(&self.id);
                             return;
                         }

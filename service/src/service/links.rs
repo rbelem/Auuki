@@ -6,18 +6,15 @@
 //! metric merge consumes. Separated from the session so a link bug and a reducer bug
 //! cannot hide in the same file.
 
-use auuki_ble::PowerSample;
-
 use crate::metrics::{remove_slot, resolve, update_slot, SensorReading};
-use crate::radio::RadioRequest;
+use crate::radio::{role_from_ble, RadioRequest};
 use crate::rpc::{DeviceRole, DeviceSlot, DeviceStatus, ServiceEventBody};
 
 use super::Core;
 
 impl Core {
     /// A trainer tick is held as its own reading, so the metric merge sees the
-    /// trainer's power, and its heart rate and cadence when FTMS carries them. The
-    /// session reducer still owns auto-pause and auto-start.
+    /// trainer's power. The session reducer still owns auto-pause and auto-start.
     pub(super) fn trainer_power(&mut self, power: i32) {
         match self.readings.entry(DeviceRole::Controllable) {
             std::collections::hash_map::Entry::Occupied(mut entry) => {
@@ -37,33 +34,15 @@ impl Core {
         self.refresh_metrics();
     }
 
-    /// Record one role link's report. Only a role with a codec can produce a
-    /// reading; an unimplemented role is ignored rather than fabricated as a
-    /// trainer value. A missing measurement leaves the value absent so a silent
-    /// higher-priority link cannot hide a live lower-priority one.
-    pub(super) fn sensor_sample(&mut self, role: DeviceRole, sample: PowerSample) {
-        let reading = match role {
-            DeviceRole::HeartRate => sample.heart_rate_bpm.map(|bpm| SensorReading::HeartRate {
-                bpm: u32::from(bpm),
-                rr_interval_s: Vec::new(),
-            }),
-            DeviceRole::SpeedCadence => match (sample.cadence_rpm, sample.speed_kph) {
-                (Some(cadence_rpm), Some(speed_kph)) => Some(SensorReading::SpeedCadence {
-                    cadence_rpm: whole_rpm(cadence_rpm),
-                    speed_kph,
-                }),
-                _ => None,
-            },
-            DeviceRole::PowerMeter => Some(SensorReading::Power {
-                watts: i32::from(sample.watts),
-            }),
-            _ => None,
-        };
-        if let Some(reading) = reading {
-            self.readings.insert(role, reading);
-            self.refresh_metrics();
-        }
+    /// Record one role link's report. The reading is already tagged with the role
+    /// that produced it, so a role without a codec cannot reach this point. A
+    /// missing measurement stays absent, so a silent higher-priority link cannot
+    /// hide a live lower-priority one.
+    pub(super) fn sensor_sample(&mut self, reading: SensorReading) {
+        self.readings.insert(role_from_ble(reading.role()), reading);
+        self.refresh_metrics();
     }
+
     /// Rebuild the live sample from what actually reported. Values no sensor owns
     /// (distance, slope) carry over from the previous sample.
     fn refresh_metrics(&mut self) {
@@ -274,9 +253,4 @@ impl Core {
         }
         true
     }
-}
-
-/// Revolutions per minute arrive as a float; the wire type is whole rpm.
-fn whole_rpm(rpm: f64) -> u32 {
-    rpm.round().clamp(0.0, f64::from(u32::MAX)) as u32
 }

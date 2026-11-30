@@ -47,11 +47,12 @@ pub struct DeviceInfo {
     pub role: DeviceRole,
 }
 
-/// Exactly what the service needs from a device: power, and the optional
-/// companion metrics that share a frame.
+/// Exactly what the trainer channel needs: power, and the optional companion
+/// metrics that share an FTMS frame.
 ///
-/// `heart_rate_bpm` is how a heart rate strap reaches the service: its own link
-/// carries no power, so `watts` stays zero and only this field is set.
+/// A role link no longer flattens into this type: a heart-rate strap emits
+/// [`SensorReading::HeartRate`]. `heart_rate_bpm` stays for a trainer that
+/// carries beats in its own frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PowerSample {
     pub watts: i16,
@@ -60,13 +61,51 @@ pub struct PowerSample {
     pub heart_rate_bpm: Option<u16>,
 }
 
-impl From<crate::hrs::HeartRateMeasurement> for PowerSample {
-    /// A strap carries beats only. Power stays zero so the session's auto-pause path
-    /// is unaffected; the service reads [`PowerSample::heart_rate_bpm`].
+/// One 1 Hz report from one role link, tagged with the role that produced it.
+///
+/// A variant exists only for a role this crate has a codec for, so a recognised
+/// role that cannot be decoded has no way to produce a reading. The trainer
+/// channel keeps its own [`PowerSample`]; [`SensorReading::Trainer`] is how its
+/// companion metrics join the merge without pretending to be a role link.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SensorReading {
+    /// The trainer channel. FTMS frames may carry power plus companion metrics.
+    Trainer {
+        power_watts: Option<i32>,
+        cadence_rpm: Option<u32>,
+        speed_kph: Option<f64>,
+        heart_rate_bpm: Option<u32>,
+    },
+    /// A heart-rate role link. RR intervals are an owned series, not a scalar.
+    HeartRate { bpm: u32, rr_interval_s: Vec<f64> },
+    /// A cycling speed and cadence role link. Either metric may be absent: a
+    /// cadence-only sensor reports no speed, and a wheel-only sensor reports no
+    /// cadence. A frame with neither is not emitted at all.
+    SpeedCadence {
+        cadence_rpm: Option<u32>,
+        speed_kph: Option<f64>,
+    },
+    /// A standalone power meter role link.
+    Power { watts: i32 },
+}
+
+impl SensorReading {
+    /// The role this reading came from. Trainer readings carry the controllable role.
+    pub fn role(&self) -> DeviceRole {
+        match self {
+            Self::Trainer { .. } => DeviceRole::Controllable,
+            Self::HeartRate { .. } => DeviceRole::HeartRate,
+            Self::SpeedCadence { .. } => DeviceRole::SpeedCadence,
+            Self::Power { .. } => DeviceRole::PowerMeter,
+        }
+    }
+}
+
+impl From<crate::hrs::HeartRateMeasurement> for SensorReading {
     fn from(measurement: crate::hrs::HeartRateMeasurement) -> Self {
-        Self {
-            heart_rate_bpm: Some(measurement.heart_rate),
-            ..Self::default()
+        Self::HeartRate {
+            bpm: u32::from(measurement.heart_rate),
+            rr_interval_s: measurement.rr_interval_s,
         }
     }
 }
@@ -271,14 +310,33 @@ mod tests {
     }
 
     #[test]
-    fn a_heart_rate_measurement_becomes_a_sample_carrying_only_beats() {
+    fn a_heart_rate_measurement_becomes_a_tagged_reading() {
         let measurement = crate::hrs::decode(&[0x00, 81]).expect("the golden frame decodes");
-        let sample = PowerSample::from(measurement);
+        let reading = SensorReading::from(measurement);
 
-        assert_eq!(sample.heart_rate_bpm, Some(81));
-        assert_eq!(sample.watts, 0, "a strap carries no power");
-        assert_eq!(sample.cadence_rpm, None);
-        assert_eq!(sample.speed_kph, None);
+        assert_eq!(
+            reading,
+            SensorReading::HeartRate {
+                bpm: 81,
+                rr_interval_s: Vec::new(),
+            }
+        );
+        assert_eq!(reading.role(), DeviceRole::HeartRate);
+    }
+
+    #[test]
+    fn rr_intervals_survive_the_heart_rate_seam() {
+        // flags 0b00010000, heart rate 67, one RR interval of 882 ticks.
+        let measurement = crate::hrs::decode(&[0b00010000, 67, 114, 3]).expect("frame decodes");
+        let reading = SensorReading::from(measurement);
+
+        assert_eq!(
+            reading,
+            SensorReading::HeartRate {
+                bpm: 67,
+                rr_interval_s: vec![882.0 / 1024.0],
+            }
+        );
     }
 
     fn sample_watts(source: &mut impl PowerSource) -> Option<i16> {

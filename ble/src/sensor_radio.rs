@@ -6,11 +6,12 @@
 //! characteristic. The first device it carries is the Polar H10, a Heart Rate
 //! Service strap at 0x180D with measurements at 0x2A37.
 //!
-//! Only [`DeviceRole::HeartRate`] is implemented. Every other role answers
-//! `SourceError::DeviceNotFound`, so a caller cannot believe a SmO2, CoreTemp,
-//! RaceController or OpenBikeControl link is live before a codec for it exists.
-//! The same rule keeps [`SensorRadio::scan`] honest: it reports the role the
-//! advertisement implies, and connecting to any role but HeartRate fails here.
+//! Only [`DeviceRole::HeartRate`] and [`DeviceRole::SpeedCadence`] are implemented.
+//! Every other role answers `SourceError::DeviceNotFound`, so a caller cannot
+//! believe a SmO2, CoreTemp, RaceController or OpenBikeControl link is live before
+//! a codec for it exists. The same rule keeps [`SensorRadio::scan`] honest: it
+//! reports the role the advertisement implies, and connecting to any other role
+//! fails here.
 
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -24,7 +25,7 @@ use futures::StreamExt;
 
 use crate::radio::SENSOR_SCAN_SERVICES;
 use crate::radio::{adapter, advertised_profile, discover, local_name, runtime, transport};
-use crate::source::{DeviceInfo, PowerSample, SourceError};
+use crate::source::{DeviceInfo, SensorReading, SourceError};
 use crate::uuids::GattCharacteristic;
 use crate::DeviceRole;
 
@@ -134,10 +135,10 @@ impl SensorRadio {
         Ok(name)
     }
 
-    /// One sample per link that notified within `wait`, all links sharing one
+    /// One reading per link that notified within `wait`, all links sharing one
     /// deadline. A link whose stream has ended is dropped; when the last link goes,
     /// this reports `LinkClosed`.
-    pub fn poll_samples(&mut self, wait: Duration) -> Result<Vec<PowerSample>, SourceError> {
+    pub fn poll_samples(&mut self, wait: Duration) -> Result<Vec<SensorReading>, SourceError> {
         if self.links.is_empty() {
             return Err(SourceError::LinkClosed);
         }
@@ -241,20 +242,27 @@ fn decode(
     characteristic: u128,
     value: &[u8],
     derived: &mut crate::cscs::CadenceSpeed,
-) -> Result<Option<PowerSample>, SourceError> {
+) -> Result<Option<SensorReading>, SourceError> {
     if characteristic == crate::uuids::HEART_RATE_MEASUREMENT {
-        return Ok(Some(PowerSample::from(crate::hrs::decode(value)?)));
+        return Ok(Some(SensorReading::from(crate::hrs::decode(value)?)));
     }
     if characteristic == crate::uuids::SPEED_CADENCE_MEASUREMENT {
         let measurement = crate::cscs::decode(value)?;
         let (cadence, speed) = derived.observe(&measurement);
-        return Ok(Some(PowerSample {
-            cadence_rpm: cadence,
+        if cadence.is_none() && speed.is_none() {
+            return Ok(None);
+        }
+        return Ok(Some(SensorReading::SpeedCadence {
+            cadence_rpm: cadence.map(whole_rpm),
             speed_kph: speed,
-            ..PowerSample::default()
         }));
     }
     Ok(None)
+}
+
+/// Revolutions per minute arrive as a float; the wire type is whole rpm.
+fn whole_rpm(rpm: f64) -> u32 {
+    rpm.round().clamp(0.0, f64::from(u32::MAX)) as u32
 }
 
 #[cfg(test)]
@@ -262,16 +270,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_heart_rate_notification_becomes_a_sample_with_only_beats() {
+    fn a_heart_rate_notification_becomes_a_tagged_reading() {
         // flags 0x00, uint8 heart rate 81, as the HRS golden frame in `hrs`.
-        let sample = decode(
+        let reading = decode(
             crate::uuids::HEART_RATE_MEASUREMENT,
             &[0x00, 81],
             &mut Default::default(),
         )
         .expect("frame decodes")
-        .expect("a heart rate frame yields a sample");
-        assert_eq!(sample.heart_rate_bpm, Some(81));
+        .expect("a heart rate frame yields a reading");
+        assert_eq!(
+            reading,
+            SensorReading::HeartRate {
+                bpm: 81,
+                rr_interval_s: Vec::new(),
+            }
+        );
     }
 
     #[test]
@@ -283,17 +297,65 @@ mod tests {
             &mut derived,
         )
         .expect("frame decodes")
-        .expect("a CSC frame yields a sample");
-        assert_eq!(first.cadence_rpm, Some(0.0));
+        .expect("a CSC frame yields a reading");
+        assert_eq!(
+            first,
+            SensorReading::SpeedCadence {
+                cadence_rpm: Some(0),
+                speed_kph: Some(0.0),
+            }
+        );
         let second = decode(
             crate::uuids::SPEED_CADENCE_MEASUREMENT,
             &[0x03, 40, 0, 0, 0, 0x00, 0x50, 10, 0, 0x00, 0x28],
             &mut derived,
         )
         .expect("frame decodes")
-        .expect("a CSC frame yields a sample");
-        assert_eq!(second.cadence_rpm, Some(60.0));
-        assert_eq!(second.speed_kph, Some(30.31));
+        .expect("a CSC frame yields a reading");
+        assert_eq!(
+            second,
+            SensorReading::SpeedCadence {
+                cadence_rpm: Some(60),
+                speed_kph: Some(30.31),
+            }
+        );
+    }
+
+    #[test]
+    fn a_cadence_only_notification_reports_no_speed() {
+        let mut derived = crate::cscs::CadenceSpeed::default();
+        // Crank-only frames: 2 revolutions at 1 s, then 12 at 11 s, so 60 rpm.
+        // The flags byte 0x02 says the wheel field is absent.
+        let first = decode(
+            crate::uuids::SPEED_CADENCE_MEASUREMENT,
+            &[0x02, 0x02, 0x00, 0x00, 0x04],
+            &mut derived,
+        )
+        .expect("frame decodes")
+        .expect("a cadence-only frame still yields a reading");
+        assert_eq!(
+            first,
+            SensorReading::SpeedCadence {
+                cadence_rpm: Some(0),
+                speed_kph: None,
+            }
+        );
+        let second = decode(
+            crate::uuids::SPEED_CADENCE_MEASUREMENT,
+            &[0x02, 0x0C, 0x00, 0x00, 0x2C],
+            &mut derived,
+        )
+        .expect("frame decodes")
+        .expect("a cadence-only frame still yields a reading");
+        assert_eq!(
+            second,
+            SensorReading::SpeedCadence {
+                cadence_rpm: Some(60),
+                speed_kph: None,
+            },
+            "a cadence-only sensor reports no speed"
+        );
+        assert_eq!(second.role(), crate::DeviceRole::SpeedCadence);
     }
     #[test]
     fn a_frame_on_a_characteristic_without_a_codec_yields_no_sample() {
