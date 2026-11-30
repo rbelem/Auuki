@@ -70,6 +70,24 @@ pub struct SyncSnapshot {
     pub intervals_icu: ServiceSync,
 }
 
+/// Client to service for the cloud-sync slice.
+///
+/// The service owns the sync shell, so these only ask it to act. A redirect carries the
+/// authorization code the platform browser handed back; the service checks it against the
+/// state it generated before exchanging it for tokens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SyncCommand {
+    /// Start the provider's connect flow. Strava opens the browser; Intervals.icu checks the
+    /// stored API key.
+    Connect { service: SyncService },
+    /// Drop the stored credentials and the connection for this service.
+    Disconnect { service: SyncService },
+    /// Complete a Strava authorization with the redirect the browser returned. Ignored for
+    /// any other service.
+    StravaRedirect { code: String, state: String },
+}
+
 impl SyncSnapshot {
     pub fn service(&self, service: SyncService) -> &ServiceSync {
         match service {

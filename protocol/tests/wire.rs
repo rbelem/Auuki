@@ -5,8 +5,9 @@ use std::fmt::Debug;
 
 use auuki_protocol::{
     Command, ControlMode, ControlState, DeviceState, DeviceStatus, Metrics, RecordingState,
-    RpcError, Seq, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings,
-    SettingsPatch, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
+    RpcError, Seq, ServiceEvent, ServiceEventBody, ServiceSync, SessionCommand, SessionSnapshot,
+    Settings, SettingsPatch, SyncAuthState, SyncCommand, SyncService, SyncSnapshot,
+    SyncUploadState, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -29,6 +30,16 @@ fn every_command_round_trips() {
     round_trip(Command::Attach);
     round_trip(Command::Detach);
     round_trip(Command::Resync { after: Seq(41) });
+    round_trip(Command::Sync(SyncCommand::Connect {
+        service: SyncService::IntervalsIcu,
+    }));
+    round_trip(Command::Sync(SyncCommand::Disconnect {
+        service: SyncService::Strava,
+    }));
+    round_trip(Command::Sync(SyncCommand::StravaRedirect {
+        code: "code-1".to_owned(),
+        state: "state-1".to_owned(),
+    }));
     for command in [
         SessionCommand::StartRecording,
         SessionCommand::PauseRecording,
@@ -152,6 +163,54 @@ fn command_names_and_target_encoding_are_pinned() {
             Target::Resistance { level: 3 }
         ))),
         serde_json::json!({ "send_command": { "set_target": { "resistance": { "level": 3 } } } })
+    );
+    assert_eq!(
+        render(Command::Sync(SyncCommand::Connect {
+            service: SyncService::Strava
+        })),
+        serde_json::json!({ "sync": { "connect": { "service": "strava" } } })
+    );
+    assert_eq!(
+        render(Command::Sync(SyncCommand::StravaRedirect {
+            code: "code-1".to_owned(),
+            state: "state-1".to_owned()
+        })),
+        serde_json::json!({
+            "sync": { "strava_redirect": { "code": "code-1", "state": "state-1" } }
+        })
+    );
+}
+
+#[test]
+fn sync_state_round_trips_as_one_snapshot() {
+    let snapshot = SyncSnapshot {
+        strava: ServiceSync {
+            auth: SyncAuthState::Connected,
+            upload: SyncUploadState::Success,
+            account: Some("Rider One".to_owned()),
+            remote_id: Some("987654321".to_owned()),
+        },
+        intervals_icu: ServiceSync::default(),
+    };
+    round_trip(ServiceEventBody::Sync(snapshot.clone()));
+    assert_eq!(
+        render(ServiceEventBody::Sync(snapshot)),
+        serde_json::json!({
+            "sync": {
+                "strava": {
+                    "auth": "connected",
+                    "upload": "success",
+                    "account": "Rider One",
+                    "remote_id": "987654321"
+                },
+                "intervals_icu": {
+                    "auth": "disconnected",
+                    "upload": "none",
+                    "account": null,
+                    "remote_id": null
+                }
+            }
+        })
     );
 }
 

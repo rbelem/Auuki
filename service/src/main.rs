@@ -4,6 +4,11 @@
 //! Env: AUUKI_STATE_PATH=<file> persists a session snapshot on every change.
 //!      AUUKI_FIT_PATH=<file> receives the finished activity (default
 //!      auuki-activity.fit in the working directory).
+//!      AUUKI_CREDENTIALS_DIR=<dir> holds protected sync credentials (default
+//!      $XDG_DATA_HOME/auuki/credentials, or ~/.local/share/auuki/credentials).
+//!      The Strava app is configured with AUUKI_STRAVA_CLIENT_ID,
+//!      AUUKI_STRAVA_CLIENT_SECRET, and optionally AUUKI_STRAVA_REDIRECT_URI and
+//!      AUUKI_OAUTH_PORT.
 //!
 //! Build with `--features radio` to drive a real trainer; without it the service
 //! answers scan and connect commands with an empty list and a disconnected device.
@@ -23,6 +28,28 @@ use auuki_service::timer::spawn_timer;
 const DEFAULT_PORT: u16 = 41873;
 const DEFAULT_FIT_PATH: &str = "auuki-activity.fit";
 
+fn default_credentials_dir() -> PathBuf {
+    credentials_dir(
+        std::env::var_os("XDG_DATA_HOME").map(PathBuf::from),
+        std::env::var_os("HOME").map(PathBuf::from),
+    )
+}
+
+/// The per-user data directory when the host names no credential directory.
+fn credentials_dir(xdg_data_home: Option<PathBuf>, home: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = xdg_data_home {
+        return dir.join("auuki").join("credentials");
+    }
+    if let Some(home) = home {
+        return home
+            .join(".local")
+            .join("share")
+            .join("auuki")
+            .join("credentials");
+    }
+    PathBuf::from("auuki-credentials")
+}
+
 fn main() {
     let port = std::env::args()
         .nth(1)
@@ -39,6 +66,12 @@ fn main() {
             std::env::var_os("AUUKI_FIT_PATH")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(DEFAULT_FIT_PATH)),
+        ),
+        // The service always owns sync; only a test core passes `None`.
+        credentials: Some(
+            std::env::var_os("AUUKI_CREDENTIALS_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(default_credentials_dir),
         ),
     };
 
@@ -74,7 +107,35 @@ fn main() {
         Arc::new(AtomicBool::new(false)),
         token,
     );
-    drop(inbox);
 
-    run_core_with(core, paths, radio);
+    // The core keeps the sender so the sync worker can report its state to it.
+    run_core_with(core, paths, radio, Some(inbox));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xdg_data_home_wins_for_the_default_credentials() {
+        assert_eq!(
+            credentials_dir(
+                Some(PathBuf::from("/data")),
+                Some(PathBuf::from("/home/rider"))
+            ),
+            PathBuf::from("/data/auuki/credentials")
+        );
+    }
+
+    #[test]
+    fn home_is_the_fallback_when_xdg_is_unset() {
+        assert_eq!(
+            credentials_dir(None, Some(PathBuf::from("/home/rider"))),
+            PathBuf::from("/home/rider/.local/share/auuki/credentials")
+        );
+        assert_eq!(
+            credentials_dir(None, None),
+            PathBuf::from("auuki-credentials")
+        );
+    }
 }

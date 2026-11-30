@@ -91,3 +91,53 @@ stop. The Android host did not export `AUUKI_FIT_PATH` until commit 658cb50
 (ticket #4), so on-device rides from this pass left no FIT file.
 
 Verification at the time: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0. On emulator-5554 after granting POST_NOTIFICATIONS: `AuukiService` isForeground=true and Rune ticks every second with subscribers=0.
+
+## Cloud-sync wiring (ticket #17), 2026-11-30
+
+The sync shell from #11 now runs inside the real service and is reachable from the UI.
+
+- auuki-protocol carries ServiceEventBody::Sync(SyncSnapshot) and Command::Sync with connect,
+  disconnect and the Strava redirect. The UI stores the snapshot and the Settings screen
+  shows both services and sends the matching command.
+- auuki-service always starts a sync worker, with credentials under AUUKI_CREDENTIALS_DIR
+  or the per-user data directory. The worker owns
+  SyncShell<TlsTransport, FileCredentialStore, SystemBrowser, ThreadSleeper>, restores stored
+  bundles at startup and reports every state change to the core, which broadcasts it. The
+  core never does sync I/O; upload polling and backoff sleep on the worker.
+- TlsTransport uses ureq with rustls and the webpki roots. The HttpTransport trait is
+  unchanged, so every provider test still replays recorded fixtures with no network.
+- A finished FIT write hands its path to the worker, which uploads it to every connected
+  service. The worker rereads the file at upload time (the dbe6bc8 race fix).
+- Strava authorization opens the platform browser and returns through a loopback callback
+  (http://127.0.0.1:<port>/oauth/strava, default port 41874). The callback feeds the code and
+  state to the shell, which checks the state before any token request. A cancelled
+  authorization is reset so the next connect starts fresh.
+
+Configuration:
+
+| Variable | Meaning |
+|---|---|
+| AUUKI_CREDENTIALS_DIR | Protected credential directory. Defaults to $XDG_DATA_HOME/auuki/credentials (or ~/.local/share/auuki/credentials). Android uses filesDir/credentials. |
+| AUUKI_STRAVA_CLIENT_ID / AUUKI_STRAVA_CLIENT_SECRET | Strava app registration. Both are required for Strava. |
+| AUUKI_STRAVA_REDIRECT_URI | Overrides the loopback redirect. Must match the Strava app registration exactly. |
+| AUUKI_OAUTH_PORT | Loopback callback port (default 41874). |
+
+Host steps that cannot be unit-tested here:
+
+1. **Strava app registration.** Register the redirect URI above (or set the override) in the
+   Strava developer console. No CI run has real Strava credentials.
+2. **Browser spawn.** SystemBrowser runs xdg-open / open / cmd start / am start. The chosen
+   command is unit-tested; an actual browser opening is a device check.
+3. **Android credentials.** AuukiService sets AUUKI_CREDENTIALS_DIR under filesDir. The client
+   id and secret must be supplied by the host (for example from a private build resource)
+   before the library starts; they are not committed. Keep the credentials directory out of
+   Android auto-backup.
+4. **On-device redirect.** A physical or emulated browser must reach the app's loopback port.
+   That is the same path the UI already uses for RPC.
+
+Credential storage: app-private 0600 files behind CredentialStore, documented in
+docs/adr/0003-protected-credential-storage.md. The redaction tests remain the guard that no
+token reaches a log, the wire snapshot or the UI.
+
+Verification for this pass: workspace tests (all targets), fmt, clippy -D warnings,
+scripts/check_all.sh (including the updated Settings golden) and devbox run verify:formal.

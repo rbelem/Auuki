@@ -42,6 +42,15 @@ impl From<Service> for SyncService {
     }
 }
 
+impl From<SyncService> for Service {
+    fn from(service: SyncService) -> Self {
+        match service {
+            SyncService::Strava => Service::Strava,
+            SyncService::IntervalsIcu => Service::IntervalsIcu,
+        }
+    }
+}
+
 /// Connection state of one service. `Failed` keeps the error, and the next
 /// `ConnectRequested` is allowed, so a failure never strands the rider.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

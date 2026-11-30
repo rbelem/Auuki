@@ -61,6 +61,75 @@ fn commands_queue_in_the_outbox_as_wire_commands() {
 }
 
 #[test]
+fn a_sync_command_queues_as_a_sync_wire_command() {
+    let mut s = State::default();
+    s.send_sync(SyncCommand::Connect {
+        service: protocol::SyncService::Strava,
+    });
+    assert_eq!(
+        s.outbox,
+        vec![Command::Sync(SyncCommand::Connect {
+            service: protocol::SyncService::Strava,
+        })]
+    );
+}
+
+#[test]
+fn a_sync_event_replaces_both_service_slots() {
+    let mut s = State::default();
+    s.apply(event(
+        1,
+        ServiceEventBody::Sync(protocol::SyncSnapshot {
+            strava: protocol::ServiceSync {
+                auth: protocol::SyncAuthState::Connected,
+                upload: protocol::SyncUploadState::Success,
+                account: Some("Rider One".to_owned()),
+                remote_id: Some("42".to_owned()),
+            },
+            intervals_icu: protocol::ServiceSync::default(),
+        }),
+    ));
+
+    assert_eq!(s.sync().strava.account.as_deref(), Some("Rider One"));
+    assert_eq!(s.sync().strava.auth, protocol::SyncAuthState::Connected);
+    assert_eq!(s.sync().intervals_icu, protocol::ServiceSync::default());
+}
+
+#[test]
+fn a_sync_row_offers_the_opposite_of_its_connection_state() {
+    let disconnected = protocol::ServiceSync::default();
+    assert_eq!(
+        crate::settings::sync_command(&disconnected, protocol::SyncService::Strava),
+        SyncCommand::Connect {
+            service: protocol::SyncService::Strava,
+        }
+    );
+
+    let connected = protocol::ServiceSync {
+        auth: protocol::SyncAuthState::Connected,
+        ..protocol::ServiceSync::default()
+    };
+    assert_eq!(
+        crate::settings::sync_command(&connected, protocol::SyncService::IntervalsIcu),
+        SyncCommand::Disconnect {
+            service: protocol::SyncService::IntervalsIcu,
+        }
+    );
+
+    let failed = protocol::ServiceSync {
+        auth: protocol::SyncAuthState::Failed,
+        ..protocol::ServiceSync::default()
+    };
+    assert_eq!(
+        crate::settings::sync_command(&failed, protocol::SyncService::Strava),
+        SyncCommand::Connect {
+            service: protocol::SyncService::Strava,
+        },
+        "a failed account can retry without a disconnect first"
+    );
+}
+
+#[test]
 fn a_failure_detaches_and_drops_the_sequence_so_a_restarted_service_can_reattach() {
     let mut s = State::default();
     s.apply(event(7, ServiceEventBody::Tick { elapsed_s: 7.0 }));

@@ -48,6 +48,14 @@ fn the_manifest_targets_a_supported_api_level() {
 }
 
 #[test]
+fn the_manifest_keeps_protected_credentials_out_of_backups() {
+    assert!(
+        MANIFEST.contains(r#"android:allowBackup="false""#),
+        "cloud-sync tokens live in private files and must not reach a device backup"
+    );
+}
+
+#[test]
 fn the_manifest_declares_the_session_foreground_service() {
     assert!(
         MANIFEST.contains(r#"android:name="dev.rune.AuukiService""#),

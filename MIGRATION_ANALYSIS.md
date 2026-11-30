@@ -78,7 +78,9 @@ Surviving core estimate: ~12–15k lines of Rust (session, FIT codec, ZWO parser
 3. UI scaffold — **done**: `auuki-ui` Rune app on the pinned `dev` rev with
    `[patch.crates-io]` in the workspace `Cargo.toml`; headless snapshots from day one.
 4. Feature slices — **done** for ZWO parser, workout progression, trainer control and
-   FIT recording, each with a Quint property or headless snapshot. Cloud sync has not started.
+   FIT recording, each with a Quint property or headless snapshot. Cloud sync has a shell and
+   production wiring (TLS, OAuth handoff, RPC snapshot, upload on stop); Strava download,
+   Intervals.icu OAuth and the golden FIT comparison are still open.
 5. Platform packaging — **partial**: Android runs on device via `scripts/android-run.sh`.
    iOS (Xcode) and desktop packaging are unbuilt.
 6. Cutover — **not started**: keep the PWA until native passes the same behavioral scenarios.

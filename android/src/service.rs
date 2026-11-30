@@ -10,7 +10,8 @@
 //! so the listener requires the per-process token from [`auuki_service::auth`]: the host sets
 //! `AUUKI_TOKEN_PATH` to this app's private files directory, and the UI reads the same file.
 //! The host also sets `AUUKI_STATE_PATH` there, so a killed process resumes its session
-//! paused instead of losing the ride.
+//! paused instead of losing the ride, and `AUUKI_CREDENTIALS_DIR` there, so cloud-sync
+//! tokens live in the app's private storage.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
@@ -57,6 +58,7 @@ fn paths_from_env() -> Paths {
     Paths {
         state: std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from),
         fit: std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from),
+        credentials: std::env::var_os("AUUKI_CREDENTIALS_DIR").map(PathBuf::from),
     }
 }
 
@@ -93,9 +95,10 @@ pub fn start_with(addr: SocketAddr, paths: Paths) -> Result<SocketAddr, String> 
     // The radio feature is enabled for this crate, so a real BLE link starts with the service
     // and dies with it. On a build without it, this is None and device commands report that.
     let radio = spawn_available_radio(inbox.clone());
+    let updates = inbox.clone();
     let core = thread::Builder::new()
         .name("auuki-core".to_owned())
-        .spawn(move || run_core_with(core_inbox, paths, radio))
+        .spawn(move || run_core_with(core_inbox, paths, radio, Some(updates)))
         .map_err(|error| format!("spawn core: {error}"))?;
 
     *slot = Some(Running {

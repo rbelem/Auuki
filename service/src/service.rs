@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
 use auuki_domain::physics::Model;
@@ -21,13 +21,18 @@ use crate::radio::{RadioRequest, Radios};
 use crate::rpc::{
     Command, ControlState, DeviceInfo, DeviceRole, DeviceState, Metrics, RpcError, Seq,
     ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot, Settings, SettingsPatch,
-    UiEvent,
+    SyncSnapshot, UiEvent,
 };
 use crate::session::{transition, Effect, Event, Session, WatchStatus};
 use crate::settings as settings_doc;
 use crate::state::{load_session, recording, recording_effect, sample, unix_seconds, workout};
+use crate::sync::runtime::Request as SyncRequest;
 
 mod links;
+mod runner;
+mod sync_wire;
+
+pub use runner::{run_core, run_core_with, run_core_with_radio, run_core_with_sync};
 
 /// Files the process owns. The core takes them as data, so only `main` reads
 /// the environment and a test picks its own temp paths.
@@ -37,6 +42,9 @@ pub struct Paths {
     pub state: Option<PathBuf>,
     /// Finished activity, written when a recording stops.
     pub fit: Option<PathBuf>,
+    /// Protected credential directory. `None` runs the core with no cloud sync, which is
+    /// what unit tests and a build without a Strava app want.
+    pub credentials: Option<PathBuf>,
 }
 
 /// Everything that can reach the core, from any thread.
@@ -81,6 +89,8 @@ pub enum CoreMsg {
     /// The trainer link is down: the rider disconnected, the connection failed, or
     /// the bounded reconnects were exhausted.
     DeviceDisconnected,
+    /// The sync worker reported its whole state. Publishes only on a real change.
+    SyncSnapshot(SyncSnapshot),
 }
 
 struct Subscriber {
@@ -123,6 +133,10 @@ struct Core {
     /// The FIT file from the last stop that finished a ride. Kept so a client that
     /// attaches or resyncs after the stop can still offer to export it.
     activity: Option<PathBuf>,
+    /// The sync worker's queue, or `None` when this core runs without cloud sync.
+    sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
+    /// The last sync state, so an attaching client starts from it.
+    sync_state: SyncSnapshot,
 }
 
 /// An open recording plus the clock its samples are stamped with.
@@ -145,7 +159,11 @@ impl Ride {
 }
 
 impl Core {
-    fn new(paths: Paths, radio: Option<Radios>) -> Self {
+    fn new(
+        paths: Paths,
+        radio: Option<Radios>,
+        sync: Option<std::sync::mpsc::SyncSender<SyncRequest>>,
+    ) -> Self {
         let mut session = match paths.state.as_deref() {
             Some(path) => load_session(path),
             None => Session::new(),
@@ -176,6 +194,8 @@ impl Core {
             readings: HashMap::new(),
             devices: Vec::new(),
             activity: None,
+            sync,
+            sync_state: SyncSnapshot::default(),
         }
     }
 
@@ -205,6 +225,7 @@ impl Core {
             }
             CoreMsg::DeviceConnected { name } => self.on_device_connected(name),
             CoreMsg::DeviceDisconnected => self.trainer_disconnected(),
+            CoreMsg::SyncSnapshot(snapshot) => self.set_sync(snapshot),
         }
     }
 
@@ -256,8 +277,22 @@ impl Core {
                 self.set_attached(id, true);
                 let snapshot = self.snapshot();
                 self.publish(ServiceEventBody::Snapshot(snapshot));
+                // The session snapshot has no sync field, so a fresh client also needs the
+                // current cloud state. Send it only when there is something to say: a
+                // disconnected pair is the UI's default and does not earn a frame.
+                if self.sync_state != SyncSnapshot::default() {
+                    let sync = self.sync_state.clone();
+                    self.publish(ServiceEventBody::Sync(sync));
+                }
             }
             Command::Detach => self.set_attached(id, false),
+            Command::Sync(command) => {
+                if self.is_attached(id) {
+                    self.apply_sync(command);
+                } else {
+                    eprintln!("client {id}: {}", RpcError::NotAttached);
+                }
+            }
             Command::SendCommand(command) => {
                 if self.is_attached(id) {
                     self.apply(command);
@@ -442,7 +477,12 @@ impl Core {
         };
         let temp = path.with_extension("tmp");
         match std::fs::write(&temp, activity.encode()).and_then(|_| std::fs::rename(&temp, &path)) {
-            Ok(()) => self.activity = Some(path),
+            Ok(()) => {
+                self.activity = Some(path.clone());
+                // The file is on disk; hand the path to the worker so it rereads the bytes
+                // at upload time (the dbe6bc8 upload-race fix). The path is never logged.
+                self.request_sync(SyncRequest::Upload(path));
+            }
             Err(error) => eprintln!("fit write failed: {error}"),
         }
     }
@@ -516,48 +556,5 @@ impl Core {
         for id in dead {
             self.subscribers.remove(&id);
         }
-    }
-}
-
-/// Run the core loop on the calling thread. Returns only if every sender is
-/// gone, which means every thread feeding it has stopped.
-/// This form persists the session and leaves the finished activity unwritten,
-/// for callers that have no file to give it.
-pub fn run_core(inbox: Receiver<CoreMsg>, state_path: Option<PathBuf>) {
-    run_core_with(
-        inbox,
-        Paths {
-            state: state_path,
-            fit: None,
-        },
-        None,
-    )
-}
-
-/// Same as [`run_core`] with a trainer radio thread attached.
-pub fn run_core_with_radio(
-    inbox: Receiver<CoreMsg>,
-    state_path: Option<PathBuf>,
-    radio: Option<Radios>,
-) {
-    run_core_with(
-        inbox,
-        Paths {
-            state: state_path,
-            fit: None,
-        },
-        radio,
-    )
-}
-
-/// Run the core loop with both destinations: the session snapshot and the
-/// finished activity.
-pub fn run_core_with(inbox: Receiver<CoreMsg>, paths: Paths, radio: Option<Radios>) {
-    let mut core = Core::new(paths, radio);
-    while let Ok(msg) = inbox.recv() {
-        if matches!(msg, CoreMsg::Shutdown) {
-            break;
-        }
-        core.handle(msg);
     }
 }

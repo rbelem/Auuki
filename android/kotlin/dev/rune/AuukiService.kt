@@ -38,6 +38,7 @@ class AuukiService : Service() {
             Os.setenv(TOKEN_PATH_ENV, File(filesDir, TOKEN_FILE).absolutePath, true)
             Os.setenv(STATE_PATH_ENV, File(filesDir, STATE_FILE).absolutePath, true)
             Os.setenv(FIT_PATH_ENV, File(filesDir, FIT_FILE).absolutePath, true)
+            Os.setenv(CREDENTIALS_DIR_ENV, File(filesDir, CREDENTIALS_DIR).absolutePath, true)
         } catch (error: Exception) {
             android.util.Log.w("AuukiService", "token path not set: ${error.message}")
         }
@@ -121,6 +122,8 @@ class AuukiService : Service() {
         private const val STATE_FILE = "auuki-session.json"
         private const val FIT_PATH_ENV = "AUUKI_FIT_PATH"
         private const val FIT_FILE = "auuki-activity.fit"
+        private const val CREDENTIALS_DIR_ENV = "AUUKI_CREDENTIALS_DIR"
+        private const val CREDENTIALS_DIR = "credentials"
         private const val CHANNEL_ID = "auuki-session"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "dev.rune.auuki.action.STOP"

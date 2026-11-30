@@ -119,6 +119,9 @@ pub enum OAuthEvent {
     RefreshFailed {
         error: SyncError,
     },
+    /// The rider cancelled, or the provider returned an OAuth error instead of a code.
+    /// No token request is built, and the next connect may start a fresh authorization.
+    Cancelled,
     Disconnect,
 }
 
@@ -251,6 +254,13 @@ pub fn oauth_transition(state: OAuthState, event: OAuthEvent) -> (OAuthState, Ve
 
         OAuthEvent::RefreshFailed { error } => match state {
             OAuthState::Refreshing => OAuthState::Failed(error),
+            _ => state,
+        },
+
+        OAuthEvent::Cancelled => match state {
+            OAuthState::Authorizing { .. } | OAuthState::Exchanging { .. } => {
+                OAuthState::Disconnected
+            }
             _ => state,
         },
 
