@@ -9,6 +9,12 @@
 //! the active target, pause/resume follow the watch, skip/lap close a lap, and
 //! changeMode cycles Erg -> Resistance -> Sim. Buttons with no ride meaning (menu,
 //! steering, camera, brake) are ignored rather than invented.
+//!
+//! Race Controller plus and minus step the active target, the same as the
+//! OpenBikeControl paddles, through the same `step_target` helper. The PWA decodes
+//! the pod's button frame but maps it to nothing, and the pod reports only plus and
+//! minus, so virtual gear has no reference behaviour to follow (ticket #19). Keeping
+//! both controller families on one mapping leaves one code path and one test surface.
 
 use auuki_ble::{ButtonAction, ButtonMessage, ButtonState, ControlMessage, RaceControllerMessage};
 use auuki_protocol::{SessionCommand, Target};
@@ -176,6 +182,10 @@ mod tests {
         ControlMessage::Buttons(vec![button(action, ButtonState::Pressed, None)])
     }
 
+    fn race_controller(plus: bool, minus: bool) -> ControlMessage {
+        ControlMessage::RaceController(RaceControllerMessage::Buttons { plus, minus })
+    }
+
     #[test]
     fn a_paddle_steps_the_active_target() {
         let target = Some(Target::Erg { watts: 100 });
@@ -318,30 +328,81 @@ mod tests {
     }
 
     #[test]
-    fn race_controller_plus_and_minus_step_the_target() {
-        let control = ControlMessage::RaceController(RaceControllerMessage::Buttons {
-            plus: true,
-            minus: true,
-        });
+    fn race_controller_plus_steps_the_active_target_up() {
         assert_eq!(
             commands(
-                &control,
+                &race_controller(true, false),
                 Some(Target::Erg { watts: 100 }),
                 WatchStatus::Started
             ),
-            vec![
-                SessionCommand::SetTarget(Target::Erg { watts: 110 }),
-                SessionCommand::SetTarget(Target::Erg { watts: 100 }),
-            ]
+            vec![SessionCommand::SetTarget(Target::Erg { watts: 110 })]
         );
+    }
+
+    #[test]
+    fn race_controller_minus_steps_the_active_target_down() {
         assert_eq!(
             commands(
-                &ControlMessage::RaceController(RaceControllerMessage::Idle),
-                None,
+                &race_controller(false, true),
+                Some(Target::Erg { watts: 100 }),
                 WatchStatus::Started
             ),
-            Vec::new()
+            vec![SessionCommand::SetTarget(Target::Erg { watts: 90 })]
         );
+    }
+
+    #[test]
+    fn race_controller_plus_and_minus_step_every_target_mode() {
+        for (target, up, down) in [
+            (
+                Target::Resistance { level: 30 },
+                Target::Resistance { level: 40 },
+                Target::Resistance { level: 20 },
+            ),
+            (
+                Target::Sim { grade_pct: 4.0 },
+                Target::Sim { grade_pct: 4.5 },
+                Target::Sim { grade_pct: 3.5 },
+            ),
+        ] {
+            assert_eq!(
+                commands(
+                    &race_controller(true, false),
+                    Some(target),
+                    WatchStatus::Started
+                ),
+                vec![SessionCommand::SetTarget(up)],
+                "plus steps {target:?} up"
+            );
+            assert_eq!(
+                commands(
+                    &race_controller(false, true),
+                    Some(target),
+                    WatchStatus::Started
+                ),
+                vec![SessionCommand::SetTarget(down)],
+                "minus steps {target:?} down"
+            );
+        }
+    }
+
+    #[test]
+    fn a_race_controller_frame_without_a_press_sends_nothing() {
+        for control in [
+            race_controller(false, false),
+            ControlMessage::RaceController(RaceControllerMessage::Idle),
+            ControlMessage::RaceController(RaceControllerMessage::Unknown),
+        ] {
+            assert!(
+                commands(
+                    &control,
+                    Some(Target::Erg { watts: 100 }),
+                    WatchStatus::Started
+                )
+                .is_empty(),
+                "{control:?} must not become a command"
+            );
+        }
     }
 
     #[test]
