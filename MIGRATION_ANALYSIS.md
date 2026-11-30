@@ -1,11 +1,17 @@
 # Auuki native migration — analysis and plan
 
+> **Status:** the design decisions below are current: the UI/service split, the
+> state-machine table, the invariants, the deletion list and the guardrails.
+> Anything counted, hashed or dated (models checked, commit hashes quoted for
+> historical bugs, test counts) is evidence from when it was gathered, not a live
+> claim.
+
 ## 1. Summary: risks, opportunities, toolkit, split
 
 **Risks**
 1. **No type system today.** The app is vanilla JS ES modules (not TypeScript). Types must be reconstructed. ~42.7k lines of JS/CSS/HTML and a 200+ event-name string bus (`xf`, built on `window.dispatchEvent`).
 2. **Hardware APIs do not port.** Web Bluetooth, Web Serial/USB, Wake Lock, Web Worker and IndexedDB need native Rust replacements.
-3. **Background work dies with the page.** The 1s worker timer, 1s/3s PropInterval timers, 60s autosave, BLE auto-reconnect and daily plan sync all need a persistent service.
+3. **Background work dies with the page.** The 1s worker timer, 1s/3s PropInterval timers, 60s autosave, trainer-channel auto-reconnect and daily plan sync all need a persistent service. A role link that drops is not retried.
 
 **Opportunities**
 - The core domain is a handful of bounded state machines; Rust enums + pure transitions eliminate most of the 132 historical fix commits.
@@ -16,8 +22,8 @@
 
 **UI/service split**
 - `auuki-ui` (Rune): thin view layer, owns no critical state, killable at any time.
-- `auuki-service` (pure Rust): owns session, BLE/ANT+, FIT recording, autosave, cloud sync and the authoritative clock. Android foreground service / iOS background mode / detached desktop process.
-- Typed interface: length-prefixed JSON-RPC over a local socket (desktop), bound-service messages (Android), XPC (iOS). Commands and events are shared Rust enums — no string bus.
+- `auuki-service` (pure Rust): owns session, the BLE radio (trainer channel and role links), FIT recording, autosave, cloud sync (planned) and the authoritative clock. Android foreground service / detached desktop process; an iOS background mode is unbuilt.
+- Typed interface: length-prefixed JSON-RPC over a loopback socket. Android runs the same socket inside the app process (`android/src/service.rs`), not a bound-service message bridge; there is no iOS crate. Commands and events are shared Rust enums in `auuki-protocol` — no string bus.
 
 ## 2. Critical explicit state machines
 
@@ -33,6 +39,8 @@ Checked models: `formalism/session.qnt`, `formalism/service_split.qnt`.
 | Control mode | Erg \| Sim \| Resistance \| VirtualGear | step picks mode by target precedence (slope > power) | slope target outside Sim |
 | Upload status | None \| Loading \| Success \| Fail per service | re-read record from IDB before writing status | status from stale cached record |
 | Planned sync | stale/fresh + one today-workout selected | daily pull; break after first today workout | multiple today workouts selected |
+
+The BLE-device row covers two shapes. The trainer channel reconnects with bounded backoff after a dropout; a role link that drops goes to `Disconnected` and stays there, and the rider is told. An intentional disconnect is never retried for either.
 
 **Liveness:** for every reachable state with the service alive, a heartbeat step is enabled regardless of UI attachment — checked structurally in `service_split.qnt`.
 
@@ -63,17 +71,22 @@ Surviving core estimate: ~12–15k lines of Rust (session, FIT codec, ZWO parser
 
 ## 4. Implementation phases
 
-1. Scaffold — done: `devbox.json` + verified formal models.
-2. Service foundation — `auuki-service`: SessionState enum, pure transitions, persistent timer, typed RPC server, foreground-service entry points.
-3. UI scaffold — `auuki-ui` Rune app pinned to a `dev` rev with `[patch.crates-io]` in workspace `Cargo.toml`; headless snapshots from day one.
-4. Feature slices — ZWO parser → workout progression → BLE control → FIT recording → cloud sync, each with a Quint property or headless snapshot.
-5. Platform packaging — Android via `scripts/android-run.sh`, iOS via Xcode, desktop via Cargo.
-6. Cutover — keep PWA until native passes the same behavioral scenarios.
+1. Scaffold — **done**: workspace `Cargo.toml`, Rune pinned to rev
+   `a781228377ff30e0335d26a5ed57d6c16e78d3c0`, `devbox.json` + verified formal models.
+2. Service foundation — **done**: `auuki-service` has the SessionState enum, pure
+   transitions, persistent timer, loopback RPC server and foreground-service entry points.
+3. UI scaffold — **done**: `auuki-ui` Rune app on the pinned `dev` rev with
+   `[patch.crates-io]` in the workspace `Cargo.toml`; headless snapshots from day one.
+4. Feature slices — **done** for ZWO parser, workout progression, trainer control and
+   FIT recording, each with a Quint property or headless snapshot. Cloud sync has not started.
+5. Platform packaging — **partial**: Android runs on device via `scripts/android-run.sh`.
+   iOS (Xcode) and desktop packaging are unbuilt.
+6. Cutover — **not started**: keep the PWA until native passes the same behavioral scenarios.
 
 ## 5. TODOs / risks that cannot be proven here
 
 - **iOS tooling:** Xcode/iOS SDK cannot come from devbox on Linux; macOS CI required.
-- **Rune rev:** No `Cargo.toml` exists yet. Pin a `dev` rev, mirror the full `[patch.crates-io]` list, use `scripts/check_rune_pins.py`.
+- **Rune rev:** the workspace `Cargo.toml` pins rev `a781228377ff30e0335d26a5ed57d6c16e78d3c0` and mirrors the full `[patch.crates-io]` list. On every bump, run `scripts/check_rune_pins.py` before committing.
 - **BLE on iOS:** Rune iOS support does not grant CoreBluetooth access; native bridge work remains.
-- **ANT+:** experimental upstream; high porting risk.
+- **ANT+:** no native ANT+ radio stack exists. `ble/src/fec` only encodes ANT+ FE-C pages tunnelled over the Garmin BLE GATT service; a real ANT+ transport remains a high porting risk.
 - **Liveness proof:** structural "heartbeat enabled" is not a temporal proof under unfair scheduling; run `quint verify` (Apalache) once models stabilize.
