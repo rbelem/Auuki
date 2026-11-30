@@ -9,7 +9,7 @@ use crate::design::{
 };
 use crate::icons;
 use crate::widgets;
-use rune::{El, col, el, icon, row, text};
+use rune::{El, ScrollSpec, col, el, icon, row, text};
 
 struct Workout {
     name: &'static str,
@@ -70,14 +70,19 @@ pub fn view(s: &State) -> El {
     col()
         .w_full()
         .h_full()
-        .child(page().grow(1.0).min_h(0.0))
+        .child(
+            page()
+                .key("workouts-scroll")
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(ScrollSpec::default()),
+        )
         .child(widgets::bottom_bar(s))
 }
 
 fn page() -> El {
     let mut page = col()
         .w_full()
-        .h_full()
         .min_h(0.0)
         .child(widgets::top_tabs(&[
             ("WORKOUTS", true, "workouts-tab-workouts"),
