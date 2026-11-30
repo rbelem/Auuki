@@ -98,6 +98,22 @@ pub fn resolve(readings: &[SensorReading]) -> Metrics {
     }
 }
 
+/// Clear the values that were live at a stop. Averages, maxima and totals are
+/// ride history and keep their own fields; current watts, beats, cadence, speed
+/// and body readings do not survive the stop as if a sensor were still reporting.
+pub fn clear_live(metrics: &mut Metrics) {
+    metrics.power_watts = None;
+    metrics.cadence_rpm = None;
+    metrics.speed_kph = None;
+    metrics.heart_rate_bpm = None;
+    metrics.smo2_percent = None;
+    metrics.total_hemoglobin_gdl = None;
+    metrics.core_temp_c = None;
+    metrics.skin_temp_c = None;
+    metrics.power_3s_watts = None;
+    metrics.interval_s = 0.0;
+}
+
 /// Update one role's slot, preserving the order slots were first seen in. A disconnect
 /// removes the slot; a connect replaces the slot for the same role only when ids differ.
 pub fn update_slot(slots: &mut Vec<DeviceSlot>, slot: DeviceSlot) {
@@ -217,6 +233,38 @@ mod tests {
         assert_eq!(metrics.heart_rate_bpm, None);
         assert_eq!(metrics.cadence_rpm, None);
         assert_eq!(metrics.speed_kph, None);
+    }
+
+    #[test]
+    fn a_stop_clears_the_live_values_but_not_the_ride_totals() {
+        let mut metrics = Metrics {
+            power_watts: Some(248),
+            cadence_rpm: Some(91),
+            speed_kph: Some(31.4),
+            heart_rate_bpm: Some(142),
+            smo2_percent: Some(53.3),
+            total_hemoglobin_gdl: Some(12.16),
+            core_temp_c: Some(38.12),
+            skin_temp_c: Some(38.47),
+            power_3s_watts: Some(246),
+            interval_s: 45.0,
+            power_avg_watts: Some(235),
+            energy_kcal: Some(128.0),
+            ..Metrics::default()
+        };
+        clear_live(&mut metrics);
+        assert_eq!(metrics.power_watts, None);
+        assert_eq!(metrics.cadence_rpm, None);
+        assert_eq!(metrics.speed_kph, None);
+        assert_eq!(metrics.heart_rate_bpm, None);
+        assert_eq!(metrics.smo2_percent, None);
+        assert_eq!(metrics.total_hemoglobin_gdl, None);
+        assert_eq!(metrics.core_temp_c, None);
+        assert_eq!(metrics.skin_temp_c, None);
+        assert_eq!(metrics.power_3s_watts, None);
+        assert_eq!(metrics.interval_s, 0.0);
+        assert_eq!(metrics.power_avg_watts, Some(235), "history survives");
+        assert_eq!(metrics.energy_kcal, Some(128.0), "the total survives");
     }
 
     #[test]

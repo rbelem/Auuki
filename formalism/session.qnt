@@ -4,7 +4,6 @@
 module session {
   type WatchStatus = Stopped | Started | Paused
   type WorkoutStatus = WStopped | WStarted | WDone
-  type ControlMode = Erg | Sim | Resistance | VirtualGear
 
   var watchStatus: WatchStatus
   var workoutStatus: WorkoutStatus
@@ -15,8 +14,6 @@ module session {
   var autoPauseEnabled: bool       // false for Test-category workouts
   var autoStartEnabled: bool
   var power: int
-  var controlMode: ControlMode
-  var slopeTarget: int
 
   action init = all {
     watchStatus' = Stopped,
@@ -28,8 +25,6 @@ module session {
     autoPauseEnabled' = true,
     autoStartEnabled' = true,
     power' = 0,
-    controlMode' = Sim,
-    slopeTarget' = 0,
   }
 
   // src/watch.js:152-165. Recording but no workout in progress => pause.
@@ -82,18 +77,8 @@ module session {
     intervalIndex' = intervalIndex + 1,
   }
 
-  // src/watch.js:441-471: slope target wins over power target.
-  action stepWithSlope = all {
-    workoutStatus == WStarted,
-    controlMode' = Sim,
-    slopeTarget' = 7,
-  }
-
-  action stepWithPower = all {
-    workoutStatus == WStarted,
-    controlMode' = Erg,
-    slopeTarget' = 0,
-  }
+  // A workout step's control target is a shell effect, not session state:
+  // ControlState.target is the only stored mode (ticket #41).
 
   // src/watch.js:68-74: Test workouts disable autoPause.
   action forceTestCategory = autoPauseEnabled' = false
@@ -137,8 +122,6 @@ module session {
                          else hasBeenAutoPaused,
     autoPauseEnabled' = autoPauseEnabled,
     autoStartEnabled' = autoStartEnabled,
-    controlMode' = controlMode,
-    slopeTarget' = slopeTarget,
     intervalIndex' = intervalIndex,
   }
 
@@ -165,9 +148,6 @@ module session {
 
   // Commit ac0ec21: a done workout while recording continues is legal.
   invariant validStatePair = not (watchStatus == Paused and workoutStatus == WStopped and intervalIndex > 0)
-
-  // Source precedence: slope target implies sim mode.
-  invariant slopeImpliesSim = not (slopeTarget > 0 and controlMode != Sim)
 
   // Auto-start fires exactly once (the -1 sentinel is absorbing while stopped).
   invariant autoStartLatched = not (autoStartCounter == -1 and watchStatus == Stopped and workoutStatus == WStarted and intervalIndex == 0)

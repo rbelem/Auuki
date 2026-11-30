@@ -5,8 +5,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc};
 use std::thread;
 
+use auuki_ble::SensorReading;
 use auuki_fit::{decode, verify, DecodedFile};
-use auuki_protocol::{Command, Metrics, SessionCommand, Settings, Target, UiEvent};
+use auuki_protocol::{Command, SessionCommand, Settings, Target, UiEvent};
 use auuki_service::service::{run_core_with, CoreMsg, Paths};
 
 const GLOBAL_RECORD: u16 = 20;
@@ -86,11 +87,22 @@ impl RideHarness {
             .expect("send command");
     }
 
-    fn metrics(&self, metrics: Metrics) {
-        self.inbox.send(CoreMsg::Metrics(metrics)).expect("metrics");
+    fn trainer(
+        &self,
+        power_watts: Option<i32>,
+        cadence_rpm: Option<u32>,
+        speed_kph: Option<f64>,
+        heart_rate_bpm: Option<u32>,
+    ) {
+        self.sensor(SensorReading::Trainer {
+            power_watts,
+            cadence_rpm,
+            speed_kph,
+            heart_rate_bpm,
+        });
     }
 
-    fn sensor(&self, reading: auuki_ble::SensorReading) {
+    fn sensor(&self, reading: SensorReading) {
         self.inbox
             .send(CoreMsg::SensorSample(reading))
             .expect("sensor");
@@ -162,10 +174,7 @@ fn a_power_meter_ride_records_the_meters_watts() {
 fn a_ride_records_integrated_distance() {
     let harness = RideHarness::start("distance");
     let file = harness.ride(|harness| {
-        harness.metrics(Metrics {
-            speed_kph: Some(36.0),
-            ..Metrics::default()
-        });
+        harness.trainer(None, None, Some(36.0), None);
         for tick in 1..=3 {
             harness.tick(tick);
         }
@@ -191,10 +200,7 @@ fn a_slope_ride_records_grade_and_altitude() {
     let harness = RideHarness::start("slope");
     let file = harness.ride(|harness| {
         harness.send(SessionCommand::SetTarget(Target::Sim { grade_pct: 4.0 }));
-        harness.metrics(Metrics {
-            speed_kph: Some(36.0),
-            ..Metrics::default()
-        });
+        harness.trainer(None, None, Some(36.0), None);
         for tick in 1..=3 {
             harness.tick(tick);
         }
@@ -221,10 +227,7 @@ fn a_slope_ride_records_grade_and_altitude() {
 fn absent_heart_rate_and_cadence_write_the_invalid_sentinel() {
     let harness = RideHarness::start("absent-sensors");
     let file = harness.ride(|harness| {
-        harness.metrics(Metrics {
-            power_watts: Some(200),
-            ..Metrics::default()
-        });
+        harness.trainer(Some(200), None, None, None);
         for tick in 1..=3 {
             harness.tick(tick);
         }
@@ -252,10 +255,7 @@ fn configured_ftp_sets_the_session_threshold_power() {
         },
     );
     let file = harness.ride(|harness| {
-        harness.metrics(Metrics {
-            power_watts: Some(200),
-            ..Metrics::default()
-        });
+        harness.trainer(Some(200), None, None, None);
         harness.tick(1);
     });
 
@@ -267,10 +267,7 @@ fn configured_ftp_sets_the_session_threshold_power() {
 fn the_default_ftp_sets_threshold_power() {
     let harness = RideHarness::start("default-ftp");
     let file = harness.ride(|harness| {
-        harness.metrics(Metrics {
-            power_watts: Some(200),
-            ..Metrics::default()
-        });
+        harness.trainer(Some(200), None, None, None);
         harness.tick(1);
     });
 

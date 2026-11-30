@@ -86,8 +86,9 @@ pub enum Command {
     /// Run a cloud-sync command. The sync slice answers with `ServiceEventBody::Sync` once
     /// the service state changes.
     Sync(SyncCommand),
-    /// Catch up after a gap. The service answers with a fresh snapshot at the head of the
-    /// stream, so the client converges without an event log.
+    /// Catch up after a gap. `after` is the client's last sequence; the service
+    /// reports a gap in its log and answers with a fresh snapshot at the head of
+    /// the stream, so the client converges without an event log.
     Resync { after: Seq },
 }
 

@@ -14,8 +14,8 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 
 pub use auuki_protocol::{
-    Command, ControlState, DeviceInfo, DeviceRejectReason, DeviceRole, DeviceSlot, DeviceState,
-    DeviceStatus, LapSummary, Metrics, RecordingState, RpcError, Seq, ServiceEvent,
+    Command, ControlMode, ControlState, DeviceInfo, DeviceRejectReason, DeviceRole, DeviceSlot,
+    DeviceState, DeviceStatus, LapSummary, Metrics, RecordingState, RpcError, Seq, ServiceEvent,
     ServiceEventBody, SessionCommand, SessionSnapshot, Settings, SettingsError, SettingsPatch,
     SyncCommand, SyncSnapshot, Target, Theme, TileSelection, UiEvent, Units, WorkoutState,
 };

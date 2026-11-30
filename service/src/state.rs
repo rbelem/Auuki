@@ -81,7 +81,10 @@ pub(crate) fn recording_effect(
             WatchStatus::Stopped => fit::Effect::Stopped(at),
             WatchStatus::Started | WatchStatus::Paused => fit::Effect::Paused(at),
         }),
-        Effect::SetControlMode(_) | Effect::DispatchEvent(_) | Effect::Persist => None,
+        Effect::SetControlMode(_)
+        | Effect::SetControlTarget(_)
+        | Effect::DispatchEvent(_)
+        | Effect::Persist => None,
     }
 }
 

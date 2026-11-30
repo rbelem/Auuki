@@ -5,12 +5,48 @@
 
 use std::sync::atomic::Ordering;
 
-use crate::rpc::{Seq, ServiceEvent, ServiceEventBody, SessionSnapshot, UiEvent};
+use crate::rpc::{Seq, ServiceEvent, ServiceEventBody, SessionSnapshot, SyncSnapshot, UiEvent};
 use crate::state::{recording, workout};
 
 use super::Core;
 
+/// Events a resync missed when the client's last sequence trails the head. A
+/// client that reports a future sequence missed nothing this service sent, so
+/// the count is zero.
+pub(super) fn missed_events(after: Seq, head: Seq) -> u64 {
+    head.0.saturating_sub(after.0)
+}
+
 impl Core {
+    /// Subscribe a client and answer with the current snapshot. A new client takes
+    /// over from any other attached client, which receives `Detached`.
+    pub(super) fn attach(&mut self, id: u64) {
+        self.take_over(id);
+        self.set_attached(id, true);
+        let snapshot = self.snapshot();
+        self.publish(ServiceEventBody::Snapshot(snapshot));
+        // The session snapshot has no sync field, so a fresh client also needs the
+        // current cloud state. Send it only when there is something to say.
+        if self.sync_state != SyncSnapshot::default() {
+            let sync = self.sync_state.clone();
+            self.publish(ServiceEventBody::Sync(sync));
+        }
+    }
+
+    /// Catch up after a gap. `after` is the client's last sequence; the service
+    /// reports how many events that missed and answers with a fresh snapshot at
+    /// the head of the stream either way.
+    pub(super) fn resync(&mut self, id: u64, after: Seq) {
+        let missed = missed_events(after, self.seq);
+        if missed > 0 {
+            eprintln!(
+                "client {id}: resync after {} missed {missed} events",
+                after.0
+            );
+        }
+        self.attach(id);
+    }
+
     pub(super) fn persist(&self) {
         let Some(path) = &self.state_path else {
             return;
@@ -59,6 +95,41 @@ impl Core {
             .count()
     }
 
+    /// A newly attached client takes the subscription from every other attached
+    /// client, as the protocol's `Detached` documents. The old client keeps its
+    /// socket and may resync, which would take over in turn.
+    pub(super) fn take_over(&mut self, id: u64) {
+        let others: Vec<u64> = self
+            .subscribers
+            .iter()
+            .filter(|(other, sub)| **other != id && sub.attached.load(Ordering::Relaxed))
+            .map(|(other, _)| *other)
+            .collect();
+        for other in others {
+            if let Some(sub) = self.subscribers.get(&other) {
+                let _ = sub.tx.send(UiEvent::Detached);
+                sub.attached.store(false, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// The service is shutting down. Every live subscription ends before the
+    /// process drops the sockets.
+    pub(super) fn shutdown(&mut self) {
+        let attached: Vec<u64> = self
+            .subscribers
+            .iter()
+            .filter(|(_, sub)| sub.attached.load(Ordering::Relaxed))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in attached {
+            if let Some(sub) = self.subscribers.get(&id) {
+                let _ = sub.tx.send(UiEvent::Detached);
+                sub.attached.store(false, Ordering::Relaxed);
+            }
+        }
+    }
+
     /// Number one authoritative change and send it to every attached client. A
     /// snapshot is broadcast too, so every client's `seq` stays contiguous; a
     /// client that receives an extra snapshot is simply resynchronised.
@@ -81,5 +152,21 @@ impl Core {
         for id in dead {
             self.subscribers.remove(&id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_resync_after_a_real_gap_reports_the_missed_count() {
+        assert_eq!(missed_events(Seq(4), Seq(9)), 5);
+        assert_eq!(missed_events(Seq(9), Seq(9)), 0);
+        assert_eq!(
+            missed_events(Seq(12), Seq(9)),
+            0,
+            "a future sequence is not a gap in this stream"
+        );
     }
 }

@@ -11,8 +11,9 @@ use std::sync::{mpsc, Arc};
 use std::thread;
 use std::time::Duration;
 
+use auuki_ble::SensorReading;
 use auuki_fit::{decode, verify};
-use auuki_protocol::{Command, Metrics, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
+use auuki_protocol::{Command, RecordingState, ServiceEventBody, SessionCommand, UiEvent};
 use auuki_service::service::{run_core_with, run_core_with_sync, CoreMsg, Paths};
 use auuki_service::sync::runtime::Request as SyncRequest;
 
@@ -72,15 +73,14 @@ fn start_three_ticks_and_stop_write_a_valid_fit_file() {
         .expect("start");
     // The rider pushes 200 W with a strap and a cadence sensor live, then the clock
     // fires three times.
-    inbox.send(CoreMsg::PowerSample(200)).expect("power");
     inbox
-        .send(CoreMsg::Metrics(Metrics {
+        .send(CoreMsg::SensorSample(SensorReading::Trainer {
+            power_watts: Some(200),
             cadence_rpm: Some(88),
             speed_kph: Some(36.0),
             heart_rate_bpm: Some(142),
-            ..Metrics::default()
         }))
-        .expect("sensor metrics");
+        .expect("trainer reading");
     for tick in 1..=3 {
         inbox.send(CoreMsg::Tick { tick }).expect("tick");
     }
