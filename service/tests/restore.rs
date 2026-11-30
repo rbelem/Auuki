@@ -11,12 +11,13 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
+use auuki_fit::{decode, verify};
 use auuki_protocol::{
     Command, RecordingState, ServiceEvent, ServiceEventBody, SessionCommand, SessionSnapshot,
-    UiEvent, WorkoutState,
+    Target, UiEvent, WorkoutState,
 };
 use auuki_service::restore::{restore, RestoreError};
-use auuki_service::service::{run_core, CoreMsg};
+use auuki_service::service::CoreMsg;
 use auuki_service::{transition, Event, Session, WatchStatus, WorkoutStatus};
 
 #[test]
@@ -27,7 +28,7 @@ fn a_running_session_restores_paused_with_its_interval() {
     assert_eq!(session.interval_index, 2);
 
     let bytes = serde_json::to_vec(&session).expect("serialize");
-    let restored = restore(&bytes).expect("a legal snapshot restores");
+    let restored = restore(&bytes).expect("a legal snapshot restores").session;
 
     assert_eq!(restored.watch_status, WatchStatus::Paused);
     assert_eq!(
@@ -47,7 +48,8 @@ fn an_auto_paused_session_does_not_resume_itself_after_a_crash() {
     assert!(auto_paused.has_been_auto_paused);
 
     let restored = restore(&serde_json::to_vec(&auto_paused).expect("serialize"))
-        .expect("a legal snapshot restores");
+        .expect("a legal snapshot restores")
+        .session;
     assert_eq!(restored.watch_status, WatchStatus::Paused);
     assert!(
         !restored.has_been_auto_paused,
@@ -76,13 +78,13 @@ fn a_snapshot_that_breaks_an_invariant_is_rejected() {
     value["workoutStatus"] = "stopped".into();
 
     let bytes = serde_json::to_vec(&value).expect("serialize");
-    assert_eq!(restore(&bytes), Err(RestoreError::Illegal));
+    assert!(matches!(restore(&bytes), Err(RestoreError::Illegal)));
 }
 
 #[test]
 fn a_stopped_snapshot_starts_a_fresh_session() {
     let bytes = serde_json::to_vec(&Session::new()).expect("serialize");
-    assert_eq!(restore(&bytes).expect("restore"), Session::new());
+    assert_eq!(restore(&bytes).expect("restore").session, Session::new());
 }
 
 #[test]
@@ -108,8 +110,12 @@ fn a_restart_reads_the_snapshot_and_pauses_the_recording() {
     let persisted: serde_json::Value =
         serde_json::from_slice(&std::fs::read(&path).expect("state file")).expect("json");
     assert_eq!(
-        persisted["watchStatus"], "started",
+        persisted["session"]["watchStatus"], "started",
         "the dead process left a live recording on disk"
+    );
+    assert!(
+        persisted["ride"].is_object(),
+        "the open recorder is persisted"
     );
 
     let (second, attached) = CoreHarness::open(Some(path.clone()));
@@ -126,6 +132,71 @@ fn a_restart_reads_the_snapshot_and_pauses_the_recording() {
     second.shutdown();
 
     let _ = std::fs::remove_dir_all(path.parent().expect("state dir"));
+}
+
+/// A real core killed mid-recording leaves its samples on disk. The next core
+/// resumes the same recording, and one stop writes one file with the samples from
+/// both processes in order.
+#[test]
+fn a_ride_killed_mid_recording_keeps_its_samples_and_resumes() {
+    let state = unique_state_path();
+    let fit = state.with_file_name("ride.fit");
+
+    let (first, _) = CoreHarness::open_paths(Some(state.clone()), Some(fit.clone()));
+    first.command(SessionCommand::SetTarget(Target::Erg { watts: 210 }));
+    first.command(SessionCommand::StartRecording);
+    first.power(200);
+    for tick in 1..=3 {
+        first.tick(tick);
+    }
+    first.shutdown();
+
+    let (second, attached) = CoreHarness::open_paths(Some(state.clone()), Some(fit.clone()));
+    assert_eq!(attached.recording, RecordingState::Paused);
+    assert_eq!(attached.elapsed_s, 3.0, "the elapsed clock is restored");
+    assert_eq!(
+        attached.control.target,
+        Some(Target::Erg { watts: 210 }),
+        "the rider's target is restored"
+    );
+
+    second.command(SessionCommand::ResumeRecording);
+    second.power(200);
+    for tick in 1..=3 {
+        second.tick(tick);
+    }
+    second.command(SessionCommand::StopRecording);
+    second.tick(4);
+    second.shutdown();
+
+    let bytes = std::fs::read(&fit).expect("the resumed ride wrote its activity");
+    verify(&bytes).expect("header crc, data size and file crc are valid");
+    let file = decode(&bytes).expect("the file decodes");
+    let records: Vec<_> = file
+        .records
+        .iter()
+        .filter(|record| record.global == 20)
+        .collect();
+    assert_eq!(
+        records.len(),
+        6,
+        "three samples before the crash and three after it"
+    );
+    let timestamps: Vec<u32> = records
+        .iter()
+        .filter_map(|record| record.u32(253))
+        .collect();
+    assert_eq!(timestamps.len(), 6);
+    assert!(
+        timestamps.windows(2).all(|pair| pair[1] > pair[0]),
+        "timestamps stay monotonic across crash and resume: {timestamps:?}"
+    );
+    assert!(
+        records.iter().all(|record| record.u16(7) == Some(200)),
+        "the pre-crash samples reached the final file exactly once"
+    );
+
+    let _ = std::fs::remove_dir_all(state.parent().expect("state dir"));
 }
 
 #[test]
@@ -151,8 +222,24 @@ struct CoreHarness {
 
 impl CoreHarness {
     fn open(state: Option<PathBuf>) -> (Self, SessionSnapshot) {
+        Self::open_paths(state, None)
+    }
+
+    fn open_paths(state: Option<PathBuf>, fit: Option<PathBuf>) -> (Self, SessionSnapshot) {
+        use auuki_service::service::{run_core_with, Paths};
         let (inbox, core) = mpsc::sync_channel(16);
-        let handle = thread::spawn(move || run_core(core, state));
+        let handle = thread::spawn(move || {
+            run_core_with(
+                core,
+                Paths {
+                    state,
+                    fit,
+                    credentials: None,
+                },
+                None,
+                None,
+            )
+        });
 
         let (tx, events) = mpsc::channel();
         inbox
@@ -189,6 +276,14 @@ impl CoreHarness {
                 command: Command::SendCommand(command),
             })
             .expect("send command");
+    }
+
+    fn power(&self, watts: i32) {
+        self.inbox.send(CoreMsg::PowerSample(watts)).expect("power");
+    }
+
+    fn tick(&self, tick: u64) {
+        self.inbox.send(CoreMsg::Tick { tick }).expect("tick");
     }
 
     fn next(&mut self) -> ServiceEvent {

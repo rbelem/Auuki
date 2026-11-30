@@ -153,6 +153,8 @@ pub enum ServiceEventBody {
     Error {
         message: String,
     },
+    /// The loaded course after a load, clear or progress change.
+    Course(CourseState),
     /// What the adapter saw on the last scan. An empty list is a real answer.
     Devices(Vec<DeviceInfo>),
     /// The app settings document after a validated change.
@@ -225,6 +227,22 @@ pub struct LapSummary {
     pub cadence_max_rpm: Option<u32>,
 }
 
+/// The loaded course, as the view shows it. The route itself stays in the
+/// service; a client only needs its name, length and where the rider is.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CourseState {
+    pub name: Option<String>,
+    /// Total route length in metres.
+    pub distance_m: Option<f64>,
+    /// Metres travelled along the route.
+    pub progress_m: Option<f64>,
+    /// The grade the course currently commands.
+    pub grade_pct: Option<f32>,
+    /// True while the course still overrides the rider's target.
+    pub active: bool,
+}
+
 /// Everything the view draws. Only the service writes it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionSnapshot {
@@ -247,6 +265,9 @@ pub struct SessionSnapshot {
     /// Every lap closed in the open recording, so a reattach recovers them.
     #[serde(default)]
     pub laps: Vec<LapSummary>,
+    /// The loaded course, or the default when none is loaded.
+    #[serde(default)]
+    pub course: CourseState,
 }
 
 /// `MIGRATION_ANALYSIS.md` §2, "Recording".
@@ -444,6 +465,14 @@ pub enum SessionCommand {
     SetControlLock {
         locked: bool,
     },
+    /// Load a FIT course. The service decodes it, owns the route and drives the
+    /// slope from distance; the client only supplies the file bytes. A file with
+    /// no distance or no altitude is rejected with an `Error` event.
+    LoadCourse {
+        bytes: Vec<u8>,
+    },
+    /// Drop the loaded course and restore the target that was active before it.
+    ClearCourse,
 }
 
 /// Failure modes of the RPC layer.

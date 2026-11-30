@@ -9,6 +9,27 @@ use crate::rpc::ServiceEventBody;
 
 use super::Core;
 
+/// An open recording plus the clock its samples are stamped with.
+/// The recorder needs absolute FIT timestamps, while the service's own clock is
+/// the 1-second tick. A ride therefore keeps the wall clock it started at and
+/// the tick number: every later stamp is start plus ticks elapsed. That keeps
+/// the file monotonic across a pause without reading the wall clock again, and
+/// lets a test drive a whole ride without sleeping. A restored ride resets
+/// started_tick to zero and starts from its last recorded timestamp.
+#[derive(Clone, Debug)]
+pub(super) struct Ride {
+    pub(super) recorder: auuki_fit::Recorder,
+    pub(super) started_at: auuki_fit::Timestamp,
+    pub(super) started_tick: u64,
+}
+
+impl Ride {
+    pub(super) fn at(&self, tick: u64) -> auuki_fit::Timestamp {
+        self.started_at
+            .plus(tick.saturating_sub(self.started_tick) as u32)
+    }
+}
+
 impl Core {
     /// Fill the fields the service derives rather than a sensor.
     pub(super) fn decorate(&self, metrics: &mut Metrics) {

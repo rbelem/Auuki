@@ -13,6 +13,8 @@
 //! * DispatchEvent(UiWatchPause) becomes Paused, UiWatchResume becomes Resumed,
 //!   UiWatchStop becomes Stopped.
 
+use serde::{Deserialize, Serialize};
+
 use crate::recording::{Activity, Recording, Sample};
 use crate::value::Timestamp;
 
@@ -25,7 +27,7 @@ pub enum Effect {
     Stopped(Timestamp),
 }
 
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Recorder {
     open: Option<Recording>,
     finished: Vec<Activity>,

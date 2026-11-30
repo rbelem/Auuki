@@ -9,10 +9,9 @@ use crate::header::{FileHeader, HeaderError, CRC_LEN, HEADER_LEN};
 
 const MAX_LOCAL_TYPES: usize = 16;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecodeError {
     NotEnoughBytes,
-    CompressedTimestampHeaderUnsupported,
     UnknownLocalType(u8),
     BadFile(HeaderError),
 }
@@ -32,6 +31,26 @@ struct Definition {
     data_len: usize,
 }
 
+impl Definition {
+    /// The layout and length a compressed-timestamp record uses. The header omits
+    /// the timestamp field, so its bytes and the offset shift that follow it are
+    /// removed. A definition without a timestamp is used unchanged.
+    fn compressed(&self) -> (Vec<FieldLayout>, usize) {
+        let mut layout = Vec::with_capacity(self.layout.len());
+        let mut removed = 0usize;
+        for field in &self.layout {
+            if !field.developer && field.number == 253 {
+                removed = field.size;
+                continue;
+            }
+            let mut field = field.clone();
+            field.offset = field.offset.saturating_sub(removed);
+            layout.push(field);
+        }
+        (layout, self.data_len.saturating_sub(removed))
+    }
+}
+
 /// One decoded data message: its global number, its raw field bytes, and where
 /// each field sits.
 #[derive(Clone, Debug)]
@@ -48,6 +67,25 @@ impl DecodedRecord {
             .iter()
             .find(|f| !f.developer && f.number == number)
             .and_then(|f| self.data.get(f.offset..f.offset + f.size))
+    }
+
+    /// Raw bytes of a developer field, which shares no numbering with the
+    /// standard fields.
+    pub fn developer_raw(&self, number: u8) -> Option<&[u8]> {
+        self.layout
+            .iter()
+            .find(|f| f.developer && f.number == number)
+            .and_then(|f| self.data.get(f.offset..f.offset + f.size))
+    }
+
+    /// A standard string field, decoded up to its NUL terminator.
+    pub fn string(&self, number: u8) -> Option<String> {
+        let raw = self.raw(number)?;
+        let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
+        std::str::from_utf8(&raw[..end])
+            .ok()
+            .map(str::to_owned)
+            .filter(|value| !value.is_empty())
     }
 
     pub fn u16(&self, number: u8) -> Option<u16> {
@@ -97,8 +135,26 @@ pub fn decode(file: &[u8]) -> Result<DecodedFile, DecodeError> {
         let header = *file.get(i).ok_or(DecodeError::NotEnoughBytes)?;
         i += 1;
 
+        // A compressed-timestamp header names a 2-bit local type and a 5-bit
+        // timestamp offset. The record omits the timestamp field itself, which
+        // this reader does not need: a course only reads distance and altitude.
         if header & 0x80 != 0 {
-            return Err(DecodeError::CompressedTimestampHeaderUnsupported);
+            let local = usize::from((header >> 5) & 0x03);
+            let definition = defs[local]
+                .as_ref()
+                .ok_or(DecodeError::UnknownLocalType(local as u8))?;
+            let (layout, data_len) = definition.compressed();
+            let next = i + data_len;
+            if next > end {
+                return Err(DecodeError::NotEnoughBytes);
+            }
+            records.push(DecodedRecord {
+                global: definition.global,
+                data: file[i..next].to_vec(),
+                layout,
+            });
+            i = next;
+            continue;
         }
 
         if header & 0x40 != 0 {

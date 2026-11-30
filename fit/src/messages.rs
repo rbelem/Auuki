@@ -19,6 +19,8 @@ pub const LOCAL_HRV: u8 = 4;
 pub const LOCAL_LAP: u8 = 5;
 pub const LOCAL_SESSION: u8 = 6;
 pub const LOCAL_ACTIVITY: u8 = 7;
+pub const LOCAL_DEVELOPER_DATA_ID: u8 = 8;
+pub const LOCAL_FIELD_DESCRIPTION: u8 = 9;
 
 pub const GLOBAL_FILE_ID: u16 = 0;
 pub const GLOBAL_FILE_CREATOR: u16 = 49;
@@ -28,6 +30,9 @@ pub const GLOBAL_HRV: u16 = 132;
 pub const GLOBAL_LAP: u16 = 19;
 pub const GLOBAL_SESSION: u16 = 18;
 pub const GLOBAL_ACTIVITY: u16 = 34;
+pub const GLOBAL_COURSE: u16 = 31;
+pub const GLOBAL_FIELD_DESCRIPTION: u16 = 206;
+pub const GLOBAL_DEVELOPER_DATA_ID: u16 = 207;
 
 /// The hrv time field is five uint16 slots; unused slots are invalid.
 pub const HRV_SLOTS: usize = 5;
@@ -45,6 +50,12 @@ const MANUFACTURER_GARMIN: u16 = 1;
 const PRODUCT_EDGE_1030: u16 = 3570;
 const SERIAL_NUMBER: u32 = 3_313_379_353;
 const SOFTWARE_VERSION: u16 = 29;
+/// FIT's "development" manufacturer, for a field this app defines itself.
+const MANUFACTURER_DEVELOPMENT: u16 = 255;
+/// The developer field number of skin temperature inside the record message.
+pub const DEVELOPER_SKIN_TEMPERATURE: u8 = 0;
+pub const DEVELOPER_DATA_INDEX: u8 = 0;
+const BASE_TYPE_U16: u8 = 0x84;
 
 fn u16_scaled(value: f64, scale: f64) -> u16 {
     (value * scale).round().clamp(0.0, f64::from(u16::MAX)) as u16
@@ -147,11 +158,83 @@ pub fn record(record: &RecordSample) -> DataMessage {
                 sample.grade.map(|v| Scalar::I16(i16_scaled(v, 100.0))),
             ),
             Field::scalar(62, BaseType::U8, Some(Scalar::U8(0))), // device_index
-            Field::scalar(54, BaseType::U16, None),               // total_hemoglobin_conc
-            Field::scalar(57, BaseType::U16, None),               // saturated_hemoglobin_percent
-            Field::scalar(139, BaseType::U16, None),              // core_temperature
+            Field::scalar(
+                54,
+                BaseType::U16,
+                sample
+                    .total_hemoglobin_gdl
+                    .map(|v| Scalar::U16(u16_scaled(v, 100.0))),
+            ),
+            Field::scalar(
+                57,
+                BaseType::U16,
+                sample
+                    .smo2_percent
+                    .map(|v| Scalar::U16(u16_scaled(v, 10.0))),
+            ),
+            Field::scalar(
+                139,
+                BaseType::U16,
+                sample
+                    .core_temp_c
+                    .map(|v| Scalar::U16(u16_scaled(v, 100.0))),
+            ),
+            // The FIT profile has no standard skin-temperature record field, so
+            // this one is declared by field_description() below.
+            Field::developer_scalar(
+                DEVELOPER_SKIN_TEMPERATURE,
+                BaseType::U16,
+                sample
+                    .skin_temp_c
+                    .map(|v| Scalar::U16(u16_scaled(v, 100.0))),
+            ),
         ],
     }
+}
+
+/// The developer-data identity the record's skin-temperature field belongs to.
+pub fn developer_data_id() -> DataMessage {
+    DataMessage {
+        global: GLOBAL_DEVELOPER_DATA_ID,
+        local: LOCAL_DEVELOPER_DATA_ID,
+        fields: vec![
+            Field::scalar(
+                2,
+                BaseType::U16,
+                Some(Scalar::U16(MANUFACTURER_DEVELOPMENT)),
+            ),
+            Field::scalar(3, BaseType::U8, Some(Scalar::U8(DEVELOPER_DATA_INDEX))),
+            Field::scalar(4, BaseType::U32, Some(Scalar::U32(1))),
+        ],
+    }
+}
+
+/// Describe the record's developer skin-temperature field: UINT16, scale 100,
+/// unit C. Without this message a consumer would see an opaque developer field.
+pub fn field_description() -> DataMessage {
+    DataMessage {
+        global: GLOBAL_FIELD_DESCRIPTION,
+        local: LOCAL_FIELD_DESCRIPTION,
+        fields: vec![
+            Field::scalar(0, BaseType::U8, Some(Scalar::U8(DEVELOPER_DATA_INDEX))),
+            Field::scalar(
+                1,
+                BaseType::U8,
+                Some(Scalar::U8(DEVELOPER_SKIN_TEMPERATURE)),
+            ),
+            Field::scalar(2, BaseType::U8, Some(Scalar::U8(BASE_TYPE_U16))),
+            field_string(3, "skin_temperature"),
+            Field::scalar(6, BaseType::U8, Some(Scalar::U8(100))),
+            field_string(8, "C"),
+        ],
+    }
+}
+
+/// A NUL-terminated FIT string field.
+fn field_string(number: u8, value: &str) -> Field {
+    let mut bytes = value.as_bytes().to_vec();
+    bytes.push(0);
+    Field::bytes(number, BaseType::String, bytes)
 }
 
 /// The hrv message for a record's R-R intervals, or None when it has none.

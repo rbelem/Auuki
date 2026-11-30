@@ -14,7 +14,9 @@ use crate::design::{
     BLACK, BORDER, CHROME, GRAPH_HEADING, GRAY, HEADER_LABEL, RED, TILE_LABEL, TILE_VALUE,
     TILE_VALUE_SMALL, WHITE, YELLOW,
 };
-use crate::protocol::{DeviceRole, DeviceStatus, RpcError, SettingsPatch, TileSelection};
+use crate::protocol::{
+    DeviceRole, DeviceStatus, RpcError, SessionCommand, SettingsPatch, TileSelection,
+};
 use crate::units;
 use crate::widgets;
 use crate::{State, clock};
@@ -47,6 +49,7 @@ pub fn view(s: &State) -> El {
         .h_full()
         .child(header(s))
         .child(status_strip(s))
+        .child(course_bar(s))
         .child(tiles(s).grow(2.5).min_h(0.0))
         .child(
             graph_card("Graph", el().w_full().grow(1.0))
@@ -144,7 +147,9 @@ fn status_strip(s: &State) -> El {
 }
 
 fn status_state(s: &State) -> (String, Color, bool) {
-    if let Some(error) = s.last_error() {
+    if let Some(error) = &s.service_error {
+        (format!("SERVICE: {error}"), RED, false)
+    } else if let Some(error) = s.last_error() {
         (format!("SERVICE ERROR: {}", error_label(error)), RED, true)
     } else if s.needs_resync() {
         ("OUT OF SYNC - RESYNCING".to_owned(), YELLOW, true)
@@ -166,6 +171,54 @@ fn error_label(error: &RpcError) -> &'static str {
 }
 
 /// The heart-rate link's status, when the service reports one for that role.
+/// The course row: the loaded route's name and progress, with a host picker to
+/// load one and a clear action once one is loaded. It is always present so the
+/// rider can find the picker before any course exists.
+fn course_bar(s: &State) -> El {
+    let loaded = s.session.course.name.is_some();
+    let mut bar = row()
+        .key("course-bar")
+        .w_full()
+        .h(22.0)
+        .fill(CHROME)
+        .items_center()
+        .justify_center()
+        .gap(8.0)
+        .child(text("COURSE").font(HEADER_LABEL).color(GRAY))
+        .child(
+            text(crate::course::label(&s.session.course))
+                .font(HEADER_LABEL)
+                .color(WHITE),
+        )
+        .child(
+            row()
+                .key("course-load")
+                .role("button")
+                .label("Load FIT course")
+                .focusable(true)
+                .px(8.0)
+                .h_full()
+                .center()
+                .on_press_tx(crate::course::request_load)
+                .child(text("LOAD").font(HEADER_LABEL).color(WHITE)),
+        );
+    if loaded {
+        bar = bar.child(
+            row()
+                .key("course-clear")
+                .role("button")
+                .label("Clear course")
+                .focusable(true)
+                .px(8.0)
+                .h_full()
+                .center()
+                .on_press(|s: &mut State| s.send(SessionCommand::ClearCourse))
+                .child(text("CLEAR").font(HEADER_LABEL).color(WHITE)),
+        );
+    }
+    bar
+}
+
 fn hrm_status(s: &State) -> Option<DeviceStatus> {
     s.session
         .device

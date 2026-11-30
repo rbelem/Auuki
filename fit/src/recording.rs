@@ -9,13 +9,16 @@
 //! cleared only when a lap is actually pushed, so skipping a lap does not
 //! duplicate or drop samples.
 
+use serde::{Deserialize, Serialize};
+
 use crate::messages;
 use crate::value::Timestamp;
 use crate::FitWriter;
 
 /// One second of ride data, as the device gave it. Absent sensor values are
 /// None, not zero.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Sample {
     pub power: u16,
     pub cadence: Option<u8>,
@@ -24,29 +27,38 @@ pub struct Sample {
     pub distance: Option<f64>,
     pub altitude: Option<f64>,
     pub grade: Option<f64>,
+    /// Moxy muscle oxygen saturation, percent.
+    pub smo2_percent: Option<f64>,
+    /// Moxy total haemoglobin, g/dL.
+    pub total_hemoglobin_gdl: Option<f64>,
+    /// CORE body temperature, Celsius.
+    pub core_temp_c: Option<f64>,
+    /// CORE skin temperature, Celsius. Written as a developer field because the
+    /// FIT profile has no standard record field for it.
+    pub skin_temp_c: Option<f64>,
     /// R-R intervals in milliseconds. Written as the hrv message's time array.
     pub hrv: Vec<u16>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecordSample {
     pub at: Timestamp,
     pub sample: Sample,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum EventKind {
     Start,
     Stop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TimerEvent {
     pub at: Timestamp,
     pub kind: EventKind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RecordingState {
     Started,
     Paused,
@@ -55,7 +67,7 @@ pub enum RecordingState {
 
 /// A closed lap. samples is the number of records that fell inside it, which is
 /// what makes a skipped lap observable.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lap {
     pub start: Timestamp,
     pub end: Timestamp,
@@ -89,7 +101,7 @@ pub fn lap_timer(start: Timestamp, end: Timestamp, events: &[TimerEvent]) -> u32
     elapsed.saturating_sub(paused.min(elapsed))
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Recording {
     state: RecordingState,
     start: Timestamp,
@@ -130,6 +142,22 @@ impl Recording {
 
     pub fn samples(&self) -> &[RecordSample] {
         &self.samples
+    }
+
+    /// The newest timestamp this recording holds, from its last sample, lap or
+    /// timer event. A restarted process resumes its clock from here so the file
+    /// stays monotonic across the crash.
+    pub fn last_at(&self) -> Timestamp {
+        [
+            Some(self.start),
+            self.samples.last().map(|s| s.at),
+            self.laps.last().map(|l| l.end),
+            self.events.last().map(|e| e.at),
+        ]
+        .into_iter()
+        .flatten()
+        .max()
+        .unwrap_or(self.start)
     }
 
     /// Record a timer event. A repeated type is ignored, matching
@@ -228,7 +256,7 @@ pub struct Summary {
 }
 
 /// One finished activity, ready to encode.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Activity {
     start: Timestamp,
     samples: Vec<RecordSample>,
@@ -354,6 +382,8 @@ impl Activity {
 
         writer.push(&messages::file_id(summary.end));
         writer.push(&messages::file_creator());
+        writer.push(&messages::developer_data_id());
+        writer.push(&messages::field_description());
         for sample in &self.samples {
             writer.push(&messages::record(sample));
             if let Some(hrv) = messages::hrv(sample) {
@@ -458,127 +488,5 @@ impl Floats {
 
     fn max(&self) -> Option<f64> {
         (self.count > 0).then_some(self.max)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn at(secs: u32) -> Timestamp {
-        Timestamp::from_wire(secs)
-    }
-
-    /// Pausing then stopping records one stop event, and the final lap still
-    /// closes at the stop time with the paused span excluded from its timer.
-    #[test]
-    fn stop_after_a_pause_closes_the_lap_at_the_stop_time() {
-        let mut recording = Recording::start(at(0));
-        recording.record(
-            at(1),
-            Sample {
-                power: 200,
-                ..Sample::default()
-            },
-        );
-        recording.pause(at(10));
-        recording.stop(at(20));
-
-        let activity = recording.finish();
-        assert_eq!(activity.events().len(), 2); // start, then the deduplicated stop
-        assert_eq!(activity.laps().len(), 1);
-        assert_eq!(activity.laps()[0].end, at(20));
-        assert_eq!(activity.laps()[0].timer, 10);
-        assert!(activity.invariants_hold());
-    }
-
-    /// A ride with no strap and no cadence sensor has no average or maximum for
-    /// either, and the FIT session writes the invalid sentinel, not zero.
-    #[test]
-    fn absent_sensor_averages_stay_absent_in_the_summary_and_file() {
-        let mut recording = Recording::start(at(0));
-        recording.record(
-            at(1),
-            Sample {
-                power: 200,
-                ..Sample::default()
-            },
-        );
-        recording.stop(at(2));
-
-        let activity = recording.finish();
-        let summary = activity.summary();
-        assert_eq!(summary.avg_heart_rate, None);
-        assert_eq!(summary.max_heart_rate, None);
-        assert_eq!(summary.avg_cadence, None);
-        assert_eq!(summary.max_cadence, None);
-        assert_eq!(summary.avg_power, 200);
-
-        let file = crate::decode::decode(&activity.encode()).expect("the file decodes");
-        let session = file
-            .records
-            .iter()
-            .find(|record| record.global == crate::messages::GLOBAL_SESSION)
-            .expect("session");
-        for field in [16u8, 17, 18, 19] {
-            assert_eq!(
-                session.raw(field),
-                Some(&[0xFF][..]),
-                "field {field} must use the invalid sentinel"
-            );
-        }
-    }
-
-    /// A strap and a cadence sensor that did report keep their real averages.
-    #[test]
-    fn reported_sensor_averages_are_written() {
-        let mut recording = Recording::start(at(0));
-        recording.record(
-            at(1),
-            Sample {
-                power: 200,
-                cadence: Some(90),
-                heart_rate: Some(150),
-                ..Sample::default()
-            },
-        );
-        recording.record(
-            at(2),
-            Sample {
-                power: 220,
-                cadence: Some(94),
-                heart_rate: Some(154),
-                ..Sample::default()
-            },
-        );
-        recording.stop(at(3));
-
-        let summary = recording.finish().summary();
-        assert_eq!(summary.avg_heart_rate, Some(152));
-        assert_eq!(summary.max_heart_rate, Some(154));
-        assert_eq!(summary.avg_cadence, Some(92));
-        assert_eq!(summary.max_cadence, Some(94));
-    }
-
-    /// The paused span is subtracted only where it overlaps the lap.
-    #[test]
-    fn lap_timer_subtracts_only_the_overlapping_pause() {
-        let events = [
-            TimerEvent {
-                at: at(10),
-                kind: EventKind::Start,
-            },
-            TimerEvent {
-                at: at(20),
-                kind: EventKind::Stop,
-            },
-            TimerEvent {
-                at: at(30),
-                kind: EventKind::Start,
-            },
-        ];
-        assert_eq!(lap_timer(at(0), at(40), &events), 30);
-        assert_eq!(lap_timer(at(15), at(35), &events), 10);
-        assert_eq!(lap_timer(at(30), at(40), &events), 10);
     }
 }

@@ -20,7 +20,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::protocol::{
-    Command, RpcError, ServiceEvent, TOKEN_PATH_ENV, UI_TOKEN_PATH_ENV, UiEvent, default_token_path,
+    Command, RpcError, Seq, ServiceEvent, TOKEN_PATH_ENV, UI_TOKEN_PATH_ENV, UiEvent,
+    default_token_path,
 };
 
 /// Refuse frames larger than this. The service uses the same limit.
@@ -202,5 +203,13 @@ fn read_exact(reader: &mut impl Read, buf: &mut [u8]) -> Result<(), RpcError> {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == ErrorKind::UnexpectedEof => Err(RpcError::Disconnected),
         Err(error) => Err(io(error)),
+    }
+}
+
+/// A resync request. The sequence is a hint; the service answers with a full snapshot either
+/// way.
+pub(crate) fn resync_command(last: Option<Seq>) -> Command {
+    Command::Resync {
+        after: last.unwrap_or_default(),
     }
 }

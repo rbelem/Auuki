@@ -221,6 +221,66 @@ fn a_slope_ride_records_grade_and_altitude() {
     );
 }
 
+/// Moxy and CORE keep the raw readings on the record: total haemoglobin (54),
+/// saturated haemoglobin (57), core temperature (139) and the developer skin
+/// temperature field.
+#[test]
+fn moxy_and_core_readings_reach_the_record() {
+    let harness = RideHarness::start("moxy-core");
+    let file = harness.ride(|harness| {
+        harness.sensor(auuki_ble::SensorReading::SmO2 {
+            sensor_count: 1739,
+            current_percent: 53.3,
+            total_hemoglobin_gdl: 12.16,
+        });
+        harness.sensor(auuki_ble::SensorReading::CoreTemp {
+            core_c: 38.12,
+            skin_c: Some(38.47),
+            heart_rate_bpm: None,
+        });
+        harness.tick(1);
+    });
+
+    let record = records(&file)[0];
+    assert_eq!(record.u16(54), Some(1_216), "total haemoglobin, g/dL x100");
+    assert_eq!(record.u16(57), Some(533), "SmO2 percent x10");
+    assert_eq!(record.u16(139), Some(3_812), "core temperature x100");
+    assert_eq!(
+        record.developer_raw(0),
+        Some(&[0x07, 0x0F][..]),
+        "skin temperature x100 in the developer field"
+    );
+}
+
+/// No Moxy and no CORE link means every sensor field is the invalid sentinel,
+/// not zero. Skin temperature is a developer field, so it uses 0xFFFF too.
+#[test]
+fn absent_sensor_fields_are_invalid_not_zero() {
+    let harness = RideHarness::start("absent-sensor-fields");
+    let file = harness.ride(|harness| {
+        harness.sensor(auuki_ble::SensorReading::Power {
+            watts: 200,
+            cadence_rpm: None,
+            speed_kph: None,
+        });
+        harness.tick(1);
+    });
+
+    let record = records(&file)[0];
+    for field in [54u8, 57, 139] {
+        assert_eq!(
+            record.raw(field),
+            Some(&[0xFF, 0xFF][..]),
+            "field {field} must be absent, not zero"
+        );
+    }
+    assert_eq!(
+        record.developer_raw(0),
+        Some(&[0xFF, 0xFF][..]),
+        "the skin temperature developer field must be absent, not zero"
+    );
+}
+
 /// A ride with no strap and no cadence sensor writes the invalid sentinel for
 /// both averages and maxima, not zero.
 #[test]

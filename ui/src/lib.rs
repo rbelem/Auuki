@@ -25,6 +25,7 @@ pub use auuki_protocol as protocol;
 pub mod transport;
 
 mod chart;
+mod course;
 mod design;
 mod devices;
 mod export;
@@ -148,6 +149,8 @@ pub struct State {
     pub(crate) save_status: export::SaveStatus,
     /// An open device chooser, or Closed. The chosen slots themselves live in the snapshot.
     pub(crate) chooser: devices::Chooser,
+    /// A service-reported failure (a rejected course, a refused target) to show in the strip.
+    pub(crate) service_error: Option<String>,
     /// A scan is in flight; cleared by the next Devices answer, empty or not.
     pub(crate) scanning: bool,
     /// The dial values before SET, kept so a press does not wait for the service.
@@ -182,6 +185,7 @@ impl Default for State {
             stop_prompt: widgets::StopPrompt::Idle,
             save_status: export::SaveStatus::Idle,
             chooser: devices::Chooser::Closed,
+            service_error: None,
             scanning: false,
             settings_draft: settings::SettingsDraft::default(),
             target_memory: TargetMemory::default(),
@@ -335,7 +339,7 @@ impl State {
         // Resync with a full snapshot, which clears the flag.
         if self.needs_resync && !self.resync_in_flight {
             let result = match link.as_mut() {
-                Some(transport) => transport.send(&resync_command(self.last_seq)),
+                Some(transport) => transport.send(&transport::resync_command(self.last_seq)),
                 None => Ok(()),
             };
             match result {
@@ -403,7 +407,7 @@ impl State {
         // A fresh client attaches; a client that lost events resyncs, which also answers with
         // a snapshot.
         let command = if self.needs_resync {
-            resync_command(self.last_seq)
+            transport::resync_command(self.last_seq)
         } else {
             Command::Attach
         };
@@ -463,6 +467,7 @@ impl State {
                 }
                 self.needs_resync = false;
                 self.resync_in_flight = false;
+                self.service_error = None;
                 settings::sync_draft(self);
             }
             ServiceEventBody::Recording(state) => {
@@ -498,24 +503,17 @@ impl State {
                 self.session.elapsed_s = metrics.elapsed_s;
                 self.session.metrics = Some(metrics);
             }
-            // A closed lap reaches the wire now; the Home lap counters that read it
-            // land with the advanced-metrics UI ticket.
+            // The Home lap counters that read this land with the advanced-metrics ticket.
             ServiceEventBody::Lap(_) => {}
-            // A trainer refusal is shown by the control ticket; keep the view
-            // compiling against the additive wire event.
-            ServiceEventBody::Error { .. } => {}
+            ServiceEventBody::Course(course) => {
+                self.session.course = course;
+                self.service_error = None;
+            }
+            ServiceEventBody::Error { message } => self.service_error = Some(message),
             // A rejected role never produced a slot. The device chooser shows the
             // typed reason in its own ticket; keep the view compiling until then.
             ServiceEventBody::DeviceRejected { .. } => {}
         }
-    }
-}
-
-/// A resync request. The sequence is a hint; the service answers with a full snapshot either
-/// way.
-fn resync_command(last: Option<Seq>) -> Command {
-    Command::Resync {
-        after: last.unwrap_or_default(),
     }
 }
 

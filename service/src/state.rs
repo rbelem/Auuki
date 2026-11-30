@@ -5,7 +5,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use auuki_fit as fit;
 
-use crate::restore::restore;
+use crate::restore::{restore, Restored};
 use crate::rpc::{Metrics, RecordingState, WorkoutState};
 use crate::session::{Effect, Session};
 use crate::session::{WatchStatus, WorkoutStatus};
@@ -46,6 +46,12 @@ pub(crate) fn sample(
         distance: metrics.distance_km.map(|km| km * 1000.0),
         altitude: altitude_m,
         grade: grade_pct,
+        // Moxy and CORE readings pass through unchanged; a link that is not live
+        // leaves the field None, which the writer turns into the invalid sentinel.
+        smo2_percent: metrics.smo2_percent,
+        total_hemoglobin_gdl: metrics.total_hemoglobin_gdl,
+        core_temp_c: metrics.core_temp_c,
+        skin_temp_c: metrics.skin_temp_c,
         hrv: rr_interval_s.iter().filter_map(|s| rr_millis(*s)).collect(),
     }
 }
@@ -111,24 +117,24 @@ pub(crate) fn workout(status: WorkoutStatus) -> WorkoutState {
     }
 }
 
-/// Read a persisted session, or return a fresh one. Every failure mode is safe: a corrupt or
+/// Read a persisted ride, or return a fresh one. Every failure mode is safe: a corrupt or
 /// unreadable file is logged and treated as no session, so the service always starts.
-pub(crate) fn load_session(path: &Path) -> Session {
+pub(crate) fn load_session(path: &Path) -> Restored {
     match std::fs::read(path) {
         Ok(bytes) => match restore(&bytes) {
-            Ok(session) => {
+            Ok(restored) => {
                 eprintln!("restored session from {}", path.display());
-                session
+                restored
             }
             Err(error) => {
                 eprintln!("restore {}: {error}; starting fresh", path.display());
-                Session::new()
+                Restored::default()
             }
         },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Session::new(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Restored::default(),
         Err(error) => {
             eprintln!("restore {}: {error}; starting fresh", path.display());
-            Session::new()
+            Restored::default()
         }
     }
 }
