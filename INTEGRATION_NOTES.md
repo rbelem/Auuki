@@ -1,6 +1,14 @@
 # Integration notes (after merging impl-service, impl-domain, impl-ui)
 
-## Verified in the unified workspace
+> **Status:** the dated sections are history: what was verified at the time, not
+> a current claim. Current facts: `auuki-protocol` is the single wire crate and
+> both `auuki-service` and `auuki-ui` depend on it; the service writes a FIT file
+> at ride stop when `AUUKI_FIT_PATH` is set, and the Kotlin host exports it since
+> commit 658cb50 (ticket #4). Rune is pinned to rev
+> `a781228377ff30e0335d26a5ed57d6c16e78d3c0` in the workspace `Cargo.toml`;
+> `scripts/check_rune_pins.py` checks every pin.
+
+## Verified in the unified workspace (historical evidence)
 
 - Formal: session.qnt and service_split.qnt pass (see formalism/README.md).
 - `cargo test -p auuki-service`: 10 passed.
@@ -13,22 +21,17 @@
 
 ## Deliberate TODOs and risks
 
-1. ~~**Two protocol definitions are not yet reconciled.**~~ RESOLVED: `auuki-protocol` is the single wire crate; both service and UI use it (commit c55afad). `service/src/rpc.rs` has
-   `Command`, `ServiceEvent`, `RpcError`. `ui/src/protocol.rs` has `UiCommand`,
-   `UiEvent`, seq-wrapped `ServiceEvent`, `SessionSnapshot`, `SessionCommand`.
-   They have different shapes. Merging them is a wire-protocol design decision,
-   not a mechanical edit. Do not pretend they are the same type. Next step:
-   extract a `protocol/` crate with one definition and migrate both callers in
-   one wave (Migrate Callers Then Delete Legacy APIs).
+1. ~~**Two protocol definitions not yet reconciled.**~~ RESOLVED (commit c55afad):
+   `auuki-protocol` is the single wire crate; `auuki-service` and `auuki-ui` both
+   depend on it, so there is one definition and no drift.
 2. ~~**UI cannot build inside devbox as configured.**~~ RESOLVED: libxkbcommon, wayland, vulkan-loader and mesa are pinned in devbox.json; `devbox run test:rust` passes (commit b0e58f2). Rune needs libxkbcommon,
    wayland, a Vulkan loader and a software driver (lavapipe on this machine).
    The UI agent built with the host rustup toolchain plus Nix store libs and
    documented exact flags in `ui/README.md`. Add these packages to devbox.json
    when a reproducible headless GPU CI path is required.
-3. ~~**UI outbox is not drained.**~~ RESOLVED: `ui/src/transport.rs` drains it over loopback; a real-service handshake test proves Attach → StartRecording → Tick reaches the view (commit eb88457). `State::send` queues `UiCommand` values but no
-   RPC client exists yet. The snapshot path is real; the command path is a TODO.
+3. ~~**UI outbox is not drained.**~~ RESOLVED: `ui/src/transport.rs` drains it over loopback; a real-service handshake test proves Attach → StartRecording → Tick reaches the view (commit eb88457).
 4. ~~**Golden element trees are not committed.**~~ RESOLVED: `ui/snapshots/` goldens with `scripts/check_ui_golden.py` in `check_all.sh` (commit b0e58f2). Four scenes render PNG + tree
-   into ignored `target/snap`. Commit one tree per screen and diff in CI.
+   into ignored `target/snap`.
 5. ~~**Service snapshot is written but not restored on startup.**~~ RESOLVED:
    `service/src/restore.rs` decodes `AUUKI_STATE_PATH` and pauses any live
    recording (watch.js `restoreWorkout`), keeping the workout and interval
@@ -49,7 +52,7 @@ Serializing Shared State), then merged in dependency order service → domain �
 UI. The two add/add conflicts were Cargo.toml and Cargo.lock, resolved by making
 one workspace and regenerating the lock from the pinned manifests.
 
-## Final state (2026-11-29)
+## Final state (2026-11-29) — historical evidence
 
 All five workstreams integrated and verified:
 
@@ -67,21 +70,24 @@ violations. The Kotlin host compiles against `android-35/android.jar`. A real
 `auuki-service` killed mid-ride restarts with `recording=paused` and
 `workout=started`.
 
-Remaining open risks: BLE radio not tested against real hardware; the FIT recorder
-is not yet wired into the service; emulator rendering needs a lavapipe/release
-build. The API 33+ notification permission is requested by
-`AuukiPermissionActivity`, and loopback now requires a per-process token
+Remaining open risks: BLE radio not tested against real hardware; emulator
+rendering needs a lavapipe/release build. The API 33+ notification permission is
+requested by `AuukiPermissionActivity`, and loopback now requires a per-process token
 (`service/src/auth.rs`); neither has been exercised on a physical API 33+
 device yet. The physical phone rendered the earlier APK correctly; the newest APK was validated on an emulated device whose GPU cannot render Rune's debug build.
 
-## Second integration pass (2026-11-29 evening)
+## Second integration pass (2026-11-29 evening) — historical evidence
 
 Closed the remaining ride blockers:
 
 - `auuki-protocol`: `Metrics` sample and `Devices`/device commands; single wire definition.
-- `auuki-service`: live metrics in snapshots, radio scan/connect/reconnect with bounded backoff, FIT file written at ride stop, paused snapshot restore, authenticated loopback.
+- `auuki-service`: live metrics in snapshots, radio scan and connect, FIT file written at ride stop when `AUUKI_FIT_PATH` is set, paused snapshot restore, authenticated loopback. Reconnect with bounded backoff applies to the trainer channel only; a role link that drops is not retried (`service/src/radio/sensor.rs`).
 - `auuki-ui`: Home tiles render live metrics when attached, `--` when unknown.
 - `auuki-android`: runtime `POST_NOTIFICATIONS` permission activity; service starts after grant.
 - Refactored `service.rs` into `net.rs` and `state.rs` to stay under the 600-line guardrail.
 
-Verification: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0. On emulator-5554 after granting POST_NOTIFICATIONS: `AuukiService` isForeground=true and Rune ticks every second with subscribers=0.
+FIT scope of this pass: the standalone service and the tests wrote FIT at ride
+stop. The Android host did not export `AUUKI_FIT_PATH` until commit 658cb50
+(ticket #4), so on-device rides from this pass left no FIT file.
+
+Verification at the time: `cargo check --workspace --all-targets` clean; all workspace tests pass; `scripts/verify-android-ui.sh` 12 pass / 0 fail; `scripts/check_all.sh` exit 0. On emulator-5554 after granting POST_NOTIFICATIONS: `AuukiService` isForeground=true and Rune ticks every second with subscribers=0.
