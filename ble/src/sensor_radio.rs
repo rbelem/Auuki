@@ -234,8 +234,9 @@ fn measurement_characteristic(role: DeviceRole) -> Option<GattCharacteristic> {
 
 /// One notification, decoded by the characteristic it arrived on.
 ///
-/// Only 0x2A37 has a decoder here. Anything else yields `Ok(None)`: the link is
-/// live, the value is simply not an input the session can use yet.
+/// Heart rate (0x2A37) and cycling speed/cadence (0x2A5B) have decoders here.
+/// Anything else yields `Ok(None)`: the link is live, but the value is not an
+/// input the session can use yet.
 fn decode(
     characteristic: u128,
     value: &[u8],
@@ -246,10 +247,10 @@ fn decode(
     }
     if characteristic == crate::uuids::SPEED_CADENCE_MEASUREMENT {
         let measurement = crate::cscs::decode(value)?;
-        let (cadence_rpm, speed_kph) = derived.observe(&measurement);
+        let (cadence, speed) = derived.observe(&measurement);
         return Ok(Some(PowerSample {
-            cadence_rpm: Some(cadence_rpm),
-            speed_kph: Some(speed_kph),
+            cadence_rpm: cadence,
+            speed_kph: speed,
             ..PowerSample::default()
         }));
     }

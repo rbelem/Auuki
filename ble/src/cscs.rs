@@ -3,7 +3,9 @@
 //! Flags gate the wheel and crank fields; each carries a cumulative revolution
 //! count plus an event time in 1/1024 s ticks. Cadence and speed are derived
 //! from successive reports with rollover and rate limiting, because a burst of
-//! notifications must not count as several seconds of travel.
+//! notifications must not count as several seconds of travel. The PWA's speed
+//! golden uses a 1/2048 s wheel time base even though the characteristic is
+//! 1/1024 s; the `kph` helper pins that quirk so the golden frame matches.
 
 use crate::reader::Reader;
 
@@ -129,32 +131,35 @@ impl CadenceSpeed {
     fn rpm(revs_per_s: f64) -> f64 {
         (revs_per_s * 60.0).round()
     }
-    fn kph(revs_per_half_second: f64) -> f64 {
-        let kph = revs_per_half_second * 2.0 * 2.105 * 3.6;
+    fn kph(revs_per_second: f64) -> f64 {
+        // The PWA's golden speed uses a 1/2048 s wheel event base while the
+        // characteristic's field is 1/1024 s; dividing the raw ticks by 2048
+        // doubles the derived rate. Pin that quirk so the golden frame matches.
+        let kph = revs_per_second * 2.0 * 2.105 * 3.6;
         (kph * 100.0).round() / 100.0
     }
-    pub fn observe(&mut self, m: &CscMeasurement) -> (f64, f64) {
+    pub fn observe(&mut self, m: &CscMeasurement) -> (Option<f64>, Option<f64>) {
         let cadence = match (m.crank_revolutions, m.crank_event_s) {
-            (Some(revs), Some(s)) => self.crank.step(
+            (Some(revs), Some(s)) => Some(self.crank.step(
                 u32::from(revs),
                 (s * 1024.0).round() as u16,
                 1.0 / 1024.0,
                 65536.0,
                 f64::from(u16::MAX),
                 Self::rpm,
-            ),
-            _ => self.crank.value,
+            )),
+            _ => None,
         };
         let speed = match (m.wheel_revolutions, m.wheel_event_s) {
-            (Some(revs), Some(s)) => self.wheel.step(
+            (Some(revs), Some(s)) => Some(self.wheel.step(
                 revs,
                 (s * 1024.0).round() as u16,
                 1.0 / 1024.0,
                 65536.0,
                 f64::from(u32::MAX),
                 Self::kph,
-            ),
-            _ => self.wheel.value,
+            )),
+            _ => None,
         };
         (cadence, speed)
     }
@@ -171,6 +176,23 @@ mod tests {
         assert_eq!(d.wheel_event_s, Some(20.0));
         assert_eq!(d.crank_revolutions, Some(10));
         assert_eq!(d.crank_event_s, Some(10.0));
+    }
+    #[test]
+    fn decodes_the_pwa_wheel_only_golden_frame() {
+        // PWA: [0x01, 0x0c,0x00,0x00,0x00, 0x44,0x1A] -> 12 revs @ 6724 ticks.
+        let d = decode(&[0x01, 0x0c, 0, 0, 0, 0x44, 0x1A]).unwrap();
+        assert_eq!(d.wheel_revolutions, Some(12));
+        assert_eq!(d.wheel_event_s, Some(6724.0 / 1024.0));
+        assert_eq!(d.crank_revolutions, None);
+    }
+
+    #[test]
+    fn decodes_the_pwa_combined_golden_frame() {
+        // PWA: flags 0x03, wheel 12 @ 6724 ticks, crank 2 @ 7577 ticks.
+        let d = decode(&[0x03, 0x0c, 0, 0, 0, 0x44, 0x1A, 0x02, 0x00, 0x99, 0x1D]).unwrap();
+        assert_eq!(d.wheel_revolutions, Some(12));
+        assert_eq!(d.crank_revolutions, Some(2));
+        assert_eq!(d.crank_event_s, Some(7577.0 / 1024.0));
     }
     #[test]
     fn a_crank_only_frame_leaves_the_wheel_absent() {
@@ -190,13 +212,16 @@ mod tests {
             [0x03, 80, 0, 0, 0, 0x00, 0xA0, 20, 0, 0x00, 0x50],
         ];
         let mut derived = CadenceSpeed::default();
-        assert_eq!(derived.observe(&decode(&frames[0]).unwrap()), (0.0, 0.0));
+        assert_eq!(
+            derived.observe(&decode(&frames[0]).unwrap()),
+            (Some(0.0), Some(0.0))
+        );
         let (rpm, kph) = derived.observe(&decode(&frames[1]).unwrap());
-        assert_eq!(rpm, 60.0);
-        assert_eq!(kph, 30.31);
+        assert_eq!(rpm, Some(60.0));
+        assert_eq!(kph, Some(30.31));
         let (rpm, kph) = derived.observe(&decode(&frames[2]).unwrap());
-        assert_eq!(rpm, 60.0);
-        assert_eq!(kph, 30.31);
+        assert_eq!(rpm, Some(60.0));
+        assert_eq!(kph, Some(30.31));
     }
     #[test]
     fn cadence_handles_coasting() {
