@@ -52,6 +52,10 @@ fn press(action: ButtonAction) -> ControlMessage {
     }])
 }
 
+fn race_controller(plus: bool, minus: bool) -> ControlMessage {
+    ControlMessage::RaceController(RaceControllerMessage::Buttons { plus, minus })
+}
+
 /// One scripted link. An exhausted script is a quiet link, not a dropout.
 struct Scripted {
     events: Vec<LinkEvent>,
@@ -491,18 +495,18 @@ fn an_open_bike_control_paddle_steps_the_ride_target() {
 }
 
 #[test]
-fn a_race_controller_plus_button_steps_the_ride_target() {
+fn race_controller_plus_and_minus_step_the_ride_target_and_a_quiet_frame_sends_nothing() {
     let closes = Arc::new(AtomicUsize::new(0));
     let mut harness = Harness::start(
         closes,
         DeviceRole::RaceController,
         "RACE 01",
-        vec![control(ControlMessage::RaceController(
-            RaceControllerMessage::Buttons {
-                plus: true,
-                minus: false,
-            },
-        ))],
+        vec![
+            control(race_controller(true, false)),
+            control(race_controller(false, true)),
+            control(race_controller(false, false)),
+            control(ControlMessage::RaceController(RaceControllerMessage::Idle)),
+        ],
     );
 
     harness.send(SessionCommand::SetTarget(auuki_protocol::Target::Erg {
@@ -517,11 +521,27 @@ fn a_race_controller_plus_button_steps_the_ride_target() {
 
     let _ = harness.next().body;
     let _ = harness.next().body;
-    let ServiceEventBody::Control(stepped) = harness.next().body else {
-        panic!("a race controller button publishes a new target");
+    let ServiceEventBody::Control(stepped_up) = harness.next().body else {
+        panic!("plus publishes a higher target");
     };
     assert_eq!(
-        stepped.target,
+        stepped_up.target,
         Some(auuki_protocol::Target::Erg { watts: 210 })
+    );
+
+    let ServiceEventBody::Control(stepped_down) = harness.next().body else {
+        panic!("minus publishes a lower target");
+    };
+    assert_eq!(
+        stepped_down.target,
+        Some(auuki_protocol::Target::Erg { watts: 200 })
+    );
+
+    assert!(
+        harness
+            .events
+            .recv_timeout(Duration::from_millis(100))
+            .is_err(),
+        "a frame with no press and an idle frame send nothing"
     );
 }

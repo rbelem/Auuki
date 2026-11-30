@@ -74,6 +74,11 @@ radio in the default build: `SimulatedPowerSource` is a labelled script, and
 - **OpenBikeControl mapping.** The decoder reports every button; only paddles,
   difficulty, pause/resume, skip/lap, gear pick and mode change become session
   commands. Menu, steering, brake and camera have no native ride action yet.
+- **Race Controller mapping.** Plus and minus step the active target, through the
+  same helper as the OpenBikeControl paddles. The PWA decodes the pod's button
+  frame but maps it to nothing, and the pod reports only those two buttons.
+  Stepping the active target follows from the controls the pod exposes and invents
+  no virtual gear semantics.
 
 ## Not ported yet
 
