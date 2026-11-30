@@ -106,6 +106,9 @@ fn the_manifest_declares_the_permissions_the_service_needs() {
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
         "android.permission.POST_NOTIFICATIONS",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN",
+        "android.permission.ACCESS_FINE_LOCATION",
     ] {
         assert!(
             MANIFEST.contains(permission),

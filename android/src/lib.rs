@@ -26,7 +26,22 @@ mod jni {
 
     #[unsafe(no_mangle)]
     pub extern "system" fn JNI_OnLoad(vm: *mut c_void, _reserved: *mut c_void) -> i32 {
-        // SAFETY: ART passes the live JavaVM for the library being loaded.
+        // SAFETY: ART passes the live JavaVM for the library being loaded. Seed Droidplug
+        // before Rune's loader so every later BLE call, including from radio threads, can
+        // reach the Android stack.
+        unsafe {
+            let java_vm = jni::JavaVM::from_raw(vm as *mut jni::sys::JavaVM);
+            let status: Result<(), jni::errors::Error> = java_vm.attach_current_thread(|env| {
+                if let Err(error) = btleplug::platform::init(env) {
+                    eprintln!("auuki: BLE init failed: {error:?}");
+                }
+                Ok(())
+            });
+            if let Err(error) = status {
+                eprintln!("auuki: BLE attach failed: {error:?}");
+            }
+        }
+        // SAFETY: the same JavaVM pointer is still valid for Rune's loader.
         unsafe { rune::__android::jni_on_load(vm, crate::start) }
     }
 

@@ -36,8 +36,28 @@ mapfile -t APP_KT < <(find "$APP_KT_DIR" -name '*.kt' | sort)
 [ "${#APP_KT[@]}" -gt 0 ] || { echo "no Kotlin sources under $APP_KT_DIR" >&2; exit 1; }
 OUT="$ROOT/target/android/auuki/$ABI"
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
-# Rune's host classes plus Auuki's foreground service and application.
+# Droidplug needs its Java classes on the dex, or btleplug's init fails with NoClassDefFound.
+BTLEPLUG_ROOT="$(find "$HOME/.cargo/registry/src" -type d -path '*/btleplug-0.13.5/src/droidplug/java/src/main/java' 2>/dev/null | head -n 1)"
+[ -n "$BTLEPLUG_ROOT" ] && [ -f "$BTLEPLUG_ROOT/com/nonpolynomial/btleplug/android/impl/Adapter.java" ] || { echo "btleplug Android Java sources not found" >&2; exit 1; }
+# Droidplug scans with setLegacy(false), which sees only Bluetooth 5 extended advertising.
+# Sensors like the Polar H10 use legacy advertising, so patch a local copy before javac.
+BTLEPLUG_PATCHED="$OUT/btleplug-java"
+cp -r "$BTLEPLUG_ROOT" "$BTLEPLUG_PATCHED"
+sed -i 's/setLegacy(false)/setLegacy(true)/' "$BTLEPLUG_PATCHED/com/nonpolynomial/btleplug/android/impl/Adapter.java"
+mapfile -t BTLEPLUG_JAVA < <(find "$BTLEPLUG_PATCHED" -name '*.java' | sort)
+# Rune's host classes plus Auuki's service and application.
 kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$RUNE_KT_DIR"/*.kt "${APP_KT[@]}"
+# Droidplug's Java bridge would otherwise be missing from the dex and init would fail.
+javac -source 11 -target 11 -cp "$ANDROID_JAR" -d "$OUT/classes" "${BTLEPLUG_JAVA[@]}"
+python3 - "$OUT" <<'PY'
+import os, sys, zipfile
+out = sys.argv[1]
+with zipfile.ZipFile(os.path.join(out, "classes.jar"), "a", zipfile.ZIP_DEFLATED) as jar:
+    for root, _, files in os.walk(os.path.join(out, "classes")):
+        for name in files:
+            full = os.path.join(root, name)
+            jar.write(full, os.path.relpath(full, os.path.join(out, "classes")))
+PY
 KOTLINC_BIN="$(command -v kotlinc)"
 KOTLIN_HOME="$(cd "$(dirname "$KOTLINC_BIN")/.." && pwd)"
 STD=""

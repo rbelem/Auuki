@@ -16,8 +16,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- API 33+: the ongoing-ride notification needs the runtime permission to be visible. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Trainer link lands with the BLE slice; the connected-device service type needs them. -->
+    <!-- Live sensor links (trainer, heart-rate strap, power meter, etc.). -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Samsung's scanner withholds scan results without fine location, even with BLUETOOTH_SCAN. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
 
     <application
         android:name="dev.rune.AuukiApplication"

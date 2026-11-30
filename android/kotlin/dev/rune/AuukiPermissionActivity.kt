@@ -9,8 +9,9 @@ import android.os.Build
 import android.os.Bundle
 
 /**
- * Transparent, no-UI activity that asks for the notification permission the ongoing-ride
- * notification needs on API 33+, then starts [AuukiService] and finishes.
+ * Transparent, no-UI activity that asks for the runtime permissions the service needs:
+ * notifications on API 33+ and Bluetooth scan/connect on API 31+. It then starts
+ * [AuukiService] and finishes.
  *
  * RuneActivity is supplied precompiled and cannot be subclassed here, so the request lives in
  * its own activity. The manifest declares it non-exported and translucent; the launcher
@@ -30,10 +31,36 @@ class AuukiPermissionActivity : Activity() {
             finish()
             return
         }
-        requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQUEST_POST_NOTIFICATIONS,
-        )
+        val permissions = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // Samsung's BLE scanner withholds results without fine location.
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions.add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+            if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+            }
+        }
+        if (permissions.isEmpty()) {
+            finish()
+            return
+        }
+        requestPermissions(permissions.toTypedArray(), REQUEST_PERMISSIONS)
     }
 
     override fun onRequestPermissionsResult(
@@ -42,19 +69,41 @@ class AuukiPermissionActivity : Activity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+        if (requestCode == REQUEST_PERMISSIONS) {
             finish()
         }
     }
 
     companion object {
-        private const val REQUEST_POST_NOTIFICATIONS = 1
+        private const val REQUEST_PERMISSIONS = 1
 
-        /** True on API 33+ until the rider grants the notification permission. */
-        fun needsPermission(context: Context): Boolean =
-            Build.VERSION.SDK_INT >= 33 &&
+        /** True until every runtime permission the service needs has been granted. */
+        fun needsPermission(context: Context): Boolean {
+            if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                return true
+            }
+            if (Build.VERSION.SDK_INT >= 33 &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
                 PackageManager.PERMISSION_GRANTED
+            ) {
+                return true
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    return true
+                }
+                if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) {
+                    return true
+                }
+            }
+            return false
+        }
 
         /** Best-effort permission request. The service is already running. */
         fun requestOnly(context: Context) {

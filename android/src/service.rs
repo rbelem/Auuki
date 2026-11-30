@@ -22,7 +22,8 @@ use std::time::Duration;
 
 use auuki_service::auth::{AuthToken, token_path};
 use auuki_service::net::spawn_acceptor;
-use auuki_service::service::{CoreMsg, run_core};
+use auuki_service::radio::spawn_available_radio;
+use auuki_service::service::{CoreMsg, Paths, run_core_with};
 use auuki_service::timer::spawn_timer;
 
 /// Where the UI looks. Keep in sync with `auuki_ui::transport::SERVICE_ADDR`.
@@ -72,11 +73,19 @@ pub fn start(addr: SocketAddr) -> Result<SocketAddr, String> {
     let stop = Arc::new(AtomicBool::new(false));
 
     let state_path = std::env::var_os("AUUKI_STATE_PATH").map(PathBuf::from);
+    let fit_path = std::env::var_os("AUUKI_FIT_PATH").map(PathBuf::from);
+    let paths = Paths {
+        state: state_path,
+        fit: fit_path,
+    };
     let _timer = spawn_timer(inbox.clone());
     let acceptor = spawn_acceptor(listener, inbox.clone(), stop.clone(), token);
+    // The radio feature is enabled for this crate, so a real BLE link starts with the service
+    // and dies with it. On a build without it, this is None and device commands report that.
+    let radio = spawn_available_radio(inbox.clone());
     let core = thread::Builder::new()
         .name("auuki-core".to_owned())
-        .spawn(move || run_core(core_inbox, state_path))
+        .spawn(move || run_core_with(core_inbox, paths, radio))
         .map_err(|error| format!("spawn core: {error}"))?;
 
     *slot = Some(Running {
