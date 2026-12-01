@@ -30,6 +30,20 @@ pub enum RaceControllerMessage {
     Buttons { plus: bool, minus: bool },
 }
 
+/// Decrypt and decode one Race Controller notification.
+///
+/// A frame that fails authentication reports Unknown instead of guessing:
+/// AES-CCM cannot tell a wrong key from a damaged frame.
+pub fn decode_encrypted(
+    session: &crate::rcs_crypto::Session,
+    frame: &[u8],
+) -> RaceControllerMessage {
+    match session.decrypt(frame) {
+        Ok(plain) => decode(&plain),
+        Err(_) => RaceControllerMessage::Unknown,
+    }
+}
+
 /// Decode one plaintext Race Controller measurement.
 pub fn decode(bytes: &[u8]) -> RaceControllerMessage {
     match bytes.first().copied() {
@@ -94,6 +108,44 @@ mod tests {
                 plus: false,
                 minus: false,
             }
+        );
+    }
+
+    #[test]
+    fn an_encrypted_idle_and_button_frame_decode_through_the_session() {
+        use crate::rcs_crypto::{Handshake, GENERIC_TEST_KEY};
+        let app = Handshake::with_secret(&GENERIC_TEST_KEY).expect("app");
+        let device = Handshake::with_secret(&[0x24; 32]).expect("device");
+        let mut response = b"RideOn".to_vec();
+        response.extend_from_slice(&[0x00, 0x09]);
+        response.extend_from_slice(device.public_key());
+        let session = app.finish(&response).expect("session");
+
+        let idle = "00000000a8c18f2da8";
+        let buttons = "07000000c3d54575d6f59f0c0c";
+        let hex = |text: &str| {
+            (0..text.len())
+                .step_by(2)
+                .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hex"))
+                .collect::<Vec<u8>>()
+        };
+        assert_eq!(
+            decode_encrypted(&session, &hex(idle)),
+            RaceControllerMessage::Idle
+        );
+        assert_eq!(
+            decode_encrypted(&session, &hex(buttons)),
+            RaceControllerMessage::Buttons {
+                plus: true,
+                minus: false,
+            }
+        );
+        let mut tampered = hex(buttons);
+        let last = tampered.len() - 1;
+        tampered[last] ^= 0x01;
+        assert_eq!(
+            decode_encrypted(&session, &tampered),
+            RaceControllerMessage::Unknown
         );
     }
 }

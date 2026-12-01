@@ -35,6 +35,10 @@ pub const SMO2_SENSOR_DATA: u128 = 0x6404_d804_4cb9_11e8_b566_0800_200c_9a66;
 pub const CORE_BODY_TEMPERATURE: u128 = 0x0000_2101_5b1e_4347_b07c_97b5_14da_e121;
 pub const OPEN_BIKE_CONTROL_BUTTON_STATE: u128 = 0xd273_f681_d548_419d_b9d1_fa04_7234_5229;
 pub const RACE_CONTROLLER_MEASUREMENT: u128 = 0x0000_0002_19ca_4651_86e5_fa29_dcdd_09d1;
+/// Handshake writes and encrypted commands.
+pub const RACE_CONTROLLER_CONTROL_POINT: u128 = 0x0000_0003_19ca_4651_86e5_fa29_dcdd_09d1;
+/// The device's public-key indication.
+pub const RACE_CONTROLLER_RESPONSE: u128 = 0x0000_0004_19ca_4651_86e5_fa29_dcdd_09d1;
 
 const fn sig(short: u16) -> u128 {
     ((short as u128) << 96) | SIG_BASE

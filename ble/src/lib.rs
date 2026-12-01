@@ -52,6 +52,7 @@ pub mod moxy;
 pub mod open_bike_control;
 pub mod profile;
 pub mod race_controller;
+pub mod rcs_crypto;
 pub mod source;
 pub mod target;
 pub mod uuids;

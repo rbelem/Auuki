@@ -87,6 +87,36 @@ battery and heart rate only so the disconnect order matches what was started.
 
 OpenBikeControl button frames decode into pressed/released/value messages and
 the service maps the ride-relevant ones to target steps, pause/resume, mode
-changes and laps. The Race Controller's encrypted handshake is absent from the
-PWA reference, so its link decodes plaintext frames only; encrypted payloads
-report `Unknown` until a key exchange exists.
+changes and laps.
+
+## Race Controller (Zwift Play / Click) handshake and keys
+
+The PWA left this stubbed (`Crypto` is empty and the measurement decoder is
+broken), so the protocol was implemented from the public reverse-engineering
+write-up and cross-checked against an independent Python implementation:
+
+- ECDH over NIST P-256;
+- the app writes `"RideOn" 0x01 0x02 || app_public` to the Control Point
+  (`00000003-19ca-4651-86e5-fa29dcdd09d1`);
+- the device indicates `"RideOn" 0x00 0x09 || device_public` (sometimes
+  `0x01 0x03`) on the Response characteristic;
+- HKDF-SHA256 with salt `device_public || app_public` yields 36 bytes
+  (32-byte AES key plus 4-byte nonce prefix);
+- frames are `counter_le(4) || AES-256-CCM(ciphertext || tag(4))` with the
+  nonce `nonce_prefix || counter_le`.
+
+Production generates a fresh key pair per session. A key pair is never stored,
+so there is nothing secret to ship. For deterministic packet captures and tests,
+pin the app scalar at build time:
+
+```sh
+AUUKI_RCS_KEY_HEX=$(scripts/rcs-key.sh gen) scripts/build-android-apk.sh arm64-v8a
+```
+
+`AUUKI_RCS_KEY_HEX` is 64 hex characters (a 32-byte P-256 scalar). `build.rs`
+validates it, writes it into the crate's `OUT_DIR`, and a malformed value fails
+the build. Tests use the generic `rcs_crypto::GENERIC_TEST_KEY` and the
+independently generated vectors; never ship that key.
+
+`scripts/rcs-key.sh gen` prints a random key and `scripts/rcs-key.sh test`
+prints the generic test key.

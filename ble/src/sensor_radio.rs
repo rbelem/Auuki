@@ -18,7 +18,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::time::{Duration, Instant};
 
-use btleplug::api::{Central, Characteristic, Peripheral as _, ValueNotification};
+use btleplug::api::{Central, Characteristic, Peripheral as _, ValueNotification, WriteType};
 use btleplug::platform::Peripheral;
 use futures::stream::Stream;
 use futures::StreamExt;
@@ -44,6 +44,8 @@ struct SensorLink {
     measurement: Characteristic,
     notifications: Pin<Box<dyn Stream<Item = ValueNotification> + Send>>,
     derived: crate::cscs::CadenceSpeed,
+    /// Derived when a Race Controller link completes its handshake.
+    session: Option<crate::rcs_crypto::Session>,
 }
 
 impl SensorRadio {
@@ -88,7 +90,7 @@ impl SensorRadio {
         }
         let characteristic = measurement_characteristic(role).ok_or(SourceError::DeviceNotFound)?;
         let Self { runtime, links } = self;
-        let (peripheral, name, measurement, notifications) = runtime.block_on(async {
+        let (peripheral, name, measurement, notifications, session) = runtime.block_on(async {
             let adapter = adapter().await?;
             let found = discover(&adapter, Some(id), &SENSOR_SCAN_SERVICES, timeout).await;
             let _ = adapter.stop_scan().await;
@@ -109,6 +111,53 @@ impl SensorRadio {
                 let _ = peripheral.disconnect().await;
                 return Err(SourceError::DeviceNotFound);
             };
+
+            if role == DeviceRole::RaceController {
+                let control =
+                    characteristic_with(&peripheral, crate::uuids::RACE_CONTROLLER_CONTROL_POINT)?;
+                let response =
+                    characteristic_with(&peripheral, crate::uuids::RACE_CONTROLLER_RESPONSE)?;
+                peripheral.subscribe(&response).await.map_err(transport)?;
+                peripheral
+                    .subscribe(&measurement)
+                    .await
+                    .map_err(transport)?;
+                let mut notifications: Pin<Box<dyn Stream<Item = ValueNotification> + Send>> =
+                    peripheral.notifications().await.map_err(transport)?;
+
+                let handshake = crate::rcs_crypto::Handshake::new().map_err(|error| {
+                    SourceError::Transport(format!("race controller key: {error}"))
+                })?;
+                peripheral
+                    .write(&control, &handshake.start(), WriteType::WithResponse)
+                    .await
+                    .map_err(transport)?;
+
+                let session = tokio::time::timeout(Duration::from_secs(5), async {
+                    loop {
+                        match notifications.next().await {
+                            Some(notification)
+                                if notification.uuid.as_u128()
+                                    == crate::uuids::RACE_CONTROLLER_RESPONSE =>
+                            {
+                                return handshake.finish(&notification.value).map_err(|error| {
+                                    SourceError::Transport(format!(
+                                        "race controller handshake: {error}"
+                                    ))
+                                });
+                            }
+                            Some(_) => continue,
+                            None => return Err(SourceError::LinkClosed),
+                        }
+                    }
+                })
+                .await
+                .map_err(|_| {
+                    SourceError::Transport("race controller handshake timed out".to_owned())
+                })??;
+                return Ok((peripheral, name, measurement, notifications, Some(session)));
+            }
+
             peripheral
                 .subscribe(&measurement)
                 .await
@@ -120,7 +169,7 @@ impl SensorRadio {
                     return Err(transport(error));
                 }
             };
-            Ok((peripheral, name, measurement, notifications))
+            Ok((peripheral, name, measurement, notifications, None))
         })?;
         links.insert(
             id.to_owned(),
@@ -130,6 +179,7 @@ impl SensorRadio {
                 measurement,
                 notifications,
                 derived: crate::cscs::CadenceSpeed::default(),
+                session,
             },
         );
         Ok(name)
@@ -177,10 +227,11 @@ impl SensorRadio {
                 None => ended.push(id),
                 Some(notification) => {
                     if let Some(link) = links.get_mut(&id) {
-                        if let Some(event) = decode(
+                        if let Some(event) = decode_notification(
                             link.measurement.uuid.as_u128(),
                             &notification.value,
                             &mut link.derived,
+                            link.session.as_ref(),
                         )? {
                             events.push(event);
                         }
@@ -246,6 +297,43 @@ fn measurement_characteristic(role: DeviceRole) -> Option<GattCharacteristic> {
 ///
 /// A role with no decoder yields `Ok(None)`: the link is live, but the value is
 /// not an input the session can use.
+/// Find one characteristic by its 128-bit UUID.
+fn characteristic_with(peripheral: &Peripheral, uuid: u128) -> Result<Characteristic, SourceError> {
+    peripheral
+        .characteristics()
+        .into_iter()
+        .find(|found| found.uuid.as_u128() == uuid)
+        .ok_or(SourceError::DeviceNotFound)
+}
+
+/// Decode one notification, decrypting Race Controller frames when the link has a
+/// derived session. A frame that fails authentication is dropped, not guessed.
+fn decode_notification(
+    uuid: u128,
+    value: &[u8],
+    derived: &mut crate::cscs::CadenceSpeed,
+    session: Option<&crate::rcs_crypto::Session>,
+) -> Result<Option<LinkEvent>, SourceError> {
+    if uuid == crate::uuids::RACE_CONTROLLER_MEASUREMENT {
+        let plain;
+        let bytes = match session {
+            Some(session) => match session.decrypt(value) {
+                Ok(decrypted) => {
+                    plain = decrypted;
+                    plain.as_slice()
+                }
+                Err(_) => return Ok(None),
+            },
+            None => value,
+        };
+        return Ok(match crate::race_controller::decode(bytes) {
+            crate::RaceControllerMessage::Unknown => None,
+            message => Some(LinkEvent::Control(ControlMessage::RaceController(message))),
+        });
+    }
+    decode(uuid, value, derived)
+}
+
 fn decode(
     characteristic: u128,
     value: &[u8],

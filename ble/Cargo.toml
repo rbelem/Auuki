@@ -10,6 +10,14 @@ publish = false
 # on the service and UI crates cannot change how this one builds.
 
 [dependencies]
+# Race Controller (Zwift Play) handshake: P-256 ECDH, HKDF-SHA256 and AES-256-CCM.
+# Pure Rust, so the crypto is testable without the radio feature.
+p256 = { version = "0.13", features = ["ecdh"] }
+hkdf = "0.12"
+sha2 = "0.10"
+aes = "0.8"
+ccm = "0.5"
+getrandom = "0.4"
 # The pure model, codecs and simulator need no dependencies. The real radio is
 # opt-in: it pulls tokio and btleplug only when the `radio` feature is enabled.
 btleplug = { version = "0.13.5", optional = true, features = ["jni"] }
