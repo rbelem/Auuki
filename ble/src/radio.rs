@@ -69,10 +69,21 @@ impl TrainerRadio {
     /// `timeout`. Blocking: the scan runs for the whole timeout so the list is as
     /// complete as the adapter allows.
     pub fn scan(timeout: Duration) -> Result<Vec<DeviceInfo>, SourceError> {
+        Self::scan_services(timeout, &TRAINER_SCAN_SERVICES)
+    }
+
+    /// Every peripheral with any role this crate can decode, trainers included.
+    /// The device chooser uses this; the trainer auto-connect keeps the narrower
+    /// filter so it cannot pick a heart-rate strap as the trainer.
+    pub fn scan_all(timeout: Duration) -> Result<Vec<DeviceInfo>, SourceError> {
+        Self::scan_services(timeout, &SENSOR_SCAN_SERVICES)
+    }
+
+    fn scan_services(timeout: Duration, services: &[u128]) -> Result<Vec<DeviceInfo>, SourceError> {
         let runtime = runtime()?;
         runtime.block_on(async {
             let adapter = adapter().await?;
-            let found = discover(&adapter, None, &TRAINER_SCAN_SERVICES, timeout).await;
+            let found = discover(&adapter, None, services, timeout).await;
             let _ = adapter.stop_scan().await;
             let mut devices = Vec::new();
             for (id, peripheral) in found? {

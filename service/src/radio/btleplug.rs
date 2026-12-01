@@ -34,6 +34,13 @@ impl Radio for BtleplugRadio {
             .collect())
     }
 
+    fn scan_all(&mut self, timeout: Duration) -> Result<Vec<DeviceInfo>, SourceError> {
+        Ok(TrainerRadio::scan_all(timeout)?
+            .into_iter()
+            .map(from_ble)
+            .collect())
+    }
+
     fn connect(&mut self, id: &str) -> Result<String, SourceError> {
         // A second connect while one is live would leak the first link.
         if let Some(mut trainer) = self.trainer.take() {

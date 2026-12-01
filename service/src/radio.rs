@@ -38,6 +38,11 @@ pub enum Disconnect {
 pub trait Radio: Send {
     /// Devices the adapter sees within `timeout`.
     fn scan(&mut self, timeout: Duration) -> Result<Vec<DeviceInfo>, SourceError>;
+    /// Every role the adapter sees, for the device chooser. Scripted radios model
+    /// only a trainer, so the default is the narrow scan.
+    fn scan_all(&mut self, timeout: Duration) -> Result<Vec<DeviceInfo>, SourceError> {
+        self.scan(timeout)
+    }
     /// Connect to `id`, discover services and start notifying. Returns the
     /// advertised name, which is what the UI shows.
     fn connect(&mut self, id: &str) -> Result<String, SourceError>;
@@ -227,7 +232,7 @@ fn serve(
         };
         let flow = match request {
             RadioRequest::Scan => {
-                let devices = match radio.scan(config.scan_timeout) {
+                let devices = match radio.scan_all(config.scan_timeout) {
                     Ok(devices) => devices,
                     Err(error) => {
                         eprintln!("radio: scan failed: {error}");

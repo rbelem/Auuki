@@ -117,6 +117,9 @@ pub(crate) fn trainer_word(s: &State) -> String {
             .name
             .clone()
             .unwrap_or_else(|| "CONNECTED".to_owned()),
+        // A disconnected trainer already shows a grey dot; the long word pushed
+        // "HRM CONNECTED" off the right edge on a 360-point phone.
+        DeviceStatus::Disconnected => String::new(),
         status => crate::devices::status_label(status).to_owned(),
     }
 }

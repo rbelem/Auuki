@@ -15,7 +15,6 @@
       "role": "label"
     },
     {
-      "name": "DISCONNECTED",
       "role": "label"
     },
     {
@@ -324,8 +323,7 @@
       "text": "CONTROLLABLE"
     },
     {
-      "role": "text",
-      "text": "DISCONNECTED"
+      "role": "text"
     },
     {
       "key": "connect-hrm",
