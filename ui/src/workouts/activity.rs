@@ -101,7 +101,7 @@ fn activity_row(s: &State, activity: &ActivitySummary) -> El {
             .label(format!("Open activity {}", activity.name))
             .focusable(true)
             .w_full()
-            .h(58.0)
+            .h(64.0)
             .items_center()
             .pl(10.0)
             .pr(10.0)
@@ -109,34 +109,34 @@ fn activity_row(s: &State, activity: &ActivitySummary) -> El {
             .border_layout()
             .on_press(move |s: &mut State| select(s, &id))
             .child(
-                // The name already carries the date, so the row shows name, duration,
-                // distance and average power in fixed columns instead of one run of text.
+                // One line for the name, one for the numbers: on a 360-point phone the
+                // name and three fixed columns do not fit side by side.
                 col()
-                    .grow(1.0)
+                    .w_full()
                     .h_full()
                     .justify_center()
-                    .child(text(activity.name.clone()).font(WORKOUT_NAME).color(WHITE)),
-            )
-            .child(
-                col().w(70.0).h_full().justify_center().child(
-                    text(crate::clock(activity.duration_s))
-                        .font(WORKOUT_DURATION)
-                        .color(GRAY),
-                ),
-            )
-            .child(
-                col().w(96.0).h_full().justify_center().child(
-                    text(distance_text(activity.distance_m))
-                        .font(WORKOUT_DURATION)
-                        .color(GRAY),
-                ),
-            )
-            .child(
-                col().w(72.0).h_full().justify_center().child(
-                    text(watts(activity.average_power_watts))
-                        .font(WORKOUT_DURATION)
-                        .color(GRAY),
-                ),
+                    .gap(3.0)
+                    .child(text(activity.name.clone()).font(WORKOUT_NAME).color(WHITE))
+                    .child(
+                        row()
+                            .w_full()
+                            .gap(18.0)
+                            .child(
+                                text(crate::clock(activity.duration_s))
+                                    .font(WORKOUT_DURATION)
+                                    .color(GRAY),
+                            )
+                            .child(
+                                text(distance_text(activity.distance_m))
+                                    .font(WORKOUT_DURATION)
+                                    .color(GRAY),
+                            )
+                            .child(
+                                text(watts(activity.average_power_watts))
+                                    .font(WORKOUT_DURATION)
+                                    .color(GRAY),
+                            ),
+                    ),
             ),
     );
     if expanded {

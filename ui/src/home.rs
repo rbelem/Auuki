@@ -549,5 +549,14 @@ fn graph_card(heading: &str, body: El) -> El {
                 .center()
                 .child(text(heading.to_owned()).font(GRAPH_HEADING).color(WHITE)),
         )
-        .child(col().w_full().grow(1.0).min_h(0.0).child(body))
+        // The workout silhouette is taller than the card on a short phone viewport.
+        // Clip the body so it fills the card instead of painting over the heading.
+        .child(
+            col()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .clip_rounded(0.0)
+                .child(body),
+        )
 }

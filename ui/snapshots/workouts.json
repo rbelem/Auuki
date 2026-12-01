@@ -69,23 +69,23 @@
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [0.0, 278.0, 420.0, 58.0],
+            "bounds": [0.0, 278.0, 420.0, 64.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [172.0, 297.8, 70.0, 17.5],
+                "bounds": [10.0, 311.0, 39.1, 17.5],
                 "name": "45:00",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [242.0, 297.8, 96.0, 17.5],
+                "bounds": [67.1, 311.0, 60.0, 17.5],
                 "name": "21.40 km",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [338.0, 297.8, 72.0, 17.5],
+                "bounds": [145.1, 311.0, 40.8, 17.5],
                 "name": "196 W",
                 "role": "label"
               }
@@ -96,125 +96,125 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 343.5, 54.0, 15.0],
+            "bounds": [10.0, 349.5, 54.0, 15.0],
             "name": "STARTED",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [294.2, 342.3, 115.8, 17.5],
+            "bounds": [294.2, 348.3, 115.8, 17.5],
             "name": "2026-11-29 18:04",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 373.5, 61.8, 15.0],
+            "bounds": [10.0, 379.5, 61.8, 15.0],
             "name": "DURATION",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [311.6, 372.3, 98.4, 17.5],
+            "bounds": [311.6, 378.3, 98.4, 17.5],
             "name": "45:00 (2700 s)",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 403.5, 59.6, 15.0],
+            "bounds": [10.0, 409.5, 59.6, 15.0],
             "name": "DISTANCE",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [350.0, 402.3, 60.0, 17.5],
+            "bounds": [350.0, 408.3, 60.0, 17.5],
             "name": "21.40 km",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 433.5, 71.3, 15.0],
+            "bounds": [10.0, 439.5, 71.3, 15.0],
             "name": "AVG POWER",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [369.2, 432.3, 40.8, 17.5],
+            "bounds": [369.2, 438.3, 40.8, 17.5],
             "name": "196 W",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 463.5, 74.3, 15.0],
+            "bounds": [10.0, 469.5, 74.3, 15.0],
             "name": "MAX POWER",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [369.3, 462.3, 40.8, 17.5],
+            "bounds": [369.3, 468.3, 40.8, 17.5],
             "name": "412 W",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 493.5, 44.3, 15.0],
+            "bounds": [10.0, 499.5, 44.3, 15.0],
             "name": "AVG HR",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [356.5, 492.3, 53.5, 17.5],
+            "bounds": [356.5, 498.3, 53.5, 17.5],
             "name": "141 bpm",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 523.5, 47.3, 15.0],
+            "bounds": [10.0, 529.5, 47.3, 15.0],
             "name": "MAX HR",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [354.5, 522.3, 55.5, 17.5],
+            "bounds": [354.5, 528.3, 55.5, 17.5],
             "name": "172 bpm",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 567.0, 30.4, 15.0],
+            "bounds": [10.0, 573.0, 30.4, 15.0],
             "name": "LAPS",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [0.0, 604.0, 420.0, 34.0],
+            "bounds": [0.0, 610.0, 420.0, 34.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [10.0, 611.8, 80.0, 17.5],
+                "bounds": [10.0, 617.8, 80.0, 17.5],
                 "name": "LAP 1",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [90.0, 611.8, 80.0, 17.5],
+                "bounds": [90.0, 617.8, 80.0, 17.5],
                 "name": "15:00",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [170.0, 611.8, 80.0, 17.5],
+                "bounds": [170.0, 617.8, 80.0, 17.5],
                 "name": "190 W",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [250.0, 611.8, 80.0, 17.5],
+                "bounds": [250.0, 617.8, 80.0, 17.5],
                 "name": "380 W",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [330.0, 611.8, 80.0, 17.5],
+                "bounds": [330.0, 617.8, 80.0, 17.5],
                 "name": "138 bpm",
                 "role": "label"
               }
@@ -224,35 +224,35 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [0.0, 638.0, 420.0, 34.0],
+            "bounds": [0.0, 644.0, 420.0, 34.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [10.0, 645.8, 80.0, 17.5],
+                "bounds": [10.0, 651.8, 80.0, 17.5],
                 "name": "LAP 2",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [90.0, 645.8, 80.0, 17.5],
+                "bounds": [90.0, 651.8, 80.0, 17.5],
                 "name": "15:00",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [170.0, 645.8, 80.0, 17.5],
+                "bounds": [170.0, 651.8, 80.0, 17.5],
                 "name": "202 W",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [250.0, 645.8, 80.0, 17.5],
+                "bounds": [250.0, 651.8, 80.0, 17.5],
                 "name": "412 W",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [330.0, 645.8, 80.0, 17.5],
+                "bounds": [330.0, 651.8, 80.0, 17.5],
                 "name": "144 bpm",
                 "role": "label"
               }
@@ -262,23 +262,23 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 693.0, 87.3, 15.0],
+            "bounds": [10.0, 699.0, 87.3, 15.0],
             "name": "POWER ZONES",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 730.0, 38.0, 92.0],
+            "bounds": [10.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [20.0, 731.0, 18.0, 17.5],
+                "bounds": [20.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [21.5, 804.5, 15.1, 17.5],
+                "bounds": [21.5, 810.5, 15.1, 17.5],
                 "name": "Z1",
                 "role": "label"
               }
@@ -288,17 +288,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [52.0, 730.0, 38.0, 92.0],
+            "bounds": [52.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [62.0, 731.0, 18.0, 17.5],
+                "bounds": [62.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [62.1, 804.5, 17.9, 17.5],
+                "bounds": [62.1, 810.5, 17.9, 17.5],
                 "name": "Z2",
                 "role": "label"
               }
@@ -308,17 +308,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [94.0, 730.0, 38.0, 92.0],
+            "bounds": [94.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [104.0, 731.0, 18.0, 17.5],
+                "bounds": [104.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [104.0, 804.5, 18.1, 17.5],
+                "bounds": [104.0, 810.5, 18.1, 17.5],
                 "name": "Z3",
                 "role": "label"
               }
@@ -328,17 +328,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [136.0, 730.0, 38.0, 92.0],
+            "bounds": [136.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [146.0, 731.0, 18.0, 17.5],
+                "bounds": [146.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [145.8, 804.5, 18.5, 17.5],
+                "bounds": [145.8, 810.5, 18.5, 17.5],
                 "name": "Z4",
                 "role": "label"
               }
@@ -348,17 +348,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [178.0, 730.0, 38.0, 92.0],
+            "bounds": [178.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [188.0, 731.0, 18.0, 17.5],
+                "bounds": [188.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [188.2, 804.5, 17.7, 17.5],
+                "bounds": [188.2, 810.5, 17.7, 17.5],
                 "name": "Z5",
                 "role": "label"
               }
@@ -368,17 +368,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [220.0, 730.0, 38.0, 92.0],
+            "bounds": [220.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [230.0, 731.0, 18.0, 17.5],
+                "bounds": [230.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [230.0, 804.5, 18.1, 17.5],
+                "bounds": [230.0, 810.5, 18.1, 17.5],
                 "name": "Z6",
                 "role": "label"
               }
@@ -388,17 +388,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [262.0, 730.0, 38.0, 92.0],
+            "bounds": [262.0, 736.0, 38.0, 92.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [272.0, 731.0, 18.0, 17.5],
+                "bounds": [272.0, 737.0, 18.0, 17.5],
                 "name": "1m",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [272.4, 804.5, 17.2, 17.5],
+                "bounds": [272.4, 810.5, 17.2, 17.5],
                 "name": "Z7",
                 "role": "label"
               }
@@ -408,11 +408,11 @@
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [10.0, 828.0, 78.7, 28.0],
+            "bounds": [10.0, 834.0, 78.7, 28.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [21.0, 833.3, 56.7, 17.5],
+                "bounds": [21.0, 839.3, 56.7, 17.5],
                 "name": "EXPORT",
                 "role": "label"
               }
@@ -423,11 +423,11 @@
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [96.7, 828.0, 74.7, 28.0],
+            "bounds": [96.7, 834.0, 74.7, 28.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [107.7, 833.3, 52.7, 17.5],
+                "bounds": [107.7, 839.3, 52.7, 17.5],
                 "name": "DELETE",
                 "role": "label"
               }
@@ -438,17 +438,17 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 909.0, 49.5, 15.0],
+            "bounds": [10.0, 915.0, 49.5, 15.0],
             "name": "LIBRARY",
             "role": "label"
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [337.1, 902.5, 73.0, 28.0],
+            "bounds": [337.1, 908.5, 73.0, 28.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [346.1, 907.8, 55.0, 17.5],
+                "bounds": [346.1, 913.8, 55.0, 17.5],
                 "name": "IMPORT",
                 "role": "label"
               }
@@ -459,23 +459,23 @@
           },
           {
             "actions": ["click", "scroll-into-view"],
-            "bounds": [0.0, 946.0, 420.0, 58.0],
+            "bounds": [0.0, 952.0, 420.0, 58.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [10.0, 966.3, 181.8, 17.5],
+                "bounds": [10.0, 972.3, 181.8, 17.5],
                 "name": "Dijon",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [191.8, 966.3, 109.1, 17.5],
+                "bounds": [191.8, 972.3, 109.1, 17.5],
                 "name": "VO2 Max",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [300.9, 966.3, 72.8, 17.5],
+                "bounds": [300.9, 972.3, 72.8, 17.5],
                 "name": "14 min",
                 "role": "label"
               }
@@ -485,47 +485,47 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 1033.3, 142.9, 24.8],
+            "bounds": [10.0, 1039.3, 142.9, 24.8],
             "key": "workout-preview-0",
             "role": "group"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [152.9, 1004.0, 28.6, 54.0],
+            "bounds": [152.9, 1010.0, 28.6, 54.0],
             "key": "workout-preview-1",
             "role": "group"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [181.4, 1031.0, 28.6, 27.0],
+            "bounds": [181.4, 1037.0, 28.6, 27.0],
             "key": "workout-preview-2",
             "role": "group"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [210.0, 1004.0, 28.6, 54.0],
+            "bounds": [210.0, 1010.0, 28.6, 54.0],
             "key": "workout-preview-3",
             "role": "group"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [238.6, 1031.0, 28.6, 27.0],
+            "bounds": [238.6, 1037.0, 28.6, 27.0],
             "key": "workout-preview-4",
             "role": "group"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [267.2, 1035.5, 142.9, 22.5],
+            "bounds": [267.2, 1041.5, 142.9, 22.5],
             "key": "workout-preview-5",
             "role": "group"
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [10.0, 1062.0, 67.6, 28.0],
+            "bounds": [10.0, 1068.0, 67.6, 28.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [21.0, 1067.3, 45.6, 17.5],
+                "bounds": [21.0, 1073.3, 45.6, 17.5],
                 "name": "START",
                 "role": "label"
               }
@@ -536,11 +536,11 @@
           },
           {
             "actions": ["click", "focus", "scroll-into-view"],
-            "bounds": [85.6, 1062.0, 53.7, 28.0],
+            "bounds": [85.6, 1068.0, 53.7, 28.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [96.6, 1067.3, 31.7, 17.5],
+                "bounds": [96.6, 1073.3, 31.7, 17.5],
                 "name": "EDIT",
                 "role": "label"
               }
@@ -551,29 +551,29 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 1108.0, 400.0, 39.2],
+            "bounds": [10.0, 1114.0, 400.0, 39.2],
             "name": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF.",
             "role": "label"
           },
           {
             "actions": ["click", "scroll-into-view"],
-            "bounds": [0.0, 1155.2, 420.0, 58.0],
+            "bounds": [0.0, 1161.2, 420.0, 58.0],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [10.0, 1175.5, 181.8, 17.5],
+                "bounds": [10.0, 1181.5, 181.8, 17.5],
                 "name": "Chili Pepper",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [191.8, 1175.5, 109.1, 17.5],
+                "bounds": [191.8, 1181.5, 109.1, 17.5],
                 "name": "VO2 Max",
                 "role": "label"
               },
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [300.9, 1175.5, 72.8, 17.5],
+                "bounds": [300.9, 1181.5, 72.8, 17.5],
                 "name": "30 min",
                 "role": "label"
               }
@@ -583,29 +583,29 @@
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [10.0, 1234.5, 181.8, 17.5],
+            "bounds": [10.0, 1240.5, 181.8, 17.5],
             "name": "broken",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [191.8, 1234.5, 109.1, 17.5],
+            "bounds": [191.8, 1240.5, 109.1, 17.5],
             "name": "",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [300.9, 1234.5, 72.8, 17.5],
+            "bounds": [300.9, 1240.5, 72.8, 17.5],
             "name": "0 min",
             "role": "label"
           },
           {
             "actions": ["scroll-into-view"],
-            "bounds": [0.0, 1272.2, 420.0, 27.6],
+            "bounds": [0.0, 1278.2, 420.0, 27.6],
             "children": [
               {
                 "actions": ["scroll-into-view"],
-                "bounds": [10.0, 1272.2, 400.0, 19.6],
+                "bounds": [10.0, 1278.2, 400.0, 19.6],
                 "name": "missing <workout> element",
                 "role": "label"
               }
@@ -616,7 +616,7 @@
         ],
         "key": "workouts-scroll",
         "role": "scroll-view",
-        "scroll": [0.0, 0.0, 500.8],
+        "scroll": [0.0, 0.0, 506.8],
         "states": ["clips"]
       },
       {
@@ -903,7 +903,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2",
       "radius": 0.0,
-      "rect": [0.0, 85.0, 420.0, 1215.8],
+      "rect": [0.0, 85.0, 420.0, 1221.8],
       "role": "group",
       "scale": 1.0
     },
@@ -1218,7 +1218,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3",
       "radius": 0.0,
-      "rect": [0.0, 278.0, 420.0, 590.0],
+      "rect": [0.0, 278.0, 420.0, 596.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1235,7 +1235,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0",
       "radius": 0.0,
-      "rect": [0.0, 278.0, 420.0, 590.0],
+      "rect": [0.0, 278.0, 420.0, 596.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1255,7 +1255,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1",
       "radius": 0.0,
-      "rect": [0.0, 278.0, 420.0, 58.0],
+      "rect": [0.0, 278.0, 420.0, 64.0],
       "role": "button",
       "scale": 1.0
     },
@@ -1272,7 +1272,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0",
       "radius": 0.0,
-      "rect": [10.0, 278.0, 162.0, 57.0],
+      "rect": [10.0, 278.0, 400.0, 63.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1290,7 +1290,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0/#0",
       "radius": 0.0,
-      "rect": [10.0, 297.75, 162.0, 17.5],
+      "rect": [10.0, 290.5, 400.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Ride 2026-11-29 18:04",
@@ -1314,9 +1314,9 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#1",
+      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0/#1",
       "radius": 0.0,
-      "rect": [172.0, 278.0, 70.0, 57.0],
+      "rect": [10.0, 311.0, 400.0, 17.5],
       "role": "group",
       "scale": 1.0
     },
@@ -1332,9 +1332,9 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#1/#0",
+      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0/#1/#0",
       "radius": 0.0,
-      "rect": [172.0, 297.75, 70.0, 17.5],
+      "rect": [10.0, 311.0, 39.05, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "45:00",
@@ -1350,23 +1350,6 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#2",
-      "radius": 0.0,
-      "rect": [242.0, 278.0, 96.0, 57.0],
-      "role": "group",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
       "color": "#aaaaaaff",
       "fill": "#00000000",
       "focusVisible": false,
@@ -1376,9 +1359,9 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#2/#0",
+      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0/#1/#1",
       "radius": 0.0,
-      "rect": [242.0, 297.75, 96.0, 17.5],
+      "rect": [67.05, 311.0, 60.03, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "21.40 km",
@@ -1394,23 +1377,6 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#3",
-      "radius": 0.0,
-      "rect": [338.0, 278.0, 72.0, 57.0],
-      "role": "group",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
       "color": "#aaaaaaff",
       "fill": "#00000000",
       "focusVisible": false,
@@ -1420,9 +1386,9 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#3/#0",
+      "path": "#0/#0/workouts-scroll/#2/#3/#0/activity-activity-1/#0/#1/#2",
       "radius": 0.0,
-      "rect": [338.0, 297.75, 72.0, 17.5],
+      "rect": [145.08, 311.0, 40.8, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "196 W",
@@ -1448,7 +1414,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1",
       "radius": 0.0,
-      "rect": [0.0, 336.0, 420.0, 532.0],
+      "rect": [0.0, 342.0, 420.0, 532.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1465,7 +1431,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#0",
       "radius": 0.0,
-      "rect": [0.0, 336.0, 420.0, 30.0],
+      "rect": [0.0, 342.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1483,7 +1449,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#0/#0",
       "radius": 0.0,
-      "rect": [10.0, 343.5, 54.0, 15.0],
+      "rect": [10.0, 349.5, 54.0, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "STARTED",
@@ -1510,7 +1476,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#0/#1",
       "radius": 0.0,
-      "rect": [294.19, 342.25, 115.81, 17.5],
+      "rect": [294.19, 348.25, 115.81, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "2026-11-29 18:04",
@@ -1536,7 +1502,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#1",
       "radius": 0.0,
-      "rect": [0.0, 366.0, 420.0, 30.0],
+      "rect": [0.0, 372.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1554,7 +1520,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#1/#0",
       "radius": 0.0,
-      "rect": [10.0, 373.5, 61.77, 15.0],
+      "rect": [10.0, 379.5, 61.77, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "DURATION",
@@ -1581,7 +1547,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#1/#1",
       "radius": 0.0,
-      "rect": [311.56, 372.25, 98.44, 17.5],
+      "rect": [311.56, 378.25, 98.44, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "45:00 (2700 s)",
@@ -1607,7 +1573,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#2",
       "radius": 0.0,
-      "rect": [0.0, 396.0, 420.0, 30.0],
+      "rect": [0.0, 402.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1625,7 +1591,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#2/#0",
       "radius": 0.0,
-      "rect": [10.0, 403.5, 59.56, 15.0],
+      "rect": [10.0, 409.5, 59.56, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "DISTANCE",
@@ -1652,7 +1618,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#2/#1",
       "radius": 0.0,
-      "rect": [349.97, 402.25, 60.03, 17.5],
+      "rect": [349.97, 408.25, 60.03, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "21.40 km",
@@ -1678,7 +1644,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#3",
       "radius": 0.0,
-      "rect": [0.0, 426.0, 420.0, 30.0],
+      "rect": [0.0, 432.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1696,7 +1662,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#3/#0",
       "radius": 0.0,
-      "rect": [10.0, 433.5, 71.27, 15.0],
+      "rect": [10.0, 439.5, 71.27, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "AVG POWER",
@@ -1723,7 +1689,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#3/#1",
       "radius": 0.0,
-      "rect": [369.2, 432.25, 40.8, 17.5],
+      "rect": [369.2, 438.25, 40.8, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "196 W",
@@ -1749,7 +1715,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#4",
       "radius": 0.0,
-      "rect": [0.0, 456.0, 420.0, 30.0],
+      "rect": [0.0, 462.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1767,7 +1733,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#4/#0",
       "radius": 0.0,
-      "rect": [10.0, 463.5, 74.28, 15.0],
+      "rect": [10.0, 469.5, 74.28, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "MAX POWER",
@@ -1794,7 +1760,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#4/#1",
       "radius": 0.0,
-      "rect": [369.27, 462.25, 40.73, 17.5],
+      "rect": [369.27, 468.25, 40.73, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "412 W",
@@ -1820,7 +1786,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#5",
       "radius": 0.0,
-      "rect": [0.0, 486.0, 420.0, 30.0],
+      "rect": [0.0, 492.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1838,7 +1804,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#5/#0",
       "radius": 0.0,
-      "rect": [10.0, 493.5, 44.31, 15.0],
+      "rect": [10.0, 499.5, 44.31, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "AVG HR",
@@ -1865,7 +1831,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#5/#1",
       "radius": 0.0,
-      "rect": [356.48, 492.25, 53.52, 17.5],
+      "rect": [356.48, 498.25, 53.52, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "141 bpm",
@@ -1891,7 +1857,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#6",
       "radius": 0.0,
-      "rect": [0.0, 516.0, 420.0, 30.0],
+      "rect": [0.0, 522.0, 420.0, 30.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1909,7 +1875,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#6/#0",
       "radius": 0.0,
-      "rect": [10.0, 523.5, 47.33, 15.0],
+      "rect": [10.0, 529.5, 47.33, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "MAX HR",
@@ -1936,7 +1902,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#6/#1",
       "radius": 0.0,
-      "rect": [354.5, 522.25, 55.5, 17.5],
+      "rect": [354.5, 528.25, 55.5, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "172 bpm",
@@ -1963,7 +1929,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#7",
       "radius": 0.0,
-      "rect": [0.0, 546.0, 420.0, 58.0],
+      "rect": [0.0, 552.0, 420.0, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -1981,7 +1947,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#7/#0",
       "radius": 0.0,
-      "rect": [10.0, 567.0, 30.44, 15.0],
+      "rect": [10.0, 573.0, 30.44, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "LAPS",
@@ -2007,7 +1973,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8",
       "radius": 0.0,
-      "rect": [0.0, 604.0, 420.0, 68.0],
+      "rect": [0.0, 610.0, 420.0, 68.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2026,7 +1992,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0",
       "radius": 0.0,
-      "rect": [0.0, 604.0, 420.0, 34.0],
+      "rect": [0.0, 610.0, 420.0, 34.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2044,7 +2010,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0/#0",
       "radius": 0.0,
-      "rect": [10.0, 611.75, 80.0, 17.5],
+      "rect": [10.0, 617.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "LAP 1",
@@ -2071,7 +2037,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0/#1",
       "radius": 0.0,
-      "rect": [90.0, 611.75, 80.0, 17.5],
+      "rect": [90.0, 617.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "15:00",
@@ -2098,7 +2064,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0/#2",
       "radius": 0.0,
-      "rect": [170.0, 611.75, 80.0, 17.5],
+      "rect": [170.0, 617.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "190 W",
@@ -2125,7 +2091,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0/#3",
       "radius": 0.0,
-      "rect": [250.0, 611.75, 80.0, 17.5],
+      "rect": [250.0, 617.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "380 W",
@@ -2152,7 +2118,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-0/#4",
       "radius": 0.0,
-      "rect": [330.0, 611.75, 80.0, 17.5],
+      "rect": [330.0, 617.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "138 bpm",
@@ -2180,7 +2146,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1",
       "radius": 0.0,
-      "rect": [0.0, 638.0, 420.0, 34.0],
+      "rect": [0.0, 644.0, 420.0, 34.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2198,7 +2164,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1/#0",
       "radius": 0.0,
-      "rect": [10.0, 645.75, 80.0, 17.5],
+      "rect": [10.0, 651.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "LAP 2",
@@ -2225,7 +2191,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1/#1",
       "radius": 0.0,
-      "rect": [90.0, 645.75, 80.0, 17.5],
+      "rect": [90.0, 651.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "15:00",
@@ -2252,7 +2218,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1/#2",
       "radius": 0.0,
-      "rect": [170.0, 645.75, 80.0, 17.5],
+      "rect": [170.0, 651.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "202 W",
@@ -2279,7 +2245,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1/#3",
       "radius": 0.0,
-      "rect": [250.0, 645.75, 80.0, 17.5],
+      "rect": [250.0, 651.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "412 W",
@@ -2306,7 +2272,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#8/activity-lap-activity-1-1/#4",
       "radius": 0.0,
-      "rect": [330.0, 645.75, 80.0, 17.5],
+      "rect": [330.0, 651.75, 80.0, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "144 bpm",
@@ -2333,7 +2299,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#9",
       "radius": 0.0,
-      "rect": [0.0, 672.0, 420.0, 58.0],
+      "rect": [0.0, 678.0, 420.0, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2351,7 +2317,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#9/#0",
       "radius": 0.0,
-      "rect": [10.0, 693.0, 87.25, 15.0],
+      "rect": [10.0, 699.0, 87.25, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "POWER ZONES",
@@ -2377,7 +2343,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10",
       "radius": 0.0,
-      "rect": [0.0, 730.0, 420.0, 92.0],
+      "rect": [0.0, 736.0, 420.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2395,7 +2361,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-0",
       "radius": 0.0,
-      "rect": [10.0, 730.0, 38.0, 92.0],
+      "rect": [10.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2413,7 +2379,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-0/#0",
       "radius": 0.0,
-      "rect": [20.02, 731.0, 17.97, 17.5],
+      "rect": [20.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2439,7 +2405,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-0/#1",
       "radius": 0.0,
-      "rect": [18.0, 748.5, 22.0, 56.0],
+      "rect": [18.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2457,7 +2423,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-0/#2",
       "radius": 0.0,
-      "rect": [21.47, 804.5, 15.06, 17.5],
+      "rect": [21.47, 810.5, 15.06, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z1",
@@ -2484,7 +2450,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-1",
       "radius": 0.0,
-      "rect": [52.0, 730.0, 38.0, 92.0],
+      "rect": [52.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2502,7 +2468,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-1/#0",
       "radius": 0.0,
-      "rect": [62.02, 731.0, 17.97, 17.5],
+      "rect": [62.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2528,7 +2494,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-1/#1",
       "radius": 0.0,
-      "rect": [60.0, 748.5, 22.0, 56.0],
+      "rect": [60.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2546,7 +2512,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-1/#2",
       "radius": 0.0,
-      "rect": [62.08, 804.5, 17.86, 17.5],
+      "rect": [62.08, 810.5, 17.86, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z2",
@@ -2573,7 +2539,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-2",
       "radius": 0.0,
-      "rect": [94.0, 730.0, 38.0, 92.0],
+      "rect": [94.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2591,7 +2557,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-2/#0",
       "radius": 0.0,
-      "rect": [104.02, 731.0, 17.97, 17.5],
+      "rect": [104.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2617,7 +2583,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-2/#1",
       "radius": 0.0,
-      "rect": [102.0, 748.5, 22.0, 56.0],
+      "rect": [102.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2635,7 +2601,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-2/#2",
       "radius": 0.0,
-      "rect": [103.98, 804.5, 18.05, 17.5],
+      "rect": [103.98, 810.5, 18.05, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z3",
@@ -2662,7 +2628,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-3",
       "radius": 0.0,
-      "rect": [136.0, 730.0, 38.0, 92.0],
+      "rect": [136.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2680,7 +2646,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-3/#0",
       "radius": 0.0,
-      "rect": [146.02, 731.0, 17.97, 17.5],
+      "rect": [146.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2706,7 +2672,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-3/#1",
       "radius": 0.0,
-      "rect": [144.0, 748.5, 22.0, 56.0],
+      "rect": [144.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2724,7 +2690,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-3/#2",
       "radius": 0.0,
-      "rect": [145.77, 804.5, 18.47, 17.5],
+      "rect": [145.77, 810.5, 18.47, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z4",
@@ -2751,7 +2717,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-4",
       "radius": 0.0,
-      "rect": [178.0, 730.0, 38.0, 92.0],
+      "rect": [178.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2769,7 +2735,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-4/#0",
       "radius": 0.0,
-      "rect": [188.02, 731.0, 17.97, 17.5],
+      "rect": [188.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2795,7 +2761,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-4/#1",
       "radius": 0.0,
-      "rect": [186.0, 748.5, 22.0, 56.0],
+      "rect": [186.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2813,7 +2779,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-4/#2",
       "radius": 0.0,
-      "rect": [188.14, 804.5, 17.72, 17.5],
+      "rect": [188.14, 810.5, 17.72, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z5",
@@ -2840,7 +2806,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-5",
       "radius": 0.0,
-      "rect": [220.0, 730.0, 38.0, 92.0],
+      "rect": [220.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2858,7 +2824,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-5/#0",
       "radius": 0.0,
-      "rect": [230.02, 731.0, 17.97, 17.5],
+      "rect": [230.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2884,7 +2850,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-5/#1",
       "radius": 0.0,
-      "rect": [228.0, 748.5, 22.0, 56.0],
+      "rect": [228.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2902,7 +2868,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-5/#2",
       "radius": 0.0,
-      "rect": [229.95, 804.5, 18.09, 17.5],
+      "rect": [229.95, 810.5, 18.09, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z6",
@@ -2929,7 +2895,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-6",
       "radius": 0.0,
-      "rect": [262.0, 730.0, 38.0, 92.0],
+      "rect": [262.0, 736.0, 38.0, 92.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2947,7 +2913,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-6/#0",
       "radius": 0.0,
-      "rect": [272.02, 731.0, 17.97, 17.5],
+      "rect": [272.02, 737.0, 17.97, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "1m",
@@ -2973,7 +2939,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-6/#1",
       "radius": 0.0,
-      "rect": [270.0, 748.5, 22.0, 56.0],
+      "rect": [270.0, 754.5, 22.0, 56.0],
       "role": "group",
       "scale": 1.0
     },
@@ -2991,7 +2957,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#10/activity-zone-activity-1-6/#2",
       "radius": 0.0,
-      "rect": [272.41, 804.5, 17.2, 17.5],
+      "rect": [272.41, 810.5, 17.2, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Z7",
@@ -3017,7 +2983,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#11",
       "radius": 0.0,
-      "rect": [0.0, 822.0, 420.0, 40.0],
+      "rect": [0.0, 828.0, 420.0, 40.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3037,7 +3003,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#11/activity-export-activity-1",
       "radius": 3.0,
-      "rect": [10.0, 828.0, 78.72, 28.0],
+      "rect": [10.0, 834.0, 78.72, 28.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3055,7 +3021,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#11/activity-export-activity-1/#0",
       "radius": 0.0,
-      "rect": [21.0, 833.25, 56.72, 17.5],
+      "rect": [21.0, 839.25, 56.72, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "EXPORT",
@@ -3084,7 +3050,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#11/activity-delete-activity-1",
       "radius": 3.0,
-      "rect": [96.72, 828.0, 74.7, 28.0],
+      "rect": [96.72, 834.0, 74.7, 28.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3102,7 +3068,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#3/#0/#1/#11/activity-delete-activity-1/#0",
       "radius": 0.0,
-      "rect": [107.72, 833.25, 52.7, 17.5],
+      "rect": [107.72, 839.25, 52.7, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "DELETE",
@@ -3128,7 +3094,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#4",
       "radius": 0.0,
-      "rect": [0.0, 868.0, 420.0, 20.0],
+      "rect": [0.0, 874.0, 420.0, 20.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3146,7 +3112,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#5",
       "radius": 0.0,
-      "rect": [0.0, 888.0, 420.0, 58.0],
+      "rect": [0.0, 894.0, 420.0, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3164,7 +3130,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#5/#0",
       "radius": 0.0,
-      "rect": [10.0, 909.0, 49.45, 15.0],
+      "rect": [10.0, 915.0, 49.45, 15.0],
       "role": "text",
       "scale": 1.0,
       "text": "LIBRARY",
@@ -3193,7 +3159,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#5/workouts-import",
       "radius": 3.0,
-      "rect": [337.05, 902.5, 72.95, 28.0],
+      "rect": [337.05, 908.5, 72.95, 28.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3211,7 +3177,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#5/workouts-import/#0",
       "radius": 0.0,
-      "rect": [346.05, 907.75, 54.95, 17.5],
+      "rect": [346.05, 913.75, 54.95, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "IMPORT",
@@ -3238,7 +3204,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6",
       "radius": 0.0,
-      "rect": [0.0, 946.0, 420.0, 209.2],
+      "rect": [0.0, 952.0, 420.0, 209.2],
       "role": "group",
       "scale": 1.0
     },
@@ -3255,7 +3221,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0",
       "radius": 0.0,
-      "rect": [0.0, 946.0, 420.0, 58.0],
+      "rect": [0.0, 952.0, 420.0, 58.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3273,7 +3239,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0/#0",
       "radius": 0.0,
-      "rect": [10.0, 966.25, 181.81, 17.5],
+      "rect": [10.0, 972.25, 181.81, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Dijon",
@@ -3300,7 +3266,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0/#1",
       "radius": 0.0,
-      "rect": [191.81, 966.25, 109.09, 17.5],
+      "rect": [191.81, 972.25, 109.09, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "VO2 Max",
@@ -3327,7 +3293,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0/#2",
       "radius": 0.0,
-      "rect": [300.91, 966.25, 72.73, 17.5],
+      "rect": [300.91, 972.25, 72.73, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "14 min",
@@ -3353,7 +3319,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0/#3",
       "radius": 0.0,
-      "rect": [373.64, 946.0, 36.36, 58.0],
+      "rect": [373.64, 952.0, 36.36, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3371,7 +3337,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#0/#3/#0",
       "radius": 0.0,
-      "rect": [379.81, 963.0, 24.0, 24.0],
+      "rect": [379.81, 969.0, 24.0, 24.0],
       "role": "icon",
       "scale": 1.0
     },
@@ -3388,7 +3354,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1",
       "radius": 0.0,
-      "rect": [0.0, 1004.0, 420.0, 54.0],
+      "rect": [0.0, 1010.0, 420.0, 54.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3406,7 +3372,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-0",
       "radius": 0.0,
-      "rect": [10.0, 1033.25, 142.86, 24.75],
+      "rect": [10.0, 1039.25, 142.86, 24.75],
       "role": "group",
       "scale": 1.0
     },
@@ -3424,7 +3390,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-1",
       "radius": 0.0,
-      "rect": [152.86, 1004.0, 28.58, 54.0],
+      "rect": [152.86, 1010.0, 28.58, 54.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3442,7 +3408,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-2",
       "radius": 0.0,
-      "rect": [181.42, 1031.0, 28.58, 27.0],
+      "rect": [181.42, 1037.0, 28.58, 27.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3460,7 +3426,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-3",
       "radius": 0.0,
-      "rect": [210.0, 1004.0, 28.58, 54.0],
+      "rect": [210.0, 1010.0, 28.58, 54.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3478,7 +3444,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-4",
       "radius": 0.0,
-      "rect": [238.58, 1031.0, 28.58, 27.0],
+      "rect": [238.58, 1037.0, 28.58, 27.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3496,7 +3462,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#1/workout-preview-5",
       "radius": 0.0,
-      "rect": [267.14, 1035.5, 142.86, 22.5],
+      "rect": [267.14, 1041.5, 142.86, 22.5],
       "role": "group",
       "scale": 1.0
     },
@@ -3513,7 +3479,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#2",
       "radius": 0.0,
-      "rect": [0.0, 1058.0, 420.0, 36.0],
+      "rect": [0.0, 1064.0, 420.0, 36.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3533,7 +3499,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#2/workout-start",
       "radius": 3.0,
-      "rect": [10.0, 1062.0, 67.59, 28.0],
+      "rect": [10.0, 1068.0, 67.59, 28.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3551,7 +3517,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#2/workout-start/#0",
       "radius": 0.0,
-      "rect": [21.0, 1067.25, 45.59, 17.5],
+      "rect": [21.0, 1073.25, 45.59, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "START",
@@ -3580,7 +3546,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#2/workout-edit",
       "radius": 3.0,
-      "rect": [85.59, 1062.0, 53.72, 28.0],
+      "rect": [85.59, 1068.0, 53.72, 28.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3598,7 +3564,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#2/workout-edit/#0",
       "radius": 0.0,
-      "rect": [96.59, 1067.25, 31.72, 17.5],
+      "rect": [96.59, 1073.25, 31.72, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "EDIT",
@@ -3624,7 +3590,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#3",
       "radius": 0.0,
-      "rect": [0.0, 1094.0, 420.0, 60.2],
+      "rect": [0.0, 1100.0, 420.0, 60.2],
       "role": "group",
       "scale": 1.0
     },
@@ -3642,7 +3608,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#6/#3/#0",
       "radius": 0.0,
-      "rect": [10.0, 1108.0, 400.0, 39.2],
+      "rect": [10.0, 1114.0, 400.0, 39.2],
       "role": "text",
       "scale": 1.0,
       "text": "60/60s or 60 sec ON at 121% of FTP followed by 60 sec OFF.",
@@ -3669,7 +3635,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7",
       "radius": 0.0,
-      "rect": [0.0, 1155.2, 420.0, 59.0],
+      "rect": [0.0, 1161.2, 420.0, 59.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3686,7 +3652,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0",
       "radius": 0.0,
-      "rect": [0.0, 1155.2, 420.0, 58.0],
+      "rect": [0.0, 1161.2, 420.0, 58.0],
       "role": "button",
       "scale": 1.0
     },
@@ -3704,7 +3670,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0/#0",
       "radius": 0.0,
-      "rect": [10.0, 1175.45, 181.81, 17.5],
+      "rect": [10.0, 1181.45, 181.81, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "Chili Pepper",
@@ -3731,7 +3697,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0/#1",
       "radius": 0.0,
-      "rect": [191.81, 1175.45, 109.09, 17.5],
+      "rect": [191.81, 1181.45, 109.09, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "VO2 Max",
@@ -3758,7 +3724,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0/#2",
       "radius": 0.0,
-      "rect": [300.91, 1175.45, 72.73, 17.5],
+      "rect": [300.91, 1181.45, 72.73, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "30 min",
@@ -3784,7 +3750,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0/#3",
       "radius": 0.0,
-      "rect": [373.64, 1155.2, 36.36, 58.0],
+      "rect": [373.64, 1161.2, 36.36, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3802,7 +3768,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#7/#0/#3/#0",
       "radius": 0.0,
-      "rect": [379.81, 1172.2, 24.0, 24.0],
+      "rect": [379.81, 1178.2, 24.0, 24.0],
       "role": "icon",
       "scale": 1.0
     },
@@ -3820,7 +3786,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8",
       "radius": 0.0,
-      "rect": [0.0, 1214.2, 420.0, 86.59],
+      "rect": [0.0, 1220.2, 420.0, 86.59],
       "role": "group",
       "scale": 1.0
     },
@@ -3837,7 +3803,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0",
       "radius": 0.0,
-      "rect": [0.0, 1214.2, 420.0, 58.0],
+      "rect": [0.0, 1220.2, 420.0, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3855,7 +3821,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0/#0",
       "radius": 0.0,
-      "rect": [10.0, 1234.45, 181.81, 17.5],
+      "rect": [10.0, 1240.45, 181.81, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "broken",
@@ -3882,7 +3848,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0/#1",
       "radius": 0.0,
-      "rect": [191.81, 1234.45, 109.09, 17.5],
+      "rect": [191.81, 1240.45, 109.09, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "",
@@ -3909,7 +3875,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0/#2",
       "radius": 0.0,
-      "rect": [300.91, 1234.45, 72.73, 17.5],
+      "rect": [300.91, 1240.45, 72.73, 17.5],
       "role": "text",
       "scale": 1.0,
       "text": "0 min",
@@ -3935,7 +3901,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0/#3",
       "radius": 0.0,
-      "rect": [373.64, 1214.2, 36.36, 58.0],
+      "rect": [373.64, 1220.2, 36.36, 58.0],
       "role": "group",
       "scale": 1.0
     },
@@ -3953,7 +3919,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/#0/#3/#0",
       "radius": 0.0,
-      "rect": [379.81, 1231.2, 24.0, 24.0],
+      "rect": [379.81, 1237.2, 24.0, 24.0],
       "role": "icon",
       "scale": 1.0
     },
@@ -3971,7 +3937,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/workout-row-error",
       "radius": 0.0,
-      "rect": [0.0, 1272.2, 420.0, 27.59],
+      "rect": [0.0, 1278.2, 420.0, 27.59],
       "role": "group",
       "scale": 1.0
     },
@@ -3989,7 +3955,7 @@
       "opacity": 1.0,
       "path": "#0/#0/workouts-scroll/#2/#8/workout-row-error/#0",
       "radius": 0.0,
-      "rect": [10.0, 1272.2, 400.0, 19.59],
+      "rect": [10.0, 1278.2, 400.0, 19.59],
       "role": "text",
       "scale": 1.0,
       "text": "missing <workout> element",
