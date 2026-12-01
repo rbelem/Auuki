@@ -59,12 +59,9 @@ pub fn view(s: &State) -> El {
                 .min_h(0.0),
         )
         .child(
-            graph_card(
-                &workout_heading(s),
-                chart::chart(420.0, 1.0, workout_progress(s)),
-            )
-            .grow(1.0)
-            .min_h(0.0),
+            graph_card(&workout_heading(s), workout_chart(s))
+                .grow(1.0)
+                .min_h(0.0),
         )
         .child(interval_row(s))
         .child(controls::view(s))
@@ -362,6 +359,29 @@ fn switch_row(s: &State) -> El {
 }
 
 /// The graph heading names the plan being ridden, or the selected plan when idle.
+/// The plan the Home chart draws: the active timeline, else the selected workout.
+fn selected_plan(s: &State) -> Option<&crate::protocol::WorkoutPlan> {
+    if let Some(timeline) = &s.session.timeline
+        && !timeline.plan.intervals.is_empty()
+    {
+        return Some(&timeline.plan);
+    }
+    s.session
+        .workouts
+        .workouts
+        .iter()
+        .find(|workout| workout.selected)
+        .map(|workout| &workout.plan)
+}
+
+/// The workout card body. No selected plan means no bars, not a sample silhouette.
+fn workout_chart(s: &State) -> El {
+    match selected_plan(s) {
+        Some(plan) => chart::from_plan(plan, 420.0, 1.0, workout_progress(s)),
+        None => chart::empty(),
+    }
+}
+
 fn workout_heading(s: &State) -> String {
     if let Some(timeline) = &s.session.timeline {
         if timeline.finished {
@@ -383,7 +403,7 @@ fn workout_heading(s: &State) -> String {
         .iter()
         .find(|workout| workout.selected)
         .map(|workout| workout.name.clone())
-        .unwrap_or_else(|| "WORKOUT".to_owned())
+        .unwrap_or_else(|| "NO WORKOUT".to_owned())
 }
 
 /// The fraction of the plan the playhead marks: whole intervals behind the current

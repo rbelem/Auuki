@@ -309,3 +309,22 @@ fn a_failed_connect_reports_disconnected_after_the_retry_budget() {
         "the initial attempt plus the two configured retries"
     );
 }
+
+#[test]
+fn connecting_the_trainer_by_role_routes_to_the_trainer_channel() {
+    let mut harness = Harness::start(vec![], None);
+    harness.send(SessionCommand::ConnectDeviceWithRole {
+        id: ID.to_string(),
+        role: DeviceRole::Controllable,
+    });
+    assert_eq!(harness.device(), (DeviceStatus::Connecting, None));
+    assert_eq!(
+        harness.device(),
+        (DeviceStatus::Connected, Some(NAME.to_string()))
+    );
+    assert_eq!(
+        harness.counters.connects.load(Ordering::SeqCst),
+        1,
+        "the chooser's Controllable connect reaches the trainer radio"
+    );
+}

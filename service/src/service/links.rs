@@ -143,6 +143,13 @@ impl Core {
     /// the intent; `CoreMsg::SensorConnected` completes it and `SensorDisconnected`
     /// drops it again.
     pub(super) fn connect_role(&mut self, id: String, role: DeviceRole) {
+        // Controllable is the trainer channel, not a read-only sensor link. The
+        // chooser sends it here like any other role, so route it to the trainer
+        // instead of rejecting it for having no measurement codec.
+        if role == DeviceRole::Controllable {
+            self.connect(RadioRequest::Connect(id));
+            return;
+        }
         // Reject a role with no codec before any slot exists. The client gets a
         // typed answer instead of a Connecting row that can only disappear.
         if !role_to_ble(role).has_measurement_codec() {
